@@ -1,0 +1,18 @@
+{
+  "accounts": [
+    {
+      "user": "owner",
+      "name": "Owner",
+      "role": "owner",
+      "salt": "820dc464c9144cc37163b6cb7dfe7bb6",
+      "hash": "47e5af1004acf36e44dc600ceb51eebfe493e00a63d66809a7eb956a0969c35c4dee845fe95eb61180ce6d997c3c4662532e75c9616c3159967d976358b239e3"
+    },
+    {
+      "user": "assistant",
+      "name": "Assistant",
+      "role": "staff",
+      "salt": "ccfdad122da9d87e5c0dfd484050a0f2",
+      "hash": "418f31817d239aa7d7369fd88c6c8c529edf6473cb7bac2d6df6e8bf402bde7fae06e6854db603d5737d3eb545a41e07f26d1bbf2f91bec100d90726ab09aa7b"
+    }
+  ]
+}

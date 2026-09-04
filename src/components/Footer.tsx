@@ -1,106 +1,57 @@
-import { Link } from 'react-router-dom';
-import { Flame, Phone, Mail, MapPin, Clock } from 'lucide-react';
+import { ArrowUpRight, Mail, Phone } from "lucide-react";
+import { Link } from "react-router-dom";
+import { SITE } from "../config/site";
 
 export default function Footer() {
   return (
-    <footer className="bg-black border-t border-yellow-900/30 pt-16 pb-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
-          {/* Brand */}
-          <div className="md:col-span-2">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-yellow-600 to-red-900 flex items-center justify-center">
-                <Flame className="w-7 h-7 text-yellow-300" />
-              </div>
-              <div>
-                <span className="font-bebas text-3xl tracking-widest text-gold-gradient block">
-                  FORGE MODE
-                </span>
-                <p className="text-xs text-gray-600 font-rajdhani tracking-widest -mt-1">INCORPORATED</p>
-              </div>
-            </div>
-            <p className="font-bebas text-2xl text-red-500 tracking-widest mb-4 glow-text-gold">
-              "IF THE PRICE IS RIGHT, WE'LL START TONIGHT."
+    <footer className="grain relative overflow-hidden bg-ink text-white">
+      <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
+        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
+          <div>
+            <p className="mlabel on-dark">Forge Mode Incorporated</p>
+            <p className="font-display mt-4 text-4xl md:text-6xl font-extrabold tracking-tight leading-none">
+              FORGE<span className="text-ember">MODE</span>
             </p>
-            <p className="text-gray-500 text-sm leading-relaxed">
-              Tired of AI builders stealing your ideas and locking you behind paywalls?
-              Forge Mode builds your website in 24 hours — exactly how you want it,
-              online forever, for free.
+            <p className="font-serifit mt-5 max-w-sm text-lg italic text-white/70">
+              “{SITE.slogan}”
             </p>
+            <p className="mlabel on-dark mt-8">{SITE.city} — available 24/7</p>
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <h4 className="font-rajdhani font-700 text-lg tracking-widest text-yellow-400 uppercase mb-4">
-              Navigation
-            </h4>
-            <ul className="space-y-2">
-              {[
-                { label: 'Home', to: '/' },
-                { label: 'About Us', to: '/about' },
-                { label: 'Templates', to: '/templates' },
-              ].map((link) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    className="text-gray-400 hover:text-yellow-400 transition-colors font-rajdhani tracking-wide"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="space-y-3 text-sm">
+            <p className="mlabel on-dark mb-4">Explore</p>
+            {[
+              ["/templates", "Template gallery"],
+              ["/builder", "Build your site"],
+              ["/pricing", "Pricing"],
+              ["/about", "Our story"],
+              ["/playbook", "Staff playbook"],
+              ["/admin", "Staff portal"],
+            ].map(([to, label]) => (
+              <Link key={to} to={to} className="group flex items-center gap-1 text-white/75 hover:text-ember transition-colors">
+                {label}
+                <ArrowUpRight size={13} className="opacity-0 transition-opacity group-hover:opacity-100" />
+              </Link>
+            ))}
           </div>
 
-          {/* Contact */}
-          <div>
-            <h4 className="font-rajdhani font-700 text-lg tracking-widest text-yellow-400 uppercase mb-4">
-              Contact
-            </h4>
-            <ul className="space-y-3">
-              <li>
-                <a
-                  href="tel:3372964793"
-                  className="flex items-center gap-2 text-gray-400 hover:text-yellow-400 transition-colors font-rajdhani"
-                >
-                  <Phone className="w-4 h-4 text-yellow-600" />
-                  (337) 296-4793
-                </a>
-              </li>
-              <li>
-                <a
-                  href="mailto:forgemodeincorporated@gmail.com"
-                  className="flex items-center gap-2 text-gray-400 hover:text-yellow-400 transition-colors font-rajdhani break-all"
-                >
-                  <Mail className="w-4 h-4 text-yellow-600" />
-                  forgemodeincorporated@gmail.com
-                </a>
-              </li>
-              <li>
-                <div className="flex items-center gap-2 text-gray-400 font-rajdhani">
-                  <MapPin className="w-4 h-4 text-yellow-600 flex-shrink-0" />
-                  Abbeville, Louisiana
-                </div>
-              </li>
-              <li>
-                <div className="flex items-center gap-2 text-gray-400 font-rajdhani">
-                  <Clock className="w-4 h-4 text-yellow-600 flex-shrink-0" />
-                  Available 24/7 — Yes, even 3AM
-                </div>
-              </li>
-            </ul>
+          <div className="space-y-4 text-sm">
+            <p className="mlabel on-dark mb-4">Talk to a human</p>
+            <a href={SITE.phoneHref} className="flex items-center gap-2 text-white/85 hover:text-ember">
+              <Phone size={15} /> {SITE.phone}
+            </a>
+            <a href={`mailto:${SITE.email}`} className="flex items-center gap-2 break-all text-white/85 hover:text-ember">
+              <Mail size={15} /> {SITE.email}
+            </a>
+            <p className="pt-2 text-xs leading-relaxed text-white/50">
+              Call us at 3 AM. If we miss, we check messages often — and if the price is right, we start tonight.
+            </p>
           </div>
         </div>
 
-        <div className="forge-divider mb-6" />
-
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-gray-600 text-sm font-rajdhani tracking-wider">
-            © {new Date().getFullYear()} Forge Mode Incorporated. All rights reserved.
-          </p>
-          <p className="text-gray-700 text-xs font-rajdhani tracking-wider">
-            Built in Abbeville, Louisiana 🔥 Serving the World
-          </p>
+        <div className="mt-14 flex flex-col gap-3 border-t border-line-dark pt-6 text-xs text-white/45 md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} {SITE.legalName}. Built by hand in Louisiana.</p>
+          <p>Photography: Pexels contributors & Forge Mode studio.</p>
         </div>
       </div>
     </footer>
