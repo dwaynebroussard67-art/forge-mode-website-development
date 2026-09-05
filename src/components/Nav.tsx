@@ -1,0 +1,103 @@
+import { Menu, X, Phone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { SITE } from "../config/site";
+import { cn } from "../utils/cn";
+
+const links = [
+  { to: "/", label: "Home" },
+  { to: "/templates", label: "Templates" },
+  { to: "/pricing", label: "Pricing" },
+  { to: "/about", label: "About" },
+  { to: "/playbook", label: "Playbook" },
+];
+
+export default function Nav() {
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const { pathname } = useLocation();
+  const dark = pathname === "/";
+
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 24);
+    on();
+    window.addEventListener("scroll", on);
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  return (
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 transition-all duration-300",
+        scrolled || open
+          ? dark
+            ? "bg-ink/90 backdrop-blur-xl border-b border-line-dark"
+            : "bg-paper/90 backdrop-blur-xl border-b border-line"
+          : "bg-transparent"
+      )}
+    >
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-8">
+        <Link to="/" className={cn("flex items-center gap-2.5", dark ? "text-white" : "text-ink")}>
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-ink text-ember font-display font-extrabold text-lg border border-line-dark">
+            F
+          </span>
+          <span className="font-display text-lg font-bold tracking-tight">
+            FORGE<span className="text-ember">MODE</span>
+          </span>
+        </Link>
+
+        <nav className={cn("hidden items-center gap-7 lg:flex", dark ? "text-white/80" : "text-ink/80")}>
+          {links.map((l) => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              className={({ isActive }) =>
+                cn(
+                  "font-display text-sm font-medium transition-colors hover:text-ember",
+                  isActive && "text-ember"
+                )
+              }
+            >
+              {l.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="hidden items-center gap-4 lg:flex">
+          <a href={SITE.phoneHref} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
+            <Phone size={14} /> {SITE.phone}
+          </a>
+          <Link to="/builder" className="btn-ember !py-2.5">
+            Start a build
+          </Link>
+        </div>
+
+        <button
+          className={cn("lg:hidden", dark ? "text-white" : "text-ink")}
+          onClick={() => setOpen((v) => !v)}
+          aria-label="Menu"
+        >
+          {open ? <X size={24} /> : <Menu size={24} />}
+        </button>
+      </div>
+
+      {open && (
+        <div className={cn("lg:hidden border-t px-5 py-6 space-y-4", dark ? "bg-ink/95 border-line-dark text-white" : "bg-paper/95 border-line text-ink")}>
+          {links.map((l) => (
+            <NavLink key={l.to} to={l.to} className="block font-display text-lg font-semibold hover:text-ember">
+              {l.label}
+            </NavLink>
+          ))}
+          <Link to="/builder" className="btn-ember w-full justify-center">
+            Start a build
+          </Link>
+          <a href={SITE.phoneHref} className="block font-mono text-xs text-muted-dark">
+            {SITE.phone} — call anytime
+          </a>
+        </div>
+      )}
+    </header>
+  );
+}

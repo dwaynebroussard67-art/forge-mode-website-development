@@ -1,0 +1,144 @@
+/* ── Forge Mode core types ─────────────────────────────────────────── */
+
+export interface ThemePalette {
+  /** page background */
+  bg: string;
+  /** card / surface background */
+  surface: string;
+  /** main text */
+  text: string;
+  /** muted text */
+  muted: string;
+  /** brand accent */
+  accent: string;
+  /** text color on accent */
+  onAccent: string;
+  /** dark band color (footer / hero) */
+  dark: string;
+  /** text on dark */
+  onDark: string;
+}
+
+export interface Theme {
+  id: string;
+  name: string;
+  industry: string;
+  image: string;
+  realImage?: string;
+  blurb: string;
+  palette: ThemePalette;
+  fonts: { display: string; body: string };
+  radius: string;
+  mood: string;
+  popular?: boolean;
+}
+
+export interface Service {
+  name: string;
+  desc: string;
+  price?: string;
+}
+export interface Testimonial {
+  name: string;
+  text: string;
+  stars: number;
+}
+export interface Faq {
+  q: string;
+  a: string;
+}
+export interface TeamMember {
+  name: string;
+  role: string;
+}
+export interface Special {
+  title: string;
+  desc: string;
+  price?: string;
+}
+export interface NewsItem {
+  title: string;
+  date: string;
+  excerpt: string;
+}
+export interface HoursRow {
+  days: string;
+  time: string;
+}
+export interface GalleryItem {
+  src: string;
+  caption: string;
+}
+
+export interface SiteContent {
+  businessName: string;
+  industry: string;
+  tagline: string;
+  intro: string;
+  about: string;
+  address: string;
+  phone: string;
+  email: string;
+  hours: HoursRow[];
+  services: Service[];
+  gallery: GalleryItem[];
+  testimonials: Testimonial[];
+  faqs: Faq[];
+  specials: Special[];
+  team: TeamMember[];
+  news: NewsItem[];
+  vibe: string;
+}
+
+/** What a human types into the brief form before the AI fills the rest. */
+export interface Brief {
+  businessName: string;
+  address: string;
+  phone: string;
+  email: string;
+  vibe: string;
+  words: string; // the owner's own words / slogans
+  notes: string;
+}
+
+export interface PageDef {
+  id: string;
+  label: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  kind: "customer" | "staff";
+  templateId: string;
+  templateName: string;
+  pages: number;
+  plan: "onetime" | "membership";
+  amount: number;
+  discountCode?: string;
+  form: { customerName: string } & Partial<Brief>;
+  status: "pending" | "paid" | "demo";
+  createdAt: string;
+}
+
+export interface LeadRecord {
+  id: string;
+  code: string;
+  business: string;
+  city: string;
+  industry: string;
+  privatelyOwned: boolean;
+  established5yr: boolean;
+  weakWebPresence: boolean;
+  notes: string;
+  stage: "researched" | "built" | "called" | "won" | "lost";
+  owner: string;
+  createdAt: string;
+}
+
+export interface CodeRecord {
+  code: string;
+  kind: "discount" | "staff" | "lead";
+  value?: number; // percent off for discount codes
+  note?: string;
+  createdAt: string;
+}

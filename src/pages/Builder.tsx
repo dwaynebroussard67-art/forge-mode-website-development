@@ -1,0 +1,440 @@
+import {
+  ArrowDown, ArrowUp, CreditCard, Download, EyeOff, FileArchive, Hammer,
+  Loader2, Monitor, Smartphone, Sparkles, Trash2, X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { downloadText, downloadZip } from "../lib/exporter";
+import { generateContent } from "../lib/contentEngine";
+import { renderMulti, renderSite } from "../lib/renderSite";
+import { saveOrder, validateCode } from "../lib/store";
+import { MEMBERSHIP, priceFor, SITE } from "../config/site";
+import { getTemplate, templates } from "../data/templates";
+import type { Brief, SiteContent } from "../lib/types";
+import { cn } from "../utils/cn";
+
+interface Sel {
+  tag: string;
+  text: string;
+}
+
+export default function Builder() {
+  const [params] = useSearchParams();
+  const [templateId, setTemplateId] = useState(params.get("template") || templates[0].id);
+  const [pages, setPages] = useState(Number(params.get("pages") || 3));
+  const theme = getTemplate(templateId);
+
+  const [brief, setBrief] = useState<Brief>({
+    businessName: params.get("sample") || "",
+    address: "",
+    phone: "",
+    email: "",
+    vibe: "",
+    words: "",
+    notes: "",
+  });
+
+  const [content, setContent] = useState<SiteContent | null>(null);
+  const [engine, setEngine] = useState<string>("");
+  const [generating, setGenerating] = useState(false);
+
+  const [editMode, setEditMode] = useState(false);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [sel, setSel] = useState<Sel | null>(null);
+  const [editText, setEditText] = useState("");
+
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
+  const [customerName, setCustomerName] = useState("");
+  const [code, setCode] = useState("");
+  const [discount, setDiscount] = useState(0);
+  const [codeMsg, setCodeMsg] = useState("");
+  const [orderResult, setOrderResult] = useState<string | null>(null);
+
+  const frameRef = useRef<HTMLIFrameElement>(null);
+
+  /* auto-preview when arriving with a sample */
+  useEffect(() => {
+    if (params.get("sample")) void generate(params.get("sample") ? "offline-ok" : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* listen for the selection bridge */
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data;
+      if (!d || d.forge !== "site") return;
+      if (d.type === "select") {
+        setSel({ tag: d.tag, text: d.text });
+        setEditText(d.text);
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+
+  async function generate(_?: string) {
+    setGenerating(true);
+    setSel(null);
+    let result: SiteContent | null = null;
+    let eng = "forge-offline-engine";
+    try {
+      const r = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ templateId, templateName: theme.name, industry: theme.industry, brief }),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        if (j.content) {
+          result = { ...generateContent(theme, brief), ...j.content };
+          eng = j.engine || "local-model";
+        }
+      }
+    } catch {
+      /* offline path */
+    }
+    if (!result) result = generateContent(theme, brief);
+    /* small delay so the forge feels forged */
+    await new Promise((r) => setTimeout(r, 600));
+    setContent(result);
+    setEngine(eng);
+    setGenerating(false);
+  }
+
+  const doc = () => frameRef.current?.contentDocument ?? null;
+  const selEl = () => doc()?.querySelector("[data-fm-sel]") as HTMLElement | null;
+
+  function applyText() {
+    const el = selEl();
+    if (el) el.innerText = editText;
+  }
+  function styleSel(prop: string, value: string) {
+    const el = selEl();
+    if (el) el.style.setProperty(prop, value);
+  }
+  function hideSel() {
+    const el = selEl();
+    if (el) el.style.display = el.style.display === "none" ? "" : "none";
+  }
+  function removeSel() {
+    const el = selEl();
+    if (el) {
+      el.remove();
+      setSel(null);
+    }
+  }
+  function moveSection(dir: -1 | 1) {
+    const el = selEl();
+    const secEl = el?.closest("[data-fm-sec]");
+    if (!secEl || !secEl.parentElement) return;
+    const parent = secEl.parentElement;
+    if (dir === -1 && secEl.previousElementSibling) parent.insertBefore(secEl, secEl.previousElementSibling);
+    if (dir === 1 && secEl.nextElementSibling) parent.insertBefore(secEl.nextElementSibling, secEl);
+  }
+
+  function exportHtml() {
+    const d = doc();
+    if (!d) return;
+    const clone = d.documentElement.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll("script[data-forge-bridge]").forEach((s) => s.remove());
+    clone.querySelectorAll("[data-fm-sel],[data-fm-hov]").forEach((s) => {
+      s.removeAttribute("data-fm-sel");
+      s.removeAttribute("data-fm-hov");
+    });
+    downloadText(`${(content?.businessName || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`, `<!doctype html>\n${clone.outerHTML}`);
+  }
+  function exportZip() {
+    if (!content) return;
+    downloadZip(content.businessName || "site", renderMulti(theme, content, pages));
+  }
+
+  async function applyCode() {
+    const hit = await validateCode(code);
+    if (hit && hit.value) {
+      setDiscount(hit.value);
+      setCodeMsg(`Code applied — ${hit.value}% off.`);
+    } else {
+      setDiscount(0);
+      setCodeMsg("That code didn't ring. Try again or skip it.");
+    }
+  }
+
+  const gross = plan === "membership" ? MEMBERSHIP.price : priceFor(pages);
+  const amount = Math.round(gross * (1 - discount / 100));
+
+  async function placeOrder() {
+    const order = {
+      id: `FM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+      kind: "customer" as const,
+      templateId,
+      templateName: theme.name,
+      pages,
+      plan,
+      amount,
+      discountCode: discount ? code : undefined,
+      form: { customerName: customerName || brief.businessName, ...brief },
+      status: "pending" as const,
+      createdAt: new Date().toISOString(),
+    };
+    await saveOrder(order);
+    try {
+      const r = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          plan,
+          amount,
+          description: `${theme.name} template — ${pages} page${pages > 1 ? "s" : ""} build`,
+          successUrl: `${location.origin}/builder?paid=${order.id}`,
+          cancelUrl: `${location.origin}/builder`,
+        }),
+        signal: AbortSignal.timeout(4000),
+      });
+      const j = await r.json();
+      if (j.url) {
+        location.href = j.url;
+        return;
+      }
+      setOrderResult(
+        `Order ${order.id} saved (${plan === "membership" ? "membership" : "one-time"}, $${amount}). Stripe isn't connected on this server yet — drop your API key in server/.env and this button will hand straight to Stripe Checkout. We'll call you within the hour: ${SITE.phone}.`
+      );
+    } catch {
+      setOrderResult(
+        `Order ${order.id} saved in demo mode (${plan === "membership" ? "membership" : "one-time"}, $${amount}). Connect Stripe in server/.env to take live payment. Call us anytime: ${SITE.phone}.`
+      );
+    }
+  }
+
+  const srcDoc = useMemo(
+    () => (content ? renderSite(theme, content, { pageCount: pages, edit: editMode }) : ""),
+    [content, theme, pages, editMode]
+  );
+
+  return (
+    <div className="min-h-screen bg-paper-2/50 pb-20 pt-24 md:pt-28">
+      <div className="mx-auto max-w-[1500px] px-4 md:px-6">
+        {/* ── top bar ── */}
+        <div className="mb-5 flex flex-wrap items-center gap-4">
+          <div>
+            <p className="mlabel ember">The build studio</p>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
+              Template → your words → <span className="text-ember">live site</span>
+            </h1>
+          </div>
+          <div className="ml-auto flex items-center gap-3">
+            <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); }}>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>{t.name} — {t.industry}</option>
+              ))}
+            </select>
+            <div className="flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-muted">Pages</span>
+              <input type="range" min={1} max={10} value={pages} onChange={(e) => setPages(Number(e.target.value))} className="w-24" />
+              <span className="font-display text-sm font-bold text-ember">{pages}</span>
+            </div>
+            <span className="font-display text-lg font-extrabold">${priceFor(pages)}</span>
+          </div>
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
+          {/* ── left: brief ── */}
+          <div className="space-y-5">
+            <div className="fm-card space-y-4 p-6">
+              <p className="mlabel">The brief — 60 seconds</p>
+              {(
+                [
+                  ["businessName", "Business name", "Coco's Barbershop"],
+                  ["address", "Physical address", "410 N State St, Abbeville, LA"],
+                  ["phone", "Phone", "(337) 555-0142"],
+                  ["email", "Email (optional)", "coco@shop.com"],
+                  ["vibe", "The vibe you're going for", "Sharp, classic, no-nonsense"],
+                ] as const
+              ).map(([key, label, ph]) => (
+                <label key={key} className="block">
+                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">{label}</span>
+                  <input className="fm-input" placeholder={ph} value={brief[key]} onChange={(e) => setBrief({ ...brief, [key]: e.target.value })} />
+                </label>
+              ))}
+              <label className="block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your own words / slogans</span>
+                <textarea className="fm-input" rows={2} placeholder={"“Walk in a stranger, walk out family.”"} value={brief.words} onChange={(e) => setBrief({ ...brief, words: e.target.value })} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Anything else prevalent</span>
+                <textarea className="fm-input" rows={2} placeholder="Twenty years in the same spot. Cash & card. Kids welcome." value={brief.notes} onChange={(e) => setBrief({ ...brief, notes: e.target.value })} />
+              </label>
+              <button onClick={() => generate()} disabled={generating} className={cn("btn-ember w-full justify-center", generating && "opacity-70")}>
+                {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                {content ? "Re-forge with these words" : "Forge my site"}
+              </button>
+              {engine && content && (
+                <p className="text-center font-mono text-[10px] uppercase tracking-widest text-go">
+                  populated by {engine}
+                </p>
+              )}
+            </div>
+
+            {/* forge panel */}
+            {editMode && content && (
+              <div className="fm-card border-ember/40 p-6">
+                <p className="mlabel ember flex items-center gap-2"><Hammer size={13} /> Forge Mode — click anything in the preview</p>
+                {sel ? (
+                  <div className="mt-4 space-y-3">
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-muted">selected: &lt;{sel.tag.toLowerCase()}&gt;</p>
+                    <textarea className="fm-input" rows={3} value={editText} onChange={(e) => setEditText(e.target.value)} />
+                    <button onClick={applyText} className="btn-ember w-full justify-center !py-2 !text-xs">Apply text</button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="mb-1 block font-mono text-[10px] uppercase text-muted">Accent</span>
+                        <input type="color" className="h-9 w-full cursor-pointer rounded border border-line" onChange={(e) => styleSel("color", e.target.value)} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block font-mono text-[10px] uppercase text-muted">Background</span>
+                        <input type="color" className="h-9 w-full cursor-pointer rounded border border-line" onChange={(e) => styleSel("background", e.target.value)} />
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      <button onClick={() => moveSection(-1)} title="Section up" className="grid h-9 place-items-center rounded-lg border border-line hover:border-ember hover:text-ember"><ArrowUp size={14} /></button>
+                      <button onClick={() => moveSection(1)} title="Section down" className="grid h-9 place-items-center rounded-lg border border-line hover:border-ember hover:text-ember"><ArrowDown size={14} /></button>
+                      <button onClick={hideSel} title="Hide / show" className="grid h-9 place-items-center rounded-lg border border-line hover:border-ember hover:text-ember"><EyeOff size={14} /></button>
+                      <button onClick={removeSel} title="Delete" className="grid h-9 place-items-center rounded-lg border border-line hover:text-red-600 hover:border-red-400"><Trash2 size={14} /></button>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-muted">Section arrows move the whole section the clicked element lives in. Extract bakes your edits in.</p>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Click any headline, price, photo caption or section in the preview to edit it here.</p>
+                )}
+              </div>
+            )}
+
+            {/* extract + order */}
+            {content && (
+              <div className="fm-card space-y-3 p-6">
+                <p className="mlabel">Take it with you</p>
+                <button onClick={exportHtml} className="btn-ghost w-full justify-center !py-2.5 !text-xs">
+                  <Download size={14} /> Download page (with your edits)
+                </button>
+                <button onClick={exportZip} className="btn-ghost w-full justify-center !py-2.5 !text-xs">
+                  <FileArchive size={14} /> Download full site .zip ({pages} page{pages > 1 ? "s" : ""})
+                </button>
+                <button onClick={() => setCheckoutOpen(true)} className="btn-ember w-full justify-center">
+                  <CreditCard size={15} /> Order this build — ${priceFor(pages)}
+                </button>
+                <p className="text-center text-[11px] text-muted">or join the ${MEMBERSHIP.price}/mo membership at checkout</p>
+              </div>
+            )}
+          </div>
+
+          {/* ── right: preview ── */}
+          <div className="overflow-hidden rounded-[18px] border border-line bg-white shadow-xl">
+            <div className="browser-bar flex flex-wrap items-center gap-2 px-4 py-2.5 text-white">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+              <span className="ml-2 hidden rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60 sm:block">
+                {(brief.businessName || theme.name).toLowerCase().replace(/[^a-z0-9]+/g, "")}.com
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  onClick={() => setDevice(device === "desktop" ? "mobile" : "desktop")}
+                  className="grid h-8 w-8 place-items-center rounded-lg text-white/70 hover:bg-ink-3 hover:text-white"
+                  title="Toggle device"
+                >
+                  {device === "desktop" ? <Smartphone size={14} /> : <Monitor size={14} />}
+                </button>
+                <button
+                  onClick={() => { setEditMode((v) => !v); setSel(null); }}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-display text-xs font-bold transition-all",
+                    editMode ? "bg-ember text-white" : "bg-ink-3 text-white/70 hover:text-white"
+                  )}
+                >
+                  {editMode ? <EyeOff size={13} /> : <Hammer size={13} />}
+                  Forge Mode {editMode ? "ON" : "OFF"}
+                </button>
+              </div>
+            </div>
+            <div className={cn("mx-auto bg-paper transition-all duration-300", device === "mobile" ? "max-w-[400px] border-x border-line" : "max-w-full")} style={{ height: "calc(100vh - 190px)", minHeight: 520 }}>
+              {content ? (
+                <iframe ref={frameRef} title="Live site preview" srcDoc={srcDoc} className="h-full w-full border-0" />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-4 p-10 text-center">
+                  <img src={theme.image} alt="" className="h-40 w-64 rounded-xl object-cover opacity-90" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
+                  <p className="font-display text-lg font-bold">{theme.name} · {theme.industry}</p>
+                  <p className="max-w-sm text-sm text-muted">{theme.blurb}</p>
+                  <p className="mlabel">Fill the brief, then hit “Forge my site”</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── checkout modal ── */}
+      {checkoutOpen && (
+        <div className="modal fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" onClick={() => setCheckoutOpen(false)}>
+          <div className="fm-card w-full max-w-lg p-7" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="mlabel ember">Checkout</p>
+                <h3 className="font-display mt-2 text-2xl font-extrabold">{content?.businessName || theme.name}</h3>
+                <p className="mt-1 text-sm text-muted">{theme.industry} · {pages} page{pages > 1 ? "s" : ""}</p>
+              </div>
+              <button onClick={() => setCheckoutOpen(false)} className="text-muted hover:text-ink"><X size={20} /></button>
+            </div>
+
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              {(
+                [
+                  ["onetime", `One-time buy`, `$${priceFor(pages)}`, "One Forge pass, then you own it"],
+                  ["membership", `Membership`, `$${MEMBERSHIP.price}/mo`, "Unlimited Forge Mode, forever"],
+                ] as const
+              ).map(([id, label, price, sub]) => (
+                <button
+                  key={id}
+                  onClick={() => setPlan(id)}
+                  className={cn(
+                    "rounded-xl border p-4 text-left transition-all",
+                    plan === id ? "border-ember bg-ember/5 ring-2 ring-ember/30" : "border-line hover:border-ember/50"
+                  )}
+                >
+                  <p className="font-display text-sm font-bold">{label}</p>
+                  <p className="font-display mt-1 text-xl font-extrabold text-ember">{price}</p>
+                  <p className="mt-1 text-[11px] text-muted">{sub}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <input className="fm-input" placeholder="Discount code" value={code} onChange={(e) => setCode(e.target.value)} />
+              <button onClick={applyCode} className="btn-ghost shrink-0 !py-2 !text-xs">Apply</button>
+            </div>
+            {codeMsg && <p className="mt-2 text-xs text-muted">{codeMsg}</p>}
+
+            <label className="mt-4 block">
+              <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your name (for the order)</span>
+              <input className="fm-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Coco" />
+            </label>
+
+            <div className="mt-6 flex items-center justify-between rounded-xl bg-paper-2 px-5 py-4">
+              <span className="font-display text-sm font-bold">Total {plan === "membership" ? "today" : "due"}</span>
+              <span className="font-display text-2xl font-extrabold text-ember">
+                ${amount}
+                {plan === "membership" && <span className="text-sm font-medium text-muted">/mo</span>}
+              </span>
+            </div>
+
+            <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
+              <CreditCard size={16} /> Pay with Stripe
+            </button>
+            {orderResult && <p className="mt-4 rounded-xl border border-go/40 bg-go/10 p-4 text-xs leading-relaxed text-ink/80">{orderResult}</p>}
+            <p className="mt-3 text-center text-[11px] text-muted">Secure checkout via Stripe. Questions? {SITE.phone}.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
