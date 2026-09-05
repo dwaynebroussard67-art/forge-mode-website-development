@@ -7,9 +7,7 @@ export const SITE = {
   city: "Abbeville, Louisiana",
   phone: "(337) 296-4793",
   phoneHref: "tel:+13372964793",
-  // TODO(owner): put your personal email address here — it shows in the
-  // footer, contact page and on every order confirmation.
-  email: "builds@forgemode.site",
+  email: "ForgeModeIncorporated@gmail.com",
   slogan: "If the price is right, we'll start tonight.",
   guarantee: "24-hour builds",
 } as const;
