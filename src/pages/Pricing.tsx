@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, Check } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, ShieldCheck, Zap, Activity } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
 import { MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SITE } from "../config/site";
@@ -6,9 +6,8 @@ import { MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SITE } from "../config/site";
 export default function Pricing() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
-      <SectionHead label="Pricing" title={<>One price, up front. <Italic>No paywalls after.</Italic></>}>
-        Pay for the build, own the files. Or join the membership and keep Forge Mode forever.
-        Discount codes exist — ask us, or your assistant probably has one.
+      <SectionHead label="Pricing — Builds + Sentinel" title={<>One price, up front. <Italic>No paywalls after.</Italic> Sentinel keeps it alive.</>}>
+        Pay for the build, own the files with proof. Or join Sentinel and never worry about link rot, SEO drift, or http downgrade again. Autonomous, patent-pending.
       </SectionHead>
 
       <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -16,8 +15,8 @@ export default function Pricing() {
         <Reveal>
           <div className="fm-card overflow-hidden">
             <div className="border-b border-line bg-paper-2/60 px-7 py-5">
-              <h3 className="font-display text-xl font-bold">One-time builds</h3>
-              <p className="mt-1 text-sm text-muted">Size the site to the business. Small shop? One page does it. Big operation? Go ten.</p>
+              <h3 className="font-display text-xl font-bold">One-time builds — now with ForgeProof™ ledger</h3>
+              <p className="mt-1 text-sm text-muted">Every build includes embedded provenance manifest + free Sentinel scan. Size the site to the business.</p>
             </div>
             <table className="fm-table w-full">
               <thead>
@@ -41,44 +40,79 @@ export default function Pricing() {
             <div className="space-y-2.5 px-7 py-6">
               {ONETIME_PERKS.map((perk) => (
                 <p key={perk} className="flex items-start gap-2.5 text-sm text-ink/80">
-                  <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk}
+                  <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk} + ForgeProof ledger
                 </p>
               ))}
+              <p className="flex items-start gap-2.5 text-sm text-ink/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Free Sentinel scan (score + 9 checks) included</p>
             </div>
+          </div>
+
+          {/* Sentinel tiers */}
+          <div className="mt-8 grid gap-4 md:grid-cols-3 lg:grid-cols-3">
+            {[
+              { name: "Sentinel Watch", price: "$29", cadence: "/mo", perks: ["Daily autonomous scans", "9-dimensional audit", "Email alerts on fail", "Provenance verification", "Drift history (30 days)"], cta: "Start Watch" },
+              { name: "Sentinel Auto-Heal", price: "$79", cadence: "/mo", perks: ["Everything in Watch", "Auto-patch safe fixes", "Re-chain provenance ledger", "Deploy hook (Netlify/Vercel)", "Slack + webhook alerts"], cta: "Auto-Heal", popular: true },
+              { name: "Agency Sentinel", price: "$199", cadence: "/mo", perks: ["20 sites included", "White-label certificate", "API access", "Client reports PDF", "Priority heal queue"], cta: "Agency" },
+            ].map((tier) => (
+              <div key={tier.name} className={`fm-card p-6 ${tier.popular ? "border-ember ring-2 ring-ember/20" : ""}`}>
+                {tier.popular && <span className="mb-2 inline-block rounded-full bg-ember px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-white">Most Popular</span>}
+                <h4 className="font-display font-bold">{tier.name}</h4>
+                <p className="font-display mt-2 text-3xl font-extrabold">{tier.price}<span className="text-sm font-medium text-muted">{tier.cadence}</span></p>
+                <ul className="mt-4 space-y-2">
+                  {tier.perks.map((pk) => <li key={pk} className="flex gap-2 text-xs"><Check size={12} className="mt-0.5 shrink-0 text-go" />{pk}</li>)}
+                </ul>
+                <Link to="/sentinel" className={`btn-ember mt-5 w-full justify-center !py-2 !text-xs ${tier.popular ? "" : "bg-ink"}`}>{tier.cta} <ArrowRight size={12} /></Link>
+              </div>
+            ))}
           </div>
         </Reveal>
 
         {/* membership */}
         <Reveal delay={0.1}>
-          <div className="grain relative overflow-hidden rounded-[18px] bg-ink p-8 text-white">
-            <p className="mlabel on-dark">The membership</p>
-            <p className="font-display mt-4 text-5xl font-extrabold">
-              ${MEMBERSHIP.price}
-              <span className="text-base font-medium text-white/60">{MEMBERSHIP.cadence}</span>
-            </p>
-            <p className="font-serifit mt-3 italic text-white/70">Forge Mode, unlimited. Change anything, anytime.</p>
-            <ul className="mt-7 space-y-3">
-              {MEMBERSHIP.perks.map((perk) => (
-                <li key={perk} className="flex items-start gap-2.5 text-sm text-white/80">
-                  <BadgeCheck size={16} className="mt-0.5 shrink-0 text-ember" /> {perk}
-                </li>
-              ))}
-            </ul>
-            <Link to="/builder" className="btn-ember mt-9 w-full justify-center">
-              Start with any template <ArrowRight size={16} />
-            </Link>
-            <p className="mt-4 text-center text-xs text-white/50">Cancel anytime. Your site files stay yours either way.</p>
+          <div className="space-y-6">
+            <div className="grain relative overflow-hidden rounded-[18px] bg-ink p-8 text-white">
+              <p className="mlabel on-dark">The membership — now Sentinel included</p>
+              <p className="font-display mt-4 text-5xl font-extrabold">
+                ${MEMBERSHIP.price}
+                <span className="text-base font-medium text-white/60">{MEMBERSHIP.cadence}</span>
+              </p>
+              <p className="font-serifit mt-3 italic text-white/70">Forge Mode, unlimited + Sentinel Watch. Change anything, anytime, and know it still works.</p>
+              <ul className="mt-7 space-y-3">
+                {MEMBERSHIP.perks.map((perk) => (
+                  <li key={perk} className="flex items-start gap-2.5 text-sm text-white/80">
+                    <BadgeCheck size={16} className="mt-0.5 shrink-0 text-ember" /> {perk}
+                  </li>
+                ))}
+                <li className="flex items-start gap-2.5 text-sm text-white/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Sentinel Watch included ($29 value) — daily scans</li>
+              </ul>
+              <Link to="/builder" className="btn-ember mt-9 w-full justify-center">
+                Start with any template <ArrowRight size={16} />
+              </Link>
+              <p className="mt-4 text-center text-xs text-white/50">Cancel anytime. Your site files + manifest stay yours.</p>
+            </div>
+
+            <div className="fm-card border-ember/30 bg-ember/5 p-6">
+              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Autonomous Business — No Ops</p>
+              <ul className="mt-3 space-y-2 text-xs leading-relaxed">
+                <li><strong>Lead gen:</strong> Free scan widget → email capture → $29/mo conversion</li>
+                <li><strong>Auto:</strong> Server cron scans orders every 60s (demo) / hourly (prod)</li>
+                <li><strong>Stripe:</strong> Webhook → paid → history → email via your ESP</li>
+                <li><strong>Zero human:</strong> Heal patches are deterministic, no LLM cost for safe fixes</li>
+                <li><strong>Patent moat:</strong> 3 claims filed provisional — see docs/PATENT_DRAFT.md</li>
+              </ul>
+              <Link to="/sentinel" className="btn-ghost mt-4 w-full justify-center !py-2 !text-xs"><Activity size={12} /> Live Sentinel Dashboard</Link>
+            </div>
           </div>
         </Reveal>
       </div>
 
       <Reveal className="mt-12">
         <div className="rounded-[18px] border border-dashed border-ember/50 bg-ember/5 px-7 py-6 text-sm leading-relaxed text-ink/80">
-          <p className="font-display font-bold text-ink">The 3 AM rule.</p>
+          <p className="font-display font-bold text-ink">The 3 AM rule + Sentinel.</p>
           <p className="mt-1">
             Call us at {SITE.phone} any hour. Somebody answers; if not, we check messages often.
             24-hour build guarantee scales with size — a ten-page dynamic build at 3 AM may cost extra,
-            but if the price is right, we start tonight.
+            but if the price is right, we start tonight. And Sentinel watches it after — autonomously.
           </p>
         </div>
       </Reveal>

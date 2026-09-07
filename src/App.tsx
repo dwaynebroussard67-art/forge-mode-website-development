@@ -10,6 +10,7 @@ import Home from "./pages/Home";
 import Playbook from "./pages/Playbook";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
+import Sentinel from "./pages/Sentinel";
 
 class RouteError extends Component<{ children: ReactNode }, { err: Error | null }> {
   state: { err: Error | null } = { err: null };
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/builder" element={<Builder />} />
+            <Route path="/sentinel" element={<Sentinel />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
