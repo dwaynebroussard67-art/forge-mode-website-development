@@ -17,8 +17,23 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:8787",
         changeOrigin: true,
+        configure(proxy) {
+          proxy.on("error", (_err, _req, res) => {
+            if (res && typeof (res as { writeHead?: unknown }).writeHead === "function" && !(res as { headersSent?: boolean }).headersSent) {
+              (res as { writeHead: (c: number, h: Record<string, string>) => void; end: (b: string) => void }).writeHead(503, {
+                "content-type": "application/json",
+              });
+              (res as { end: (b: string) => void }).end(JSON.stringify({ error: "api-offline" }));
+            }
+          });
+        },
       },
     },
+  },
+  preview: {
+    host: true,
+    port: 4173,
+    allowedHosts: true,
   },
   resolve: {
     alias: {

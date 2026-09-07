@@ -4,16 +4,35 @@ import type { CodeRecord, LeadRecord, OrderRecord } from "./types";
  * to localStorage so the demo works anywhere.                         */
 
 let serverState: boolean | null = null;
+let serverCheckedAt = 0;
+const SERVER_TTL_MS = 4000;
+
+function timeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(ms)
+    : undefined;
+}
 
 export async function serverUp(): Promise<boolean> {
-  if (serverState !== null) return serverState;
+  if (serverState !== null && Date.now() - serverCheckedAt < SERVER_TTL_MS) return serverState;
   try {
-    const r = await fetch("/api/health", { signal: AbortSignal.timeout(1500) });
+    const r = await fetch("/api/health", { signal: timeoutSignal(1500) });
     serverState = r.ok;
   } catch {
     serverState = false;
   }
+  serverCheckedAt = Date.now();
   return serverState;
+}
+
+export async function health(): Promise<{ ok: boolean; model?: boolean } | null> {
+  try {
+    const r = await fetch("/api/health", { signal: timeoutSignal(1500) });
+    if (!r.ok) return null;
+    return (await r.json()) as { ok: boolean; model?: boolean };
+  } catch {
+    return null;
+  }
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T | null> {
@@ -27,6 +46,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T | null> {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(init?.headers || {}),
       },
+      signal: init?.signal ?? timeoutSignal(8000),
     });
     if (r.status === 401) throw new Error("unauthorized");
     return (await r.json()) as T;
@@ -124,38 +144,87 @@ export async function addCode(kind: CodeRecord["kind"], value?: number, note?: s
 }
 
 export async function validateCode(code: string): Promise<CodeRecord | null> {
-  const all = await listCodes();
-  const hit = all.find((c) => c.code.toLowerCase() === code.trim().toLowerCase() && c.kind === "discount");
-  return hit ?? null;
+  const q = code.trim();
+  if (!q) return null;
+  if (await serverUp()) {
+    try {
+      const r = await fetch(`/api/codes/validate?code=${encodeURIComponent(q)}`, { signal: timeoutSignal(2500) });
+      if (r.ok) {
+        const hit = (await r.json()) as CodeRecord | null;
+        if (hit && hit.code) return hit;
+      }
+    } catch {
+      /* fall through to local */
+    }
+  }
+  const all = lsGet<CodeRecord[]>("fm_codes", seedCodes());
+  return all.find((c) => c.code.toLowerCase() === q.toLowerCase() && c.kind === "discount") ?? null;
 }
 
 /* ── auth ─────────────────────────────────────────────────────────── */
 
+function rememberSession(token: string, name?: string) {
+  localStorage.setItem("fm_token", token);
+  if (name) localStorage.setItem("fm_user", name);
+}
+
 export async function login(user: string, pass: string): Promise<{ ok: boolean; name?: string; error?: string }> {
   const remote = await api<{ ok: boolean; token?: string; name?: string; error?: string }>("/api/login", {
     method: "POST",
-    body: JSON.stringify({ user, pass }),
+    body: JSON.stringify({ user: String(user || "").trim(), pass }),
   });
   if (remote) {
-    if (remote.ok && remote.token) localStorage.setItem("fm_token", remote.token);
-    return { ok: remote.ok, name: remote.name, error: remote.error };
+    if (remote.ok && remote.token) rememberSession(remote.token, remote.name);
+    return { ok: !!remote.ok, name: remote.name, error: remote.error };
   }
   // Offline demo credentials so the portal is explorable without the server.
   const demo: Record<string, { pass: string; name: string }> = {
     owner: { pass: "start-tonight", name: "Owner" },
     assistant: { pass: "research-call-close", name: "Assistant" },
   };
-  const d = demo[user.toLowerCase()];
+  const d = demo[String(user || "").trim().toLowerCase()];
   if (d && d.pass === pass) {
-    localStorage.setItem("fm_token", `demo-${user.toLowerCase()}`);
-    localStorage.setItem("fm_user", d.name);
+    rememberSession(`demo-${String(user).trim().toLowerCase()}`, d.name);
     return { ok: true, name: d.name };
   }
   return { ok: false, error: "Wrong username or password." };
 }
 
+export function isAuthed(): boolean {
+  return !!localStorage.getItem("fm_token");
+}
+
+export async function validateSession(): Promise<boolean> {
+  const token = localStorage.getItem("fm_token");
+  if (!token) return false;
+  if (!(await serverUp())) return true;
+  try {
+    const r = await fetch("/api/me", {
+      headers: { authorization: `Bearer ${token}` },
+      signal: timeoutSignal(2000),
+    });
+    if (r.ok) {
+      const j = (await r.json()) as { name?: string };
+      if (j?.name) localStorage.setItem("fm_user", j.name);
+      return true;
+    }
+    if (r.status === 401) {
+      logout();
+      return false;
+    }
+  } catch {
+    /* network blip — keep the local session */
+  }
+  return true;
+}
+
 export function sessionName(): string {
-  return localStorage.getItem("fm_user") || (localStorage.getItem("fm_token")?.startsWith("demo-owner") ? "Owner" : "Staff");
+  const stored = localStorage.getItem("fm_user");
+  if (stored) return stored;
+  const token = localStorage.getItem("fm_token") || "";
+  if (token.startsWith("demo-owner")) return "Owner";
+  if (token.startsWith("demo-assistant")) return "Assistant";
+  return "Staff";
 }
 
 export function logout(): void {

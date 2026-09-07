@@ -7,7 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
-import { saveOrder, validateCode } from "../lib/store";
+import { health, saveOrder, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, templates } from "../data/templates";
 import type { Brief, SiteContent } from "../lib/types";
@@ -21,8 +21,12 @@ interface Sel {
 export default function Builder() {
   const [params] = useSearchParams();
   const [templateId, setTemplateId] = useState(params.get("template") || templates[0].id);
-  const [pages, setPages] = useState(Number(params.get("pages") || 3));
+  const [pages, setPages] = useState(() => {
+    const n = Number(params.get("pages") || 3);
+    return Number.isFinite(n) ? Math.min(10, Math.max(1, Math.round(n))) : 3;
+  });
   const theme = getTemplate(templateId);
+  const genId = useRef(0);
 
   const [brief, setBrief] = useState<Brief>({
     businessName: params.get("sample") || "",
@@ -55,7 +59,12 @@ export default function Builder() {
 
   /* auto-preview when arriving with a sample */
   useEffect(() => {
-    if (params.get("sample")) void generate(params.get("sample") ? "offline-ok" : undefined);
+    if (params.get("sample")) void generate();
+    const paid = params.get("paid");
+    if (paid) {
+      setCheckoutOpen(true);
+      setOrderResult(`Order ${paid} is in. We'll be in touch within the hour: ${SITE.phone}.`);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -73,34 +82,53 @@ export default function Builder() {
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
-  async function generate(_?: string) {
+  async function generate() {
+    const id = ++genId.current;
     setGenerating(true);
     setSel(null);
     let result: SiteContent | null = null;
     let eng = "forge-offline-engine";
     try {
-      const r = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ templateId, templateName: theme.name, industry: theme.industry, brief }),
-        signal: AbortSignal.timeout(2000),
-      });
-      if (r.ok) {
-        const j = await r.json();
-        if (j.content) {
-          result = { ...generateContent(theme, brief), ...j.content };
-          eng = j.engine || "local-model";
+      try {
+        const h = await health();
+        if (h?.model) {
+          const r = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ templateId, templateName: theme.name, industry: theme.industry, brief }),
+            signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+              ? AbortSignal.timeout(40000)
+              : undefined,
+          });
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.content && typeof j.content === "object") {
+              result = { ...generateContent(theme, brief), ...j.content };
+              eng = j.engine || "local-model";
+            }
+          }
         }
+      } catch {
+        /* offline path */
       }
+      if (!result) result = generateContent(theme, brief);
+      /* small delay so the forge feels forged */
+      await new Promise((r) => setTimeout(r, 600));
+      if (id !== genId.current) return;
+      setContent(result);
+      setEngine(eng);
     } catch {
-      /* offline path */
+      try {
+        result = generateContent(theme, brief);
+        if (id !== genId.current) return;
+        setContent(result);
+        setEngine("forge-offline-engine");
+      } catch {
+        /* keep the previous preview if even the offline engine fails */
+      }
+    } finally {
+      if (id === genId.current) setGenerating(false);
     }
-    if (!result) result = generateContent(theme, brief);
-    /* small delay so the forge feels forged */
-    await new Promise((r) => setTimeout(r, 600));
-    setContent(result);
-    setEngine(eng);
-    setGenerating(false);
   }
 
   const doc = () => frameRef.current?.contentDocument ?? null;
@@ -184,14 +212,15 @@ export default function Builder() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          ...order,
           orderId: order.id,
-          plan,
-          amount,
           description: `${theme.name} template — ${pages} page${pages > 1 ? "s" : ""} build`,
           successUrl: `${location.origin}/builder?paid=${order.id}`,
           cancelUrl: `${location.origin}/builder`,
         }),
-        signal: AbortSignal.timeout(4000),
+        signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(8000)
+          : undefined,
       });
       const j = await r.json();
       if (j.url) {
@@ -208,10 +237,16 @@ export default function Builder() {
     }
   }
 
-  const srcDoc = useMemo(
-    () => (content ? renderSite(theme, content, { pageCount: pages, edit: editMode }) : ""),
-    [content, theme, pages, editMode]
-  );
+  const srcDoc = useMemo(() => {
+    if (!content) return "";
+    try {
+      // Always inject the Forge bridge in the studio so toggling the panel
+      // doesn't remount the iframe and wipe in-progress edits.
+      return renderSite(theme, content, { pageCount: pages, edit: true });
+    } catch {
+      return "";
+    }
+  }, [content, theme, pages]);
 
   return (
     <div className="min-h-screen bg-paper-2/50 pb-20 pt-24 md:pt-28">
@@ -242,7 +277,13 @@ export default function Builder() {
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
           {/* ── left: brief ── */}
           <div className="space-y-5">
-            <div className="fm-card space-y-4 p-6">
+            <form
+              className="fm-card space-y-4 p-6"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void generate();
+              }}
+            >
               <p className="mlabel">The brief — 60 seconds</p>
               {(
                 [
@@ -266,7 +307,7 @@ export default function Builder() {
                 <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Anything else prevalent</span>
                 <textarea className="fm-input" rows={2} placeholder="Twenty years in the same spot. Cash & card. Kids welcome." value={brief.notes} onChange={(e) => setBrief({ ...brief, notes: e.target.value })} />
               </label>
-              <button onClick={() => generate()} disabled={generating} className={cn("btn-ember w-full justify-center", generating && "opacity-70")}>
+              <button type="submit" disabled={generating} className={cn("btn-ember w-full justify-center", generating && "opacity-70")}>
                 {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                 {content ? "Re-forge with these words" : "Forge my site"}
               </button>
@@ -275,7 +316,7 @@ export default function Builder() {
                   populated by {engine}
                 </p>
               )}
-            </div>
+            </form>
 
             {/* forge panel */}
             {editMode && content && (
@@ -358,8 +399,13 @@ export default function Builder() {
               </div>
             </div>
             <div className={cn("mx-auto bg-paper transition-all duration-300", device === "mobile" ? "max-w-[400px] border-x border-line" : "max-w-full")} style={{ height: "calc(100vh - 190px)", minHeight: 520 }}>
-              {content ? (
+              {content && srcDoc ? (
                 <iframe ref={frameRef} title="Live site preview" srcDoc={srcDoc} className="h-full w-full border-0" />
+              ) : content ? (
+                <div className="flex h-full flex-col items-center justify-center gap-3 p-10 text-center">
+                  <p className="font-display text-lg font-bold">Preview didn't render.</p>
+                  <p className="max-w-sm text-sm text-muted">Hit “Forge my site” again — the offline engine will fill it.</p>
+                </div>
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-4 p-10 text-center">
                   <img src={theme.image} alt="" className="h-40 w-64 rounded-xl object-cover opacity-90" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />

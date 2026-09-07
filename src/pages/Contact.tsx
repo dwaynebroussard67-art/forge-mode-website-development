@@ -1,5 +1,5 @@
 import { Clock, Mail, MapPin, Phone, Send } from "lucide-react";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Italic, MLabel, SectionHead } from "../components/ui";
 import { SITE } from "../config/site";
 
@@ -7,7 +7,7 @@ export default function Contact() {
   const [sent, setSent] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", message: "" });
 
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     const subject = encodeURIComponent(`Website inquiry from ${form.name}`);
     const bodyTxt = encodeURIComponent(`${form.message}\n\n— ${form.name}, ${form.phone}`);

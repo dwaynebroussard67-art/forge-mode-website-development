@@ -1,7 +1,7 @@
 import { Check, KeyRound, LogOut, Package, Plus, Tags, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { MLabel } from "../components/ui";
-import { addCode, listCodes, listLeads, listOrders, login, logout, newLead, saveLead, sessionName } from "../lib/store";
+import { addCode, isAuthed, listCodes, listLeads, listOrders, login, logout, newLead, saveLead, sessionName, validateSession } from "../lib/store";
 import type { CodeRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
 
@@ -15,10 +15,11 @@ const STAGE_STYLE: Record<string, string> = {
 };
 
 export default function Admin() {
-  const [authed, setAuthed] = useState(!!localStorage.getItem("fm_token"));
+  const [authed, setAuthed] = useState(isAuthed());
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"pipeline" | "orders" | "codes">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
@@ -34,16 +35,38 @@ export default function Admin() {
     setCodes(await listCodes());
   }
   useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const ok = await validateSession();
+      if (!alive) return;
+      setAuthed(ok);
+      if (ok) await refresh();
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     if (authed) void refresh();
   }, [authed]);
 
-  async function doLogin(e: React.FormEvent) {
+  async function doLogin(e: FormEvent) {
     e.preventDefault();
-    const r = await login(user, pass);
-    if (r.ok) {
-      setAuthed(true);
-      setErr("");
-    } else setErr(r.error || "Nope.");
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await login(user, pass);
+      if (r.ok) {
+        setAuthed(true);
+        setPass("");
+      } else setErr(r.error || "Nope.");
+    } catch {
+      setErr("Couldn't reach the staff server. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function update(l: LeadRecord) {
@@ -53,21 +76,23 @@ export default function Admin() {
 
   if (!authed) {
     return (
-      <div className="grid min-h-screen place-items-center bg-ink px-5">
+      <div className="fixed inset-0 z-[60] grid place-items-center bg-ink px-5">
         <form onSubmit={doLogin} className="fm-card w-full max-w-sm bg-white p-8">
           <MLabel ember>Staff portal</MLabel>
           <h1 className="font-display mt-3 text-2xl font-extrabold">Clock in.</h1>
           <p className="mt-1 text-sm text-muted">Owner-issued credentials only. Activity logs to your name.</p>
           <label className="mt-6 block">
             <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Username</span>
-            <input className="fm-input" value={user} onChange={(e) => setUser(e.target.value)} autoFocus />
+            <input className="fm-input" value={user} onChange={(e) => setUser(e.target.value)} autoFocus autoComplete="username" required />
           </label>
           <label className="mt-4 block">
             <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Password</span>
-            <input type="password" className="fm-input" value={pass} onChange={(e) => setPass(e.target.value)} />
+            <input type="password" className="fm-input" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" required />
           </label>
           {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
-          <button className="btn-ember mt-6 w-full justify-center"><KeyRound size={15} /> Enter</button>
+          <button type="submit" disabled={busy} className="btn-ember mt-6 w-full justify-center">
+            <KeyRound size={15} /> {busy ? "Checking…" : "Enter"}
+          </button>
           <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-widest text-muted">demo: owner / start-tonight</p>
         </form>
       </div>

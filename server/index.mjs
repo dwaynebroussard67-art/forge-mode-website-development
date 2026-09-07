@@ -41,15 +41,31 @@ const readJson = (n, fb) => {
 };
 const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
 fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
-for (const f of ["orders.json", "leads.json", "codes.json"])
+for (const f of ["orders.json", "leads.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
+{
+  const existing = fs.existsSync(dataFile("codes.json")) ? readJson("codes.json", []) : [];
+  if (!Array.isArray(existing) || existing.length === 0) {
+    writeJson("codes.json", [
+      { code: "WELCOME10", kind: "discount", value: 10, note: "Public welcome discount", createdAt: new Date().toISOString() },
+      { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — 24h builds", createdAt: new Date().toISOString() },
+    ]);
+  }
+}
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET,POST,OPTIONS",
+  "access-control-allow-headers": "content-type,authorization",
+  "access-control-max-age": "86400",
+};
 
 const send = (res, code, obj) => {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
     "content-type": "application/json",
     "cache-control": "no-store",
-    "access-control-allow-origin": "*",
+    ...CORS,
   });
   res.end(body);
 };
@@ -79,16 +95,32 @@ const issueToken = (user, name) => {
   const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
   return `${Buffer.from(payload).toString("base64url")}.${sig}`;
 };
+const safeEqual = (a, b) => {
+  const ba = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  if (ba.length !== bb.length) return false;
+  try {
+    return crypto.timingSafeEqual(ba, bb);
+  } catch {
+    return false;
+  }
+};
+
 const checkToken = (req) => {
   const h = req.headers.authorization || "";
   const token = h.replace(/^Bearer\s+/i, "");
   const [b64, sig] = token.split(".");
   if (!b64 || !sig) return null;
-  const payload = Buffer.from(b64, "base64url").toString();
+  let payload = "";
+  try {
+    payload = Buffer.from(b64, "base64url").toString();
+  } catch {
+    return null;
+  }
   const expect = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
-  if (sig !== expect) return null;
+  if (!safeEqual(sig, expect)) return null;
   const [user, name, exp] = payload.split("|");
-  if (Number(exp) < Date.now()) return null;
+  if (!user || Number(exp) < Date.now()) return null;
   return { user, name };
 };
 
@@ -193,15 +225,26 @@ function serveStatic(req, res, urlPath) {
 
 /* ── router ───────────────────────────────────────────────────────── */
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const p = url.pathname;
   try {
-    if (p === "/api/health") return send(res, 200, { ok: true, name: "forge-api" });
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, CORS);
+      return res.end();
+    }
+
+    if (p === "/api/health") {
+      return send(res, 200, {
+        ok: true,
+        name: "forge-api",
+        model: Boolean(process.env.FM_MODEL_URL),
+      });
+    }
 
     if (p === "/api/generate" && req.method === "POST") {
       const payload = await body(req);
       const out = await generateWithLocalModel(payload);
-      if (!out) return send(res, 503, { error: "local-model-unreachable" });
+      if (!out) return send(res, 200, { content: null, engine: "offline", error: "local-model-unreachable" });
       return send(res, 200, out);
     }
 
@@ -209,7 +252,24 @@ const server = http.createServer(async (req, res) => {
       const o = await body(req);
       const result = await stripeCheckout(o);
       const orders = readJson("orders.json", []);
-      orders.unshift({ ...o, status: result.url ? "pending" : "demo", createdAt: new Date().toISOString() });
+      const rec = {
+        id: o.id || o.orderId || `FM-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+        kind: o.kind || "customer",
+        templateId: o.templateId || "",
+        templateName: o.templateName || o.description || "Build",
+        pages: Number(o.pages) || 1,
+        plan: o.plan === "membership" ? "membership" : "onetime",
+        amount: Number(o.amount) || 0,
+        discountCode: o.discountCode,
+        form: o.form || {},
+        status: result.url ? "pending" : "demo",
+        createdAt: new Date().toISOString(),
+        orderId: o.orderId || o.id,
+        description: o.description,
+      };
+      const i = orders.findIndex((x) => x.id === rec.id || x.orderId === rec.id);
+      if (i >= 0) orders[i] = { ...orders[i], ...rec };
+      else orders.unshift(rec);
       writeJson("orders.json", orders);
       return send(res, 200, result);
     }
@@ -232,12 +292,32 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/login" && req.method === "POST") {
       const { user, pass } = await body(req);
-      const staff = readJson("../data/staff.json", readJson("staff.json", { accounts: [] }));
-      const acct = (staff.accounts || []).find((a) => a.user === String(user).toLowerCase());
+      const staff = readJson("staff.json", { accounts: [] });
+      const acct = (staff.accounts || []).find((a) => a.user === String(user || "").trim().toLowerCase());
       if (!acct) return send(res, 200, { ok: false, error: "Wrong username or password." });
-      const test = crypto.pbkdf2Sync(String(pass), acct.salt, 50000, 64, "sha512").toString("hex");
-      if (test !== acct.hash) return send(res, 200, { ok: false, error: "Wrong username or password." });
-      return send(res, 200, { ok: true, token: issueToken(acct.user, acct.name), name: acct.name });
+      const test = crypto.pbkdf2Sync(String(pass ?? ""), acct.salt, 50000, 64, "sha512").toString("hex");
+      if (!safeEqual(test, acct.hash)) return send(res, 200, { ok: false, error: "Wrong username or password." });
+      return send(res, 200, {
+        ok: true,
+        token: issueToken(acct.user, acct.name),
+        name: acct.name,
+        user: acct.user,
+        role: acct.role || "staff",
+      });
+    }
+
+    if (p === "/api/me" && (req.method === "GET" || req.method === "POST")) {
+      const who = checkToken(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      return send(res, 200, { ok: true, user: who.user, name: who.name });
+    }
+
+    if (p === "/api/codes/validate" && req.method === "GET") {
+      const code = String(url.searchParams.get("code") || "").trim();
+      if (!code) return send(res, 200, null);
+      const all = readJson("codes.json", []);
+      const hit = (all || []).find((c) => String(c.code || "").toLowerCase() === code.toLowerCase() && c.kind === "discount");
+      return send(res, 200, hit || null);
     }
 
     /* authenticated collections */
