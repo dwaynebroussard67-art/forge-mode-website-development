@@ -6,7 +6,8 @@
  * and Ctrl-C shuts both down. The site degrades gracefully if the API is down,
  * but running both is what the README describes.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
@@ -15,6 +16,26 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const isWin = process.platform === "win32";
 const npm = isWin ? "npm.cmd" : "npm";
+
+/* node_modules/ is gitignored, so a fresh clone (or a fresh workspace) has no
+ * dependencies — Vite can't start and the browser gets a blank shell where
+ * every button is dead. Install for the user instead of failing silently. */
+const viteBin = path.join(ROOT, "node_modules", "vite");
+if (!fs.existsSync(viteBin)) {
+  process.stdout.write("\x1b[38;5;208m[setup]\x1b[0m no node_modules — running `npm install` first…\n");
+  const install = spawnSync(npm, ["install", "--no-audit", "--no-fund"], {
+    cwd: ROOT,
+    stdio: "inherit",
+    shell: isWin,
+  });
+  if (install.status !== 0 || !fs.existsSync(viteBin)) {
+    process.stdout.write(
+      "\x1b[31m[setup]\x1b[0m install failed. Nothing will work until it succeeds — run `npm install` by hand and read the error above.\n"
+    );
+    process.exit(1);
+  }
+  process.stdout.write("\x1b[32m[setup]\x1b[0m dependencies installed.\n");
+}
 
 const jobs = [
   { name: "api", color: "\x1b[38;5;208m", cmd: process.execPath, args: ["server/index.mjs"] },

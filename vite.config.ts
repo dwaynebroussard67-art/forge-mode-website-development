@@ -13,6 +13,17 @@ export default defineConfig({
     host: true,
     port: 5173,
     allowedHosts: true,
+    watch: {
+      /* `ignored` replaces Vite's defaults, so the usual ones are listed too.
+       * .smoke/ is where `npm run smoke` builds — don't reload the site over it. */
+      ignored: [
+        "**/.git/**",
+        "**/node_modules/**",
+        "**/.cache/**",
+        "**/.smoke/**",
+        "**/dist/**",
+      ],
+    },
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8787",

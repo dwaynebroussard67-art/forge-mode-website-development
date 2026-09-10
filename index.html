@@ -20,7 +20,40 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Replaced the instant React mounts. If you can still read this, the
+           app never started — which is what a blank page used to look like. -->
+      <div
+        style="font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; max-width: 34rem; margin: 0 auto; padding: 5rem 1.5rem; color: #17171b; background: #f6f4ef; min-height: 100vh"
+      >
+        <p
+          style="text-transform: uppercase; letter-spacing: 0.18em; font-size: 0.72rem; font-weight: 700; color: #ff4d12; margin: 0 0 0.6rem"
+        >
+          Forge Mode — still booting
+        </p>
+        <h1 style="font-size: 1.7rem; font-weight: 800; margin: 0 0 0.8rem">
+          The site hasn’t started yet.
+        </h1>
+        <p style="font-size: 0.95rem; line-height: 1.6; margin: 0 0 1rem">
+          This page is a shell until the app boots. If it sits here, the dev
+          server isn’t serving <code>/src/main.tsx</code>. In the project folder:
+        </p>
+        <pre
+          style="background: #101014; color: #f6f4ef; padding: 1rem 1.1rem; border-radius: 10px; font-size: 0.85rem; overflow-x: auto"
+        >npm install
+npm start</pre>
+        <p style="font-size: 0.9rem; line-height: 1.6; margin: 1rem 0 0">
+          Then open <strong>http://localhost:5173</strong> from the project root
+          — not the file, not a subfolder. Still stuck? Open the browser console
+          (F12) and read the first red line.
+        </p>
+        <noscript>
+          <p style="font-size: 0.9rem; color: #b3261e; margin-top: 1rem">
+            JavaScript is off in this browser. Forge Mode needs it.
+          </p>
+        </noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
