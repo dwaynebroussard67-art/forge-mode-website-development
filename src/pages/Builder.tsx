@@ -110,6 +110,22 @@ export default function Builder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const editModeRef = useRef(false);
+
+  /* Tell the preview iframe whether Forge Mode is armed. The bridge lives in
+   * the preview the whole time (so toggling never remounts it and wipes your
+   * edits), but it only swallows clicks while editing is ON — with it OFF the
+   * preview behaves like a real website: menus, buttons, phone links, forms. */
+  function pushEdit(on: boolean) {
+    const win = frameRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage({ forge: "studio", type: "edit", on }, "*");
+    } catch {
+      /* srcDoc is same-origin, so this shouldn't fire — never block on it */
+    }
+  }
+
   /* listen for the selection bridge */
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -119,6 +135,8 @@ export default function Builder() {
         setSel({ tag: d.tag, text: d.text });
         setEditText(d.text);
       }
+      /* preview just (re)mounted → hand it the current edit state */
+      if (d.type === "ready") pushEdit(editModeRef.current);
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
@@ -215,6 +233,7 @@ export default function Builder() {
     const d = doc();
     if (!d) return;
     const clone = d.documentElement.cloneNode(true) as HTMLElement;
+    clone.classList.remove("fm-edit");
     clone.querySelectorAll("script[data-forge-bridge]").forEach((s) => s.remove());
     clone.querySelectorAll("[data-fm-sel],[data-fm-hov]").forEach((s) => {
       s.removeAttribute("data-fm-sel");
@@ -307,6 +326,13 @@ export default function Builder() {
       return "";
     }
   }, [content, theme, pages]);
+
+  /* keep the preview in sync with the Forge Mode switch */
+  useEffect(() => {
+    editModeRef.current = editMode;
+    pushEdit(editMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editMode, srcDoc]);
 
   return (
     <div className="min-h-screen bg-paper-2/50 pb-20 pt-24 md:pt-28">
@@ -498,7 +524,13 @@ export default function Builder() {
             </div>
             <div className={cn("mx-auto bg-paper transition-all duration-300", device === "mobile" ? "max-w-[400px] border-x border-line" : "max-w-full")} style={{ height: "calc(100vh - 190px)", minHeight: 520 }}>
               {content && srcDoc ? (
-                <iframe ref={frameRef} title="Live site preview" srcDoc={srcDoc} className="h-full w-full border-0" />
+                <iframe
+                  ref={frameRef}
+                  title="Live site preview"
+                  srcDoc={srcDoc}
+                  onLoad={() => pushEdit(editModeRef.current)}
+                  className="h-full w-full border-0"
+                />
               ) : content ? (
                 <div className="flex h-full flex-col items-center justify-center gap-3 p-10 text-center">
                   <p className="font-display text-lg font-bold">Preview didn't render.</p>

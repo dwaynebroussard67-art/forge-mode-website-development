@@ -66,7 +66,7 @@ export default function Nav() {
         </nav>
 
         <div className="hidden items-center gap-4 lg:flex">
-          <a href={SITE.phoneHref} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
+          <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
             <Phone size={14} /> {SITE.phone}
           </a>
           <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/50 hover:text-ember" : "text-muted hover:text-ember")}>
@@ -99,7 +99,7 @@ export default function Nav() {
           <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest opacity-60 hover:text-ember">
             Staff sign in
           </Link>
-          <a href={SITE.phoneHref} className="block font-mono text-xs text-muted-dark">
+          <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="block font-mono text-xs text-muted-dark">
             {SITE.phone} — call anytime
           </a>
         </div>

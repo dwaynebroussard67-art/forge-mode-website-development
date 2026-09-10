@@ -57,7 +57,7 @@ export default function Home() {
             <Link to="/templates" className="btn-ghost on-dark text-white">
               Flip through templates
             </Link>
-            <a href={SITE.phoneHref} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
+            <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
               <Phone size={14} /> {SITE.phone}
             </a>
           </div>
@@ -255,7 +255,7 @@ export default function Home() {
               <Link to="/builder" className="btn-ember">
                 Start your build <ArrowRight size={16} />
               </Link>
-              <a href={SITE.phoneHref} className="btn-ghost">
+              <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="btn-ghost">
                 <Clock size={16} /> {SITE.phone}
               </a>
             </div>
