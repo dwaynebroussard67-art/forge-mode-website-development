@@ -325,7 +325,6 @@ function routerJs(): string {
     if(!a)return;
     var href=a.getAttribute('href')||'';
     if(href.charAt(0)!=='#')return;
-    if(!inFrame)return;             /* real page: let the browser jump */
     e.preventDefault();
     var id=href.replace(/^#/,'').replace(/^sec-/,'');
     if(pages.length){show(id);return;}
