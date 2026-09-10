@@ -9,12 +9,32 @@ the staff portal, and the API server.
 ## Run it
 
 ```bash
-npm install
+npm install     # once — nothing runs without this
+npm start       # site on :5173 + API on :8787 together
+```
+
+Or run them apart:
+
+```bash
 node server/index.mjs &   # API on :8787 (optional but recommended)
 npm run dev               # site on :5173, /api proxied to the server
 ```
 
 Production: `npm run build`, then `node server/index.mjs` serves `dist/`.
+
+### Nothing works / every button is dead?
+
+In that order:
+
+1. `npm install` — if `node_modules/` is missing, `index.html` loads as an empty
+   shell and no button does anything. This is the #1 cause.
+2. Look at the browser console. A red `Failed to fetch dynamically imported
+   module` or `404 /assets/...` means the build isn't being served from the root
+   (open `http://localhost:5173`, not the file, not a subfolder).
+3. Clicks inside the **Build Studio preview** navigate the previewed site; they
+   only select elements when **Forge Mode** is ON. Toggle it in the preview's top bar.
+4. `npm start` boots the API too, so staff login, discount codes and orders stop
+   falling back to demo mode.
 
 Configure Stripe + your local AI model in [`server/.env`](server/.env.example).
 Everything degrades gracefully without them (offline content engine, demo orders).
@@ -32,6 +52,7 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | Staff portal — pipeline, orders, codes | `src/pages/Admin.tsx` |
 | Staff playbook (morning research / build / call & close) | `docs/ASSISTANT_PLAYBOOK.md`, rendered at `/playbook` |
 | API server — local model proxy, Stripe, staff auth, data | `server/index.mjs` |
+| One-command boot (site + API) | `scripts/dev.mjs` (`npm start`) |
 
 ## The business model, in code
 

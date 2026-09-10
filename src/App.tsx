@@ -44,6 +44,35 @@ function ScrollTop() {
   return null;
 }
 
+/* Unknown URLs say so — silently rendering the home page makes a broken link
+ * look like a dead button instead of a missing page. */
+function NotFound() {
+  const { pathname } = useLocation();
+  return (
+    <div className="mx-auto max-w-xl px-5 py-40 text-center">
+      <p className="mlabel ember">404 — nothing forged here</p>
+      <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight">
+        That address isn’t part of the site.
+      </h1>
+      <p className="mt-3 text-sm text-muted">
+        We looked for <code className="font-mono text-ink">{pathname}</code> and it isn’t in the shop.
+        Here’s the way back in:
+      </p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Link to="/" className="btn-ember">
+          Home
+        </Link>
+        <Link to="/templates" className="btn-ghost">
+          Templates
+        </Link>
+        <Link to="/builder" className="btn-ghost">
+          Build a site
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function RouteErrorGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   return <RouteError key={pathname}>{children}</RouteError>;
@@ -66,7 +95,7 @@ export default function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/playbook" element={<Playbook />} />
             <Route path="/admin" element={<Admin />} />
-            <Route path="*" element={<Home />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
           </RouteErrorGate>
         </main>
