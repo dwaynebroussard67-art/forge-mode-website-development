@@ -69,6 +69,9 @@ export default function Nav() {
           <a href={SITE.phoneHref} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
             <Phone size={14} /> {SITE.phone}
           </a>
+          <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/50 hover:text-ember" : "text-muted hover:text-ember")}>
+            Staff
+          </Link>
           <Link to="/builder" className="btn-ember !py-2.5">
             Start a build
           </Link>
@@ -92,6 +95,9 @@ export default function Nav() {
           ))}
           <Link to="/builder" className="btn-ember w-full justify-center">
             Start a build
+          </Link>
+          <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest opacity-60 hover:text-ember">
+            Staff sign in
           </Link>
           <a href={SITE.phoneHref} className="block font-mono text-xs text-muted-dark">
             {SITE.phone} — call anytime
