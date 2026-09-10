@@ -1,16 +1,16 @@
 import {
   ArrowDown, ArrowUp, CreditCard, Download, EyeOff, FileArchive, Hammer,
-  Loader2, Monitor, Smartphone, Sparkles, Trash2, X,
+  Loader2, Monitor, PenLine, Plus, Smartphone, Sparkles, Trash2, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { downloadText, downloadZip } from "../lib/exporter";
-import { generateContent } from "../lib/contentEngine";
+import { buildManualContent, generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
 import { health, saveOrder, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, templates } from "../data/templates";
-import type { Brief, SiteContent } from "../lib/types";
+import { blankManualBrief, type Brief, type ManualBrief, type SiteContent } from "../lib/types";
 import { cn } from "../utils/cn";
 
 interface Sel {
@@ -38,6 +38,47 @@ export default function Builder() {
     notes: "",
   });
 
+  /* fill mode: "smart" (brief → engine fills the rest) or
+   * "manual" (customer types every word, zero AI involved) */
+  const [mode, setMode] = useState<"smart" | "manual">("smart");
+  const [manual, setManual] = useState<ManualBrief>(() => ({
+    ...blankManualBrief(),
+    businessName: params.get("sample") || "",
+  }));
+
+  function switchMode(next: "smart" | "manual") {
+    if (next === mode) return;
+    /* carry the contact basics across so nobody retypes them */
+    if (next === "manual") {
+      setManual((m) => ({
+        ...m,
+        businessName: m.businessName || brief.businessName,
+        address: m.address || brief.address,
+        phone: m.phone || brief.phone,
+        email: m.email || brief.email,
+      }));
+    } else {
+      setBrief((b) => ({
+        ...b,
+        businessName: b.businessName || manual.businessName,
+        address: b.address || manual.address,
+        phone: b.phone || manual.phone,
+        email: b.email || manual.email,
+      }));
+    }
+    setMode(next);
+    setContent(null);
+    setEngine("");
+    setSel(null);
+  }
+
+  /** Manual fill: typed words drop straight into the template. No AI. */
+  function applyManual() {
+    setContent(buildManualContent(theme, manual));
+    setEngine("typed-by-you · no-AI");
+    setSel(null);
+  }
+
   const [content, setContent] = useState<SiteContent | null>(null);
   const [engine, setEngine] = useState<string>("");
   const [generating, setGenerating] = useState(false);
@@ -48,6 +89,7 @@ export default function Builder() {
   const [editText, setEditText] = useState("");
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [stripeLive, setStripeLive] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
   const [customerName, setCustomerName] = useState("");
   const [code, setCode] = useState("");
@@ -81,6 +123,13 @@ export default function Builder() {
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, []);
+
+  /* check whether Stripe is live whenever checkout opens */
+  useEffect(() => {
+    if (!checkoutOpen) return;
+    setStripeLive(null);
+    void health().then((h) => setStripeLive(!!h?.stripe));
+  }, [checkoutOpen]);
 
   async function generate() {
     const id = ++genId.current;
@@ -202,7 +251,18 @@ export default function Builder() {
       plan,
       amount,
       discountCode: discount ? code : undefined,
-      form: { customerName: customerName || brief.businessName, ...brief },
+      form: mode === "manual"
+        ? {
+            customerName: customerName || manual.businessName,
+            businessName: manual.businessName,
+            address: manual.address,
+            phone: manual.phone,
+            email: manual.email,
+            words: manual.tagline,
+            notes: manual.about,
+            manual,
+          }
+        : { customerName: customerName || brief.businessName, ...brief },
       status: "pending" as const,
       createdAt: new Date().toISOString(),
     };
@@ -277,6 +337,36 @@ export default function Builder() {
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
           {/* ── left: brief ── */}
           <div className="space-y-5">
+            {/* fill-mode toggle */}
+            <div className="grid grid-cols-2 gap-2 rounded-[16px] border border-line bg-white p-2">
+              <button
+                type="button"
+                onClick={() => switchMode("smart")}
+                className={cn(
+                  "flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 font-display text-xs font-bold transition-all",
+                  mode === "smart" ? "bg-ink text-white" : "text-muted hover:text-ink"
+                )}
+              >
+                <Sparkles size={14} /> Smart fill
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode("manual")}
+                className={cn(
+                  "flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 font-display text-xs font-bold transition-all",
+                  mode === "manual" ? "bg-go text-white" : "text-muted hover:text-ink"
+                )}
+              >
+                <PenLine size={14} /> Type it yourself
+              </button>
+            </div>
+            <p className="-mt-3 text-center text-[11px] text-muted">
+              {mode === "smart"
+                ? "Describe it in a few lines — the engine fills the whole site."
+                : "No AI at all. Every word you type drops straight into the template."}
+            </p>
+
+            {mode === "smart" ? (
             <form
               className="fm-card space-y-4 p-6"
               onSubmit={(e) => {
@@ -317,6 +407,14 @@ export default function Builder() {
                 </p>
               )}
             </form>
+            ) : (
+            <ManualForm
+              manual={manual}
+              setManual={setManual}
+              onApply={applyManual}
+              hasPreview={!!content}
+            />
+            )}
 
             {/* forge panel */}
             {editMode && content && (
@@ -411,7 +509,9 @@ export default function Builder() {
                   <img src={theme.image} alt="" className="h-40 w-64 rounded-xl object-cover opacity-90" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
                   <p className="font-display text-lg font-bold">{theme.name} · {theme.industry}</p>
                   <p className="max-w-sm text-sm text-muted">{theme.blurb}</p>
-                  <p className="mlabel">Fill the brief, then hit “Forge my site”</p>
+                  <p className="mlabel">
+                    {mode === "smart" ? "Fill the brief, then hit “Forge my site”" : "Type your words, then hit “Put my words in” — no AI"}
+                  </p>
                 </div>
               )}
             </div>
@@ -425,9 +525,21 @@ export default function Builder() {
           <div className="fm-card w-full max-w-lg p-7" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <p className="mlabel ember">Checkout</p>
+                <div className="flex items-center gap-2">
+                  <p className="mlabel ember">Checkout</p>
+                  {stripeLive === true && (
+                    <span className="rounded-full bg-go/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
+                      Live Stripe checkout
+                    </span>
+                  )}
+                  {stripeLive === false && (
+                    <span className="rounded-full bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">
+                      Order saved · pay by phone
+                    </span>
+                  )}
+                </div>
                 <h3 className="font-display mt-2 text-2xl font-extrabold">{content?.businessName || theme.name}</h3>
-                <p className="mt-1 text-sm text-muted">{theme.industry} · {pages} page{pages > 1 ? "s" : ""}</p>
+                <p className="mt-1 text-sm text-muted">{theme.industry} · {pages} page{pages > 1 ? "s" : ""}{mode === "manual" ? " · typed by you (no AI)" : ""}</p>
               </div>
               <button onClick={() => setCheckoutOpen(false)} className="text-muted hover:text-ink"><X size={20} /></button>
             </div>
@@ -482,5 +594,189 @@ export default function Builder() {
         </div>
       )}
     </div>
+  );
+}
+
+/* ── Manual fill form: every field maps 1:1 into the template. No AI. ── */
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function ManualForm({
+  manual,
+  setManual,
+  onApply,
+  hasPreview,
+}: {
+  manual: ManualBrief;
+  setManual: (m: ManualBrief) => void;
+  onApply: () => void;
+  hasPreview: boolean;
+}) {
+  const set = (patch: Partial<ManualBrief>) => setManual({ ...manual, ...patch });
+
+  return (
+    <form
+      className="fm-card space-y-4 border-go/40 p-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onApply();
+      }}
+    >
+      <div className="flex items-center justify-between">
+        <p className="mlabel">Your words — placed directly</p>
+        <span className="rounded-full bg-go/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-go">
+          No AI
+        </span>
+      </div>
+
+      <Field label="Business name">
+        <input className="fm-input" placeholder="Coco's Barbershop" value={manual.businessName} onChange={(e) => set({ businessName: e.target.value })} />
+      </Field>
+      <Field label="Headline — the big promise at the top">
+        <input className="fm-input" placeholder="Walk in a stranger. Walk out family." value={manual.tagline} onChange={(e) => set({ tagline: e.target.value })} />
+      </Field>
+      <Field label="Intro — one or two sentences under the headline">
+        <textarea className="fm-input" rows={2} placeholder="Clean fades, classic cuts and straight-razor shaves — done right, every time." value={manual.intro} onChange={(e) => set({ intro: e.target.value })} />
+      </Field>
+      <Field label="About — your story, in your words">
+        <textarea className="fm-input" rows={3} placeholder="Twenty years in the same spot. Family-run. Cash & card, kids welcome…" value={manual.about} onChange={(e) => set({ about: e.target.value })} />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Phone">
+          <input className="fm-input" placeholder="(337) 555-0142" value={manual.phone} onChange={(e) => set({ phone: e.target.value })} />
+        </Field>
+        <Field label="Email">
+          <input className="fm-input" placeholder="coco@shop.com" value={manual.email} onChange={(e) => set({ email: e.target.value })} />
+        </Field>
+      </div>
+      <Field label="Physical address">
+        <input className="fm-input" placeholder="410 N State St, Abbeville, LA" value={manual.address} onChange={(e) => set({ address: e.target.value })} />
+      </Field>
+
+      {/* services */}
+      <div>
+        <p className="mb-2 font-display text-[11px] font-bold uppercase tracking-wider text-muted">
+          Services / menu items — name, price, a line about each
+        </p>
+        <div className="space-y-2">
+          {manual.services.map((s, i) => (
+            <div key={i} className="rounded-xl border border-line bg-paper-2/50 p-3">
+              <div className="flex gap-2">
+                <input
+                  className="fm-input !py-2 text-sm"
+                  placeholder={`Service ${i + 1} — e.g. Skin Fade`}
+                  value={s.name}
+                  onChange={(e) => {
+                    const services = manual.services.map((row, j) => (j === i ? { ...row, name: e.target.value } : row));
+                    set({ services });
+                  }}
+                />
+                <input
+                  className="fm-input !w-24 shrink-0 !py-2 text-sm"
+                  placeholder="$30"
+                  value={s.price || ""}
+                  onChange={(e) => {
+                    const services = manual.services.map((row, j) => (j === i ? { ...row, price: e.target.value } : row));
+                    set({ services });
+                  }}
+                />
+                {manual.services.length > 1 && (
+                  <button
+                    type="button"
+                    title="Remove"
+                    onClick={() => set({ services: manual.services.filter((_, j) => j !== i) })}
+                    className="grid w-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:border-red-400 hover:text-red-600"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
+              <input
+                className="fm-input mt-2 !py-2 text-sm"
+                placeholder="One line about it — e.g. Tight blend, straight razor, cold towel."
+                value={s.desc}
+                onChange={(e) => {
+                  const services = manual.services.map((row, j) => (j === i ? { ...row, desc: e.target.value } : row));
+                  set({ services });
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        {manual.services.length < 8 && (
+          <button
+            type="button"
+            onClick={() => set({ services: [...manual.services, { name: "", desc: "", price: "" }] })}
+            className="mt-2 flex items-center gap-1.5 font-display text-xs font-bold text-go hover:underline"
+          >
+            <Plus size={13} /> Add another service
+          </button>
+        )}
+      </div>
+
+      {/* hours */}
+      <div>
+        <p className="mb-2 font-display text-[11px] font-bold uppercase tracking-wider text-muted">Hours</p>
+        <div className="space-y-2">
+          {manual.hours.map((h, i) => (
+            <div key={i} className="flex gap-2">
+              <input
+                className="fm-input !py-2 text-sm"
+                placeholder="Monday – Friday"
+                value={h.days}
+                onChange={(e) => {
+                  const hours = manual.hours.map((row, j) => (j === i ? { ...row, days: e.target.value } : row));
+                  set({ hours });
+                }}
+              />
+              <input
+                className="fm-input !py-2 text-sm"
+                placeholder="8:00 AM – 6:00 PM"
+                value={h.time}
+                onChange={(e) => {
+                  const hours = manual.hours.map((row, j) => (j === i ? { ...row, time: e.target.value } : row));
+                  set({ hours });
+                }}
+              />
+              {manual.hours.length > 1 && (
+                <button
+                  type="button"
+                  title="Remove"
+                  onClick={() => set({ hours: manual.hours.filter((_, j) => j !== i) })}
+                  className="grid w-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:border-red-400 hover:text-red-600"
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {manual.hours.length < 5 && (
+          <button
+            type="button"
+            onClick={() => set({ hours: [...manual.hours, { days: "", time: "" }] })}
+            className="mt-2 flex items-center gap-1.5 font-display text-xs font-bold text-go hover:underline"
+          >
+            <Plus size={13} /> Add hours row
+          </button>
+        )}
+      </div>
+
+      <button type="submit" className="btn-ember w-full justify-center">
+        <PenLine size={16} /> {hasPreview ? "Update my preview" : "Put my words in"}
+      </button>
+      <p className="text-center text-[11px] leading-relaxed text-muted">
+        Blank fields use the template's sample words — and anything can still be
+        reworded letter-by-letter in Forge Mode.
+      </p>
+    </form>
   );
 }

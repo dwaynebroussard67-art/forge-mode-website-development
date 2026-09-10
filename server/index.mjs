@@ -238,6 +238,9 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         name: "forge-api",
         model: Boolean(process.env.FM_MODEL_URL),
+        stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+        membershipPrice: Boolean(process.env.STRIPE_MEMBERSHIP_PRICE_ID),
+        webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
       });
     }
 
@@ -309,7 +312,48 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/me" && (req.method === "GET" || req.method === "POST")) {
       const who = checkToken(req);
       if (!who) return send(res, 401, { error: "auth" });
-      return send(res, 200, { ok: true, user: who.user, name: who.name });
+      const staff = readJson("staff.json", { accounts: [] });
+      const acct = (staff.accounts || []).find((a) => a.user === who.user);
+      return send(res, 200, { ok: true, user: who.user, name: who.name, role: acct?.role || "staff" });
+    }
+
+    /* owner-only: list staff accounts (no password hashes, ever) */
+    if (p === "/api/staff" && req.method === "GET") {
+      const who = checkToken(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const staff = readJson("staff.json", { accounts: [] });
+      const me = (staff.accounts || []).find((a) => a.user === who.user);
+      if (!me || me.role !== "owner") return send(res, 403, { error: "owner-only" });
+      return send(res, 200, (staff.accounts || []).map((a) => ({ user: a.user, name: a.name, role: a.role || "staff" })));
+    }
+
+    /* change password: anyone for themselves (current required),
+     * owner may also reset another account by username. */
+    if (p === "/api/change-password" && req.method === "POST") {
+      const who = checkToken(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const rec = await body(req);
+      const next = String(rec.next || "");
+      if (next.length < 8) return send(res, 200, { ok: false, error: "New password needs at least 8 characters." });
+      const staff = readJson("staff.json", { accounts: [] });
+      const accounts = staff.accounts || [];
+      const me = accounts.find((a) => a.user === who.user);
+      if (!me) return send(res, 200, { ok: false, error: "Account not found." });
+      let target = me;
+      const otherUser = String(rec.user || "").trim().toLowerCase();
+      if (otherUser && otherUser !== who.user) {
+        if (me.role !== "owner") return send(res, 200, { ok: false, error: "Only the owner can reset other accounts." });
+        const found = accounts.find((a) => a.user === otherUser);
+        if (!found) return send(res, 200, { ok: false, error: `No account named “${otherUser}”.` });
+        target = found;
+      } else {
+        const test = crypto.pbkdf2Sync(String(rec.current ?? ""), me.salt, 50000, 64, "sha512").toString("hex");
+        if (!safeEqual(test, me.hash)) return send(res, 200, { ok: false, error: "Current password didn't match." });
+      }
+      target.salt = crypto.randomBytes(16).toString("hex");
+      target.hash = crypto.pbkdf2Sync(next, target.salt, 50000, 64, "sha512").toString("hex");
+      writeJson("staff.json", staff);
+      return send(res, 200, { ok: true });
     }
 
     if (p === "/api/codes/validate" && req.method === "GET") {

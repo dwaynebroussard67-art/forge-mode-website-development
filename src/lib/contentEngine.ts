@@ -1,4 +1,4 @@
-import type { Brief, SiteContent, Theme } from "./types";
+import type { Brief, ManualBrief, SiteContent, Theme } from "./types";
 
 /* The population engine. In production the builder calls the local
  * model first (server /api/generate). If no model is reachable, this
@@ -466,6 +466,58 @@ function hash(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return Math.abs(h);
+}
+
+/* ── Manual fill (NO AI) ────────────────────────────────────────────
+ * Every typed field maps 1:1 into the template. Sections the form
+ * doesn't cover (gallery, reviews, FAQs…) keep the template's own
+ * sample copy, which the customer can rewrite word-for-word in
+ * Forge Mode. Nothing is generated, guessed or reworded.          */
+export function buildManualContent(theme: Theme, manual: ManualBrief): SiteContent {
+  const copy = COPY[theme.industry] ?? GENERIC;
+  const name = manual.businessName.trim() || `${theme.industry} Co.`;
+  const typedServices = manual.services.filter((s) => s.name.trim() || s.desc.trim());
+  const typedHours = manual.hours.filter((h) => h.days.trim() || h.time.trim());
+
+  return {
+    businessName: name,
+    industry: theme.industry,
+    tagline: manual.tagline.trim() || copy.taglines[0],
+    intro: manual.intro.trim() || copy.intro(name),
+    about: manual.about.trim() || copy.about(name),
+    address: manual.address.trim() || "123 Main Street, Your Town, LA 70510",
+    phone: manual.phone.trim() || "(337) 555-0142",
+    email: manual.email.trim() || `hello@${name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.com`,
+    hours: typedHours.length > 0 ? typedHours : [
+      { days: "Monday – Friday", time: "8:00 AM – 6:00 PM" },
+      { days: "Saturday", time: "8:00 AM – 2:00 PM" },
+      { days: "Sunday", time: "Closed" },
+    ],
+    services: typedServices.length > 0
+      ? typedServices.map((s) => ({
+          name: s.name.trim() || "Service",
+          desc: s.desc.trim() || "Call for details.",
+          price: (s.price || "").trim() || undefined,
+        }))
+      : copy.services,
+    gallery: copy.captions.map((caption, i) => ({
+      caption,
+      src: i % 2 === 0 ? theme.image : (theme.realImage ?? theme.image),
+    })),
+    testimonials: [
+      { name: "D. Broussard", text: `Been coming to ${name} for years. They do what they say, when they say it. That's rare anymore.`, stars: 5 },
+      { name: "K. Landry", text: "Found them through a neighbor. Fair price, no games, and the result was better than I pictured.", stars: 5 },
+      { name: "M. Thibodeaux", text: "You can tell it's family-run. They treat you like you matter, because to them you do.", stars: 5 },
+    ],
+    faqs: copy.faqs,
+    specials: copy.specials,
+    team: copy.team,
+    news: copy.news.map((n2, i) => ({
+      ...n2,
+      date: i === 0 ? "This month" : "Last month",
+    })),
+    vibe: theme.mood,
+  };
 }
 
 export function generateContent(theme: Theme, brief: Brief): SiteContent {
