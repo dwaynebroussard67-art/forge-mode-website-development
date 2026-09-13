@@ -57,7 +57,7 @@ export default function Home() {
             <Link to="/sentinel" className="btn-ghost on-dark border-ember text-ember hover:bg-ember hover:text-white">
               <ShieldCheck size={16} /> Meet Sentinel — $29/mo Watch
             </Link>
-            <a href={SITE.phoneHref} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
+            <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
               <Phone size={14} /> {SITE.phone}
             </a>
           </div>
@@ -271,6 +271,9 @@ export default function Home() {
               <Link to="/sentinel" className="btn-ghost">
                 <ShieldCheck size={16} /> Try Sentinel free scan
               </Link>
+              <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="btn-ghost">
+                <Clock size={16} /> {SITE.phone}
+              </a>
             </div>
           </Reveal>
         </div>

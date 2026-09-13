@@ -101,6 +101,43 @@ export interface Brief {
   notes: string;
 }
 
+/** Manual fill — every field maps 1:1 into the template. No AI, no
+ *  generation, no guessing: blank fields simply fall back to the
+ *  template's own placeholder copy. */
+export interface ManualBrief {
+  businessName: string;
+  tagline: string;
+  intro: string;
+  about: string;
+  address: string;
+  phone: string;
+  email: string;
+  hours: HoursRow[];
+  services: Service[];
+}
+
+export function blankManualBrief(): ManualBrief {
+  return {
+    businessName: "",
+    tagline: "",
+    intro: "",
+    about: "",
+    address: "",
+    phone: "",
+    email: "",
+    hours: [
+      { days: "Monday – Friday", time: "8:00 AM – 6:00 PM" },
+      { days: "Saturday", time: "8:00 AM – 2:00 PM" },
+      { days: "Sunday", time: "Closed" },
+    ],
+    services: [
+      { name: "", desc: "", price: "" },
+      { name: "", desc: "", price: "" },
+      { name: "", desc: "", price: "" },
+    ],
+  };
+}
+
 export interface PageDef {
   id: string;
   label: string;
@@ -115,7 +152,7 @@ export interface OrderRecord {
   plan: "onetime" | "membership";
   amount: number;
   discountCode?: string;
-  form: { customerName: string } & Partial<Brief>;
+  form: { customerName: string } & Partial<Brief> & { manual?: ManualBrief };
   status: "pending" | "paid" | "demo";
   createdAt: string;
 }

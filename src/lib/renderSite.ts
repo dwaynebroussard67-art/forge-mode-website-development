@@ -55,7 +55,7 @@ const sec = (id: string, title: string, kicker: string, inner: string) => `
 
 function heroHtml(t: Theme, c: SiteContent, contactHref: string): string {
   return `
-<section class="hero" data-fm-sec="hero">
+<section class="hero" id="sec-home" data-fm-sec="hero">
   <div class="hero-bg" style="background-image:url('${t.image}')"></div>
   <div class="hero-veil"></div>
   <div class="wrap hero-in">
@@ -224,7 +224,10 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
 
   // Which pages render, and what their nav links point at.
   const fileFor = (id: PageId) => (plan.indexOf(id) === 0 ? "index.html" : `${id}.html`);
-  const hrefFor = (id: PageId) => (physical ? fileFor(id) : `#${id}`);
+  /* 1-page sites are one document no matter how they're exported, so their
+   * links are always in-page jumps — pointing them at services.html produced
+   * links that went nowhere. */
+  const hrefFor = (id: PageId) => (single ? `#sec-${id}` : physical ? fileFor(id) : `#${id}`);
   const contactHref = hrefFor("contact");
 
   const navIds = (
@@ -272,7 +275,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
 <body>
 <header class="top">
   <div class="wrap nav">
-    <a class="brand" href="${physical ? "index.html" : "#home"}" data-nav="home">${esc(c.businessName)}</a>
+    <a class="brand" href="${physical && !single ? "index.html" : single ? "#sec-home" : "#home"}" data-nav="home">${esc(c.businessName)}</a>
     <nav class="links">${navLinks}</nav>
     <a class="btn small" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>
   </div>
@@ -289,35 +292,71 @@ ${bodyPages}
     <p class="built">Site built with <strong>Forge Mode</strong></p>
   </div>
 </footer>
-${!single && !physical ? routerJs() : ""}
+${!physical ? routerJs() : ""}
 ${opts.edit ? bridgeJs() : ""}
 </body>
 </html>`;
 }
 
 function routerJs(): string {
+  /* Page/section navigation that works everywhere: on a real URL the browser
+   * does the jump itself; inside the studio's srcdoc preview (which inherits
+   * the parent address and can't navigate its own hash) we do it by hand.  */
   return `<script>
 (function(){
-  function show(){
-    var id=(location.hash||'#home').slice(1);
-    var pages=document.querySelectorAll('[data-page]');
+  var inFrame=(location.protocol==='about:')||(window.self!==window.top);
+  var pages=document.querySelectorAll('[data-page]');
+  function show(id){
     var ok=false;
     pages.forEach(function(p){var on=p.getAttribute('data-page')===id;p.hidden=!on;if(on)ok=true;});
-    if(!ok){pages.forEach(function(p){p.hidden=p.getAttribute('data-page')!=='home';});}
-    document.querySelectorAll('.links a,[data-nav]').forEach(function(a){a.classList.toggle('active',a.getAttribute('data-nav')===id);});
-    window.scrollTo(0,0);
+    if(!ok){id='home';pages.forEach(function(p){p.hidden=p.getAttribute('data-page')!=='home';});}
+    mark(id);
+    try{window.scrollTo(0,0);}catch(e){}
+    return id;
   }
-  window.addEventListener('hashchange',show);show();
+  function mark(id){
+    document.querySelectorAll('.links a,[data-nav]').forEach(function(a){
+      a.classList.toggle('active',a.getAttribute('data-nav')===id);
+    });
+  }
+  function fromHash(){var h=(location.hash||'').replace(/^#/,'').replace(/^sec-/,'');return h||'home';}
+  document.addEventListener('click',function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a[data-nav]'):null;
+    if(!a)return;
+    var href=a.getAttribute('href')||'';
+    if(href.charAt(0)!=='#')return;
+    e.preventDefault();
+    var id=href.replace(/^#/,'').replace(/^sec-/,'');
+    if(pages.length){show(id);return;}
+    var target=document.getElementById(href.replace(/^#/,''))||document.querySelector('[data-fm-sec="'+id+'"]');
+    if(target&&target.scrollIntoView)target.scrollIntoView({behavior:'smooth',block:'start'});
+    mark(id);
+  },false);
+  window.addEventListener('hashchange',function(){if(pages.length)show(fromHash());});
+  if(pages.length)show(inFrame?'home':fromHash());
 })();
 </script>`;
 }
 
-/** Forge Mode selection bridge — injected only in edit mode. */
+/** Forge Mode selection bridge — injected in the studio preview. It stays
+ *  INERT until the studio turns Forge Mode on, so the preview behaves like a
+ *  real website (links, menus, forms) while editing is off.                */
 function bridgeJs(): string {
   return `<script data-forge-bridge>
 (function(){
-  function send(m){parent.postMessage(Object.assign({forge:'site'},m),'*');}
+  var edit=false;
+  function send(m){try{parent.postMessage(Object.assign({forge:'site'},m),'*');}catch(e){}}
+  window.addEventListener('message',function(e){
+    var d=e&&e.data;
+    if(!d||d.forge!=='studio')return;
+    if(d.type==='edit'){
+      edit=!!d.on;
+      document.documentElement.classList.toggle('fm-edit',edit);
+      send({type:'edit-state',on:edit});
+    }
+  });
   document.addEventListener('click',function(e){
+    if(!edit)return;
     var el=e.target.closest?e.target.closest('a,button,summary'):null;
     if(el){e.preventDefault();}
     e.stopPropagation();
@@ -333,6 +372,7 @@ function bridgeJs(): string {
     send({type:'select',tag:n.tagName,text:(n.innerText||'').slice(0,240),cls:String(n.className)});
   },true);
   document.addEventListener('mouseover',function(e){
+    if(!edit)return;
     document.querySelectorAll('[data-fm-hov]').forEach(function(x){x.removeAttribute('data-fm-hov');});
     var el=e.target;
     if(el&&el.setAttribute)el.setAttribute('data-fm-hov','1');
@@ -420,6 +460,8 @@ form input,form textarea{width:100%;margin-top:.3em;padding:.65em .8em;border-ra
 .built{font-size:.8rem;opacity:.75}
 [data-fm-sel]{outline:2px solid #ff4d12!important;outline-offset:2px}
 [data-fm-hov]{outline:1px dashed color-mix(in srgb,#ff4d12 70%,transparent);outline-offset:2px}
+html.fm-edit [data-fm-hov]{cursor:crosshair}
+html.fm-edit a,html.fm-edit button,html.fm-edit summary{cursor:crosshair}
 `;
 }
 

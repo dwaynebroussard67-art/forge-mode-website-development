@@ -12,18 +12,19 @@ export const SITE = {
   guarantee: "24-hour builds",
 } as const;
 
-/** Pricing by page count. One-time buy includes a single Forge Mode pass. */
+/** Pricing by page count. One-time buy includes a single Forge Mode pass.
+ *  1–2 pages are one flat starter price; 3+ scales with size.          */
 export const PAGE_PRICING: { pages: number; price: number }[] = [
   { pages: 1, price: 149 },
-  { pages: 2, price: 229 },
-  { pages: 3, price: 299 },
-  { pages: 4, price: 379 },
-  { pages: 5, price: 449 },
-  { pages: 6, price: 519 },
-  { pages: 7, price: 589 },
-  { pages: 8, price: 659 },
-  { pages: 9, price: 729 },
-  { pages: 10, price: 799 },
+  { pages: 2, price: 149 },
+  { pages: 3, price: 249 },
+  { pages: 4, price: 329 },
+  { pages: 5, price: 399 },
+  { pages: 6, price: 469 },
+  { pages: 7, price: 539 },
+  { pages: 8, price: 609 },
+  { pages: 9, price: 679 },
+  { pages: 10, price: 749 },
 ];
 
 export const MEMBERSHIP = {

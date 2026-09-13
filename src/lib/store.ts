@@ -25,11 +25,19 @@ export async function serverUp(): Promise<boolean> {
   return serverState;
 }
 
-export async function health(): Promise<{ ok: boolean; model?: boolean } | null> {
+export interface HealthStatus {
+  ok: boolean;
+  model?: boolean;
+  stripe?: boolean;
+  membershipPrice?: boolean;
+  webhook?: boolean;
+}
+
+export async function health(): Promise<HealthStatus | null> {
   try {
     const r = await fetch("/api/health", { signal: timeoutSignal(1500) });
     if (!r.ok) return null;
-    return (await r.json()) as { ok: boolean; model?: boolean };
+    return (await r.json()) as HealthStatus;
   } catch {
     return null;
   }
@@ -163,31 +171,60 @@ export async function validateCode(code: string): Promise<CodeRecord | null> {
 
 /* ── auth ─────────────────────────────────────────────────────────── */
 
-function rememberSession(token: string, name?: string) {
+function rememberSession(token: string, name?: string, role?: string) {
   localStorage.setItem("fm_token", token);
   if (name) localStorage.setItem("fm_user", name);
+  if (role) localStorage.setItem("fm_role", role);
 }
 
-export async function login(user: string, pass: string): Promise<{ ok: boolean; name?: string; error?: string }> {
-  const remote = await api<{ ok: boolean; token?: string; name?: string; error?: string }>("/api/login", {
+export async function login(
+  user: string,
+  pass: string
+): Promise<{ ok: boolean; name?: string; role?: string; error?: string }> {
+  const remote = await api<{ ok: boolean; token?: string; name?: string; role?: string; error?: string }>("/api/login", {
     method: "POST",
     body: JSON.stringify({ user: String(user || "").trim(), pass }),
   });
   if (remote) {
-    if (remote.ok && remote.token) rememberSession(remote.token, remote.name);
-    return { ok: !!remote.ok, name: remote.name, error: remote.error };
+    if (remote.ok && remote.token) rememberSession(remote.token, remote.name, remote.role);
+    return { ok: !!remote.ok, name: remote.name, role: remote.role, error: remote.error };
   }
   // Offline demo credentials so the portal is explorable without the server.
-  const demo: Record<string, { pass: string; name: string }> = {
-    owner: { pass: "start-tonight", name: "Owner" },
-    assistant: { pass: "research-call-close", name: "Assistant" },
+  const demo: Record<string, { pass: string; name: string; role: string }> = {
+    owner: { pass: "start-tonight", name: "Owner", role: "owner" },
+    assistant: { pass: "research-call-close", name: "Assistant", role: "staff" },
   };
   const d = demo[String(user || "").trim().toLowerCase()];
   if (d && d.pass === pass) {
-    rememberSession(`demo-${String(user).trim().toLowerCase()}`, d.name);
-    return { ok: true, name: d.name };
+    rememberSession(`demo-${String(user).trim().toLowerCase()}`, d.name, d.role);
+    return { ok: true, name: d.name, role: d.role };
   }
   return { ok: false, error: "Wrong username or password." };
+}
+
+export async function changePassword(
+  current: string,
+  next: string,
+  user?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!(await serverUp())) return { ok: false, error: "Staff server is offline — start it to change passwords." };
+  try {
+    const token = localStorage.getItem("fm_token") || "";
+    const r = await fetch("/api/change-password", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ current, next, user }),
+      signal: timeoutSignal(8000),
+    });
+    return (await r.json()) as { ok: boolean; error?: string };
+  } catch {
+    return { ok: false, error: "Couldn't reach the staff server." };
+  }
+}
+
+export async function listStaff(): Promise<{ user: string; name: string; role: string }[]> {
+  const remote = await api<{ user: string; name: string; role: string }[]>("/api/staff");
+  return remote ?? [];
 }
 
 export function isAuthed(): boolean {
@@ -204,8 +241,9 @@ export async function validateSession(): Promise<boolean> {
       signal: timeoutSignal(2000),
     });
     if (r.ok) {
-      const j = (await r.json()) as { name?: string };
+      const j = (await r.json()) as { name?: string; role?: string };
       if (j?.name) localStorage.setItem("fm_user", j.name);
+      if (j?.role) localStorage.setItem("fm_role", j.role);
       return true;
     }
     if (r.status === 401) {
@@ -227,7 +265,12 @@ export function sessionName(): string {
   return "Staff";
 }
 
+export function sessionRole(): string {
+  return localStorage.getItem("fm_role") || "staff";
+}
+
 export function logout(): void {
   localStorage.removeItem("fm_token");
   localStorage.removeItem("fm_user");
+  localStorage.removeItem("fm_role");
 }

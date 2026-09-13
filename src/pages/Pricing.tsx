@@ -17,6 +17,11 @@ export default function Pricing() {
             <div className="border-b border-line bg-paper-2/60 px-7 py-5">
               <h3 className="font-display text-xl font-bold">One-time builds — now with ForgeProof™ ledger</h3>
               <p className="mt-1 text-sm text-muted">Every build includes embedded provenance manifest + free Sentinel scan. Size the site to the business.</p>
+              <h3 className="font-display text-xl font-bold">One-time builds</h3>
+              <p className="mt-1 text-sm text-muted">
+                <span className="font-bold text-ink">Starter special: 1 or 2 pages, one flat $149.</span>{" "}
+                Bigger site? Pick your size below — the price scales with the pages.
+              </p>
             </div>
             <table className="fm-table w-full">
               <thead>
@@ -25,9 +30,16 @@ export default function Pricing() {
               <tbody>
                 {PAGE_PRICING.map((p) => (
                   <tr key={p.pages} className="transition-colors hover:bg-ember/5">
-                    <td className="font-display font-bold">{p.pages} page{p.pages > 1 ? "s" : ""}</td>
+                    <td className="font-display font-bold">
+                      {p.pages} page{p.pages > 1 ? "s" : ""}
+                      {p.pages <= 2 && (
+                        <span className="ml-2 rounded-full bg-go/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
+                          Starter $149
+                        </span>
+                      )}
+                    </td>
                     <td className="text-muted">
-                      {p.pages <= 1 ? "Single-location, one strong promise" :
+                      {p.pages <= 2 ? "Single-location, one strong promise — flat rate" :
                p.pages <= 3 ? "Small shops & solo operators" :
                p.pages <= 6 ? "Established local businesses" :
                "Full operations — galleries, teams, news"}

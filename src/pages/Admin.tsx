@@ -1,7 +1,11 @@
-import { Check, KeyRound, LogOut, Package, Plus, Tags, Users } from "lucide-react";
+import { Check, KeyRound, LogOut, Package, Plus, Settings, Tags, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { MLabel } from "../components/ui";
-import { addCode, isAuthed, listCodes, listLeads, listOrders, login, logout, newLead, saveLead, sessionName, validateSession } from "../lib/store";
+import {
+  addCode, changePassword, health, isAuthed, listCodes, listLeads, listOrders, listStaff,
+  login, logout, newLead, saveLead, sessionName, sessionRole, validateSession,
+  type HealthStatus,
+} from "../lib/store";
 import type { CodeRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
 
@@ -20,7 +24,7 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"pipeline" | "orders" | "codes">("pipeline");
+  const [tab, setTab] = useState<"pipeline" | "orders" | "codes" | "setup">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -29,10 +33,21 @@ export default function Admin() {
   const [newNote, setNewNote] = useState("");
   const [flash, setFlash] = useState("");
 
+  const [status, setStatus] = useState<HealthStatus | null | undefined>(undefined);
+  const [staff, setStaff] = useState<{ user: string; name: string; role: string }[]>([]);
+  const [pwCur, setPwCur] = useState("");
+  const [pwNext, setPwNext] = useState("");
+  const [pwMsg, setPwMsg] = useState("");
+  const [resetUser, setResetUser] = useState("");
+  const [resetPass, setResetPass] = useState("");
+  const [resetMsg, setResetMsg] = useState("");
+
   async function refresh() {
     setLeads(await listLeads());
     setOrders(await listOrders());
     setCodes(await listCodes());
+    setStatus(await health());
+    if (sessionRole() === "owner") setStaff(await listStaff());
   }
   useEffect(() => {
     let alive = true;
@@ -115,12 +130,13 @@ export default function Admin() {
         </button>
       </div>
 
-      <div className="mt-8 flex gap-2">
+      <div className="mt-8 flex flex-wrap gap-2">
         {(
           [
             ["pipeline", "Pipeline", <Users size={14} key="u" />],
             ["orders", "Orders", <Package size={14} key="p" />],
             ["codes", "Codes", <Tags size={14} key="t" />],
+            ["setup", "Setup", <Settings size={14} key="s" />],
           ] as const
         ).map(([id, label, icon]) => (
           <button
@@ -299,6 +315,120 @@ export default function Admin() {
           </div>
         </div>
       )}
+
+      {/* ── setup: hookup status + passwords ── */}
+      {tab === "setup" && (
+        <div className="mt-8 grid gap-8 lg:grid-cols-2">
+          <div className="fm-card h-fit p-6">
+            <p className="mlabel">Hookup status</p>
+            <p className="mt-1 text-xs text-muted">Green means money and orders flow. Red tells you exactly what to add in <span className="font-mono">server/.env</span>.</p>
+            <div className="mt-5 space-y-3">
+              <StatusRow
+                ok={status != null}
+                label="Staff server"
+                hint={status === undefined ? "Checking…" : status === null ? "Not reachable — run: node server/index.mjs" : "Online — logins, orders & codes sync here."}
+              />
+              <StatusRow
+                ok={!!status?.stripe}
+                label="Stripe payments"
+                hint={status?.stripe ? "Connected — checkout takes real cards." : "Add STRIPE_SECRET_KEY in server/.env, restart server."}
+              />
+              <StatusRow
+                ok={!!status?.membershipPrice}
+                label="Membership price ($49/mo)"
+                hint={status?.membershipPrice ? "Recurring price set." : "Create the $49/mo price in Stripe → STRIPE_MEMBERSHIP_PRICE_ID."}
+              />
+              <StatusRow
+                ok={!!status?.webhook}
+                label="Stripe webhook (marks orders paid)"
+                hint={status?.webhook ? "Signing secret set." : "Point a webhook at /api/stripe-webhook → STRIPE_WEBHOOK_SECRET."}
+              />
+              <StatusRow
+                ok={!!status?.model}
+                label="AI model (optional)"
+                hint={status?.model ? "Local model connected." : "Not set — fine. The built-in engine + Type-it-yourself cover it."}
+              />
+            </div>
+            <button onClick={() => refresh()} className="btn-ghost mt-5 w-full justify-center !py-2 !text-xs">
+              Re-check connections
+            </button>
+          </div>
+
+          <div className="space-y-8">
+            <div className="fm-card p-6">
+              <p className="mlabel">Change my password</p>
+              <label className="mt-4 block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Current password</span>
+                <input type="password" className="fm-input" value={pwCur} onChange={(e) => setPwCur(e.target.value)} autoComplete="current-password" />
+              </label>
+              <label className="mt-3 block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">New password (8+ characters)</span>
+                <input type="password" className="fm-input" value={pwNext} onChange={(e) => setPwNext(e.target.value)} autoComplete="new-password" />
+              </label>
+              <button
+                onClick={async () => {
+                  const r = await changePassword(pwCur, pwNext);
+                  setPwMsg(r.ok ? "Password changed. Use the new one next time you clock in." : r.error || "Couldn't change it.");
+                  if (r.ok) {
+                    setPwCur("");
+                    setPwNext("");
+                  }
+                }}
+                className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs"
+              >
+                <KeyRound size={14} /> Update password
+              </button>
+              {pwMsg && <p className="mt-3 text-center text-xs text-muted">{pwMsg}</p>}
+            </div>
+
+            {sessionRole() === "owner" && (
+              <div className="fm-card p-6">
+                <p className="mlabel">Staff accounts</p>
+                <div className="mt-3 space-y-2">
+                  {staff.map((s) => (
+                    <div key={s.user} className="flex items-center justify-between rounded-xl border border-line px-4 py-2.5 text-sm">
+                      <span className="font-display font-bold">{s.name} <span className="font-mono text-[11px] font-normal text-muted">({s.user})</span></span>
+                      <span className="rounded-full border border-line px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-muted">{s.role}</span>
+                    </div>
+                  ))}
+                  {staff.length === 0 && <p className="text-xs text-muted">Start the staff server to manage accounts.</p>}
+                </div>
+                <p className="mlabel mt-6">Reset a staff password</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <input className="fm-input" placeholder="username" value={resetUser} onChange={(e) => setResetUser(e.target.value)} />
+                  <input type="password" className="fm-input" placeholder="new password" value={resetPass} onChange={(e) => setResetPass(e.target.value)} autoComplete="new-password" />
+                </div>
+                <button
+                  onClick={async () => {
+                    const r = await changePassword("", resetPass, resetUser);
+                    setResetMsg(r.ok ? `Password for “${resetUser.trim()}” reset.` : r.error || "Couldn't reset it.");
+                    if (r.ok) {
+                      setResetUser("");
+                      setResetPass("");
+                    }
+                  }}
+                  className="btn-ghost mt-3 w-full justify-center !py-2.5 !text-xs"
+                >
+                  Reset staff password
+                </button>
+                {resetMsg && <p className="mt-3 text-center text-xs text-muted">{resetMsg}</p>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusRow({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-line px-4 py-3">
+      <span className={cn("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", ok ? "bg-go" : "bg-red-500")} />
+      <div>
+        <p className="font-display text-sm font-bold">{label}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</p>
+      </div>
     </div>
   );
 }
