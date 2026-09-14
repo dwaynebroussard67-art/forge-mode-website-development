@@ -88,7 +88,7 @@ export default function App() {
       <ScrollTop />
       <div className="flex min-h-screen flex-col bg-paper text-ink">
         <Nav />
-        <main className="flex-1">
+        <main id="main" className="flex-1" role="main">
           <RouteErrorGate>
           <Routes>
             <Route path="/" element={<Home />} />

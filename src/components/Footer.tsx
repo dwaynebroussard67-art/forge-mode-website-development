@@ -44,13 +44,13 @@ export default function Footer() {
             <a href={`mailto:${SITE.email}`} className="flex items-center gap-2 break-all text-white/85 hover:text-ember">
               <Mail size={15} /> {SITE.email}
             </a>
-            <p className="pt-2 text-xs leading-relaxed text-white/50">
+            <p className="pt-2 text-xs leading-relaxed text-white/80">
               Call us at 3 AM. If we miss, we check messages often — and if the price is right, we start tonight.
             </p>
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-3 border-t border-line-dark pt-6 text-xs text-white/45 md:flex-row md:items-center md:justify-between">
+        <div className="mt-14 flex flex-col gap-3 border-t border-line-dark pt-6 text-xs text-white/75 md:flex-row md:items-center md:justify-between">
           <p>© {new Date().getFullYear()} {SITE.legalName}. Built by hand in Louisiana.</p>
           <p>Photography: Pexels contributors & Forge Mode studio.</p>
         </div>

@@ -39,6 +39,12 @@ export default function Nav() {
           : "bg-transparent"
       )}
     >
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-ember focus:px-4 focus:py-2 focus:text-white"
+      >
+        Skip to content
+      </a>
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-8">
         <Link to="/" className={cn("flex items-center gap-2.5", dark ? "text-white" : "text-ink")}>
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-ink text-ember font-display font-extrabold text-lg border border-line-dark">
@@ -70,7 +76,7 @@ export default function Nav() {
           <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
             <Phone size={14} /> {SITE.phone}
           </a>
-          <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/50 hover:text-ember" : "text-muted hover:text-ember")}>
+          <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/80 hover:text-ember" : "text-muted hover:text-ember")}>
             Staff
           </Link>
           <Link to="/builder" className="btn-ember !py-2.5">
@@ -97,7 +103,7 @@ export default function Nav() {
           <Link to="/builder" className="btn-ember w-full justify-center">
             Start a build
           </Link>
-          <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest opacity-60 hover:text-ember">
+          <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest text-muted-dark hover:text-ember">
             Staff sign in
           </Link>
           <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="block font-mono text-xs text-muted-dark">

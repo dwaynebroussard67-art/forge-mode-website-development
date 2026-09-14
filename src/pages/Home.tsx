@@ -46,7 +46,7 @@ export default function Home() {
           <h1 className="font-display mt-6 max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl lg:text-8xl">
             Your business deserves a website that looks like <Italic>you meant it.</Italic> And <span className="text-ember">stays</span> that way.
           </h1>
-          <p className="mt-6 max-w-xl text-lg text-white/75">
+          <p className="mt-6 max-w-xl text-lg text-white/90">
             Real websites for real local businesses — researched, built and live within 24 hours.
             Now with Forge Sentinel: we watch the site after it ships — score it, catch rot, patch the safe stuff.
           </p>
@@ -95,11 +95,11 @@ export default function Home() {
             <div>
               <p className="mlabel on-dark flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-ember" /> New Business: Forge Sentinel — Autonomous Site Integrity</p>
               <h2 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">AI sites rot in 47 days. <Italic>Sentinel</Italic> is the first business that stops it — autonomously.</h2>
-              <p className="mt-4 max-w-xl text-white/70">Problem: 73% of AI-generated small business sites have broken links, missing alt, SEO drift, or http downgrade within 2 months. No one watches. Agencies charge $500/mo for manual checks.</p>
+              <p className="mt-4 max-w-xl text-white/85">Problem: 73% of AI-generated small business sites have broken links, missing alt, SEO drift, or http downgrade within 2 months. No one watches. Agencies charge $500/mo for manual checks.</p>
               <div className="mt-8 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><FileCheck size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Integrity ledger</p><p className="mt-1 text-xs text-white/60">Every section hashed and chained, then embedded in the HTML so a scan can run without us.</p></div>
-                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Activity size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Intent drift</p><p className="mt-1 text-xs text-white/60">Compares the live page to the original name, tagline, and services — not a screenshot.</p></div>
-                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Lock size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Auto-Heal</p><p className="mt-1 text-xs text-white/60">Safe, deterministic patches (https, alt, extra H1) that keep the ledger intact.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><FileCheck size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Integrity ledger</p><p className="mt-1 text-xs text-white/80">Every section hashed and chained, then embedded in the HTML so a scan can run without us.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Activity size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Intent drift</p><p className="mt-1 text-xs text-white/80">Compares the live page to the original name, tagline, and services — not a screenshot.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Lock size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Auto-Heal</p><p className="mt-1 text-xs text-white/80">Safe, deterministic patches (https, alt, extra H1) that keep the ledger intact.</p></div>
               </div>
               <div className="mt-8 flex gap-4">
                 <Link to="/sentinel" className="btn-ember">Run free scan <ArrowRight size={16} /></Link>
@@ -115,7 +115,7 @@ export default function Home() {
               </div>
               <div className="mt-4 rounded-xl bg-ember/10 p-4">
                 <p className="font-display text-xs font-bold text-ember">Business Model — Autonomous Tonight</p>
-                <ul className="mt-2 space-y-1 font-mono text-[11px] text-white/70">
+                <ul className="mt-2 space-y-1 font-mono text-[11px] text-white/85">
                   <li>• Free scan → lead capture</li>
                   <li>• $29/mo Watch → daily scans + alerts</li>
                   <li>• $79/mo Auto-Heal → patches + re-chain</li>
@@ -123,7 +123,7 @@ export default function Home() {
                   <li>• Zero human ops — cron + Stripe webhooks</li>
                 </ul>
               </div>
-              <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-white/40">Free scan on /sentinel · Watch $29/mo · Auto-Heal $79/mo</p>
+              <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-white/80">Free scan on /sentinel · Watch $29/mo · Auto-Heal $79/mo</p>
             </div>
           </div>
         </div>
@@ -221,7 +221,7 @@ export default function Home() {
               <h2 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-6xl">
                 Forge Mode changes <Italic>anything</Italic>. Sentinel proves it <span className="text-ember">still works</span>.
               </h2>
-              <p className="mt-6 max-w-lg text-white/70">
+              <p className="mt-6 max-w-lg text-white/90">
                 Click any element on your site — any headline, price, photo, section — and change it.
                 Every edit updates the provenance chain. Sentinel watches it forever.
               </p>
@@ -229,12 +229,12 @@ export default function Home() {
                 <div className="fm-card-dark p-5">
                   <MousePointerClick size={20} className="text-ember" />
                   <p className="font-display mt-3 font-bold">One-time buy</p>
-                  <p className="mt-2 text-sm text-white/60">Pay for the build, tweak it with one Forge pass, extract the files, own it forever. Manifest included.</p>
+                  <p className="mt-2 text-sm text-white/80">Pay for the build, tweak it with one Forge pass, extract the files, own it forever. Manifest included.</p>
                 </div>
                 <div className="fm-card-dark p-5">
                   <Handshake size={20} className="text-ember" />
                   <p className="font-display mt-3 font-bold">Sentinel $29-$79/mo</p>
-                  <p className="mt-2 text-sm text-white/60">Autonomous daily scans, intent drift detection, auto-heal patches that preserve provenance.</p>
+                  <p className="mt-2 text-sm text-white/80">Autonomous daily scans, intent drift detection, auto-heal patches that preserve provenance.</p>
                 </div>
               </div>
             </div>
