@@ -67,7 +67,7 @@ function checkProvenance(html: string): AuditCheck {
     evidence: result.valid
       ? [`Chain valid: ${result.sectionsValid}/${result.sectionsTotal} sections`, `Root: ${result.manifest?.chainRoot.slice(0, 16)}`]
       : result.errors.slice(0, 5),
-    fixHint: result.valid ? "Ledger intact" : result.manifest ? "Re-chain manifest via ForgeProof embed" : "Generate provenance manifest in Builder",
+    fixHint: result.valid ? "Ledger intact" : result.manifest ? "Re-embed the integrity ledger" : "Generate the integrity ledger in Builder",
     autoFixable: true,
     meta: { verify: result },
   };
@@ -518,7 +518,7 @@ function checkIntentDrift(html: string, manifest: ProvenanceManifest | null): Au
 
   return {
     id: "intent",
-    label: "Semantic Intent Drift (Patent-Pending)",
+    label: "Semantic Intent Drift",
     severity: warns > 1 ? "high" : "low",
     status,
     score,

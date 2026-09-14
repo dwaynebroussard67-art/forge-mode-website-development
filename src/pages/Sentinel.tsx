@@ -103,11 +103,11 @@ export default function Sentinel() {
             <div className="max-w-3xl">
               <p className="mlabel on-dark flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> Forge Sentinel — Autonomous Site Integrity</p>
               <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">Your AI-built site rots in <span className="text-ember">47 days</span> on average. We stop that.</h1>
-              <p className="mt-4 max-w-2xl text-white/70">Patent-pending provenance ledger + 9-dimensional autonomous audit + self-healing patches. The first business that guarantees an AI-generated website still works tomorrow.</p>
+              <p className="mt-4 max-w-2xl text-white/70">Nine checks, an integrity ledger baked into the HTML, and safe auto-heals. We watch the site after it ships so link rot, missing alt, and http downgrade don’t sit there for months.</p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Provenance-Bound Artifacts</span>
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Semantic Intent Drift Detection</span>
-                <span className="rounded-full border border-ember/40 bg-ember/20 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest text-ember">Patent Pending</span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Integrity ledger</span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Intent drift check</span>
+                <span className="rounded-full border border-ember/40 bg-ember/20 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest text-ember">Free scan</span>
               </div>
             </div>
             <div className="grid gap-3 rounded-[18px] border border-white/15 bg-white/5 p-5">
@@ -244,12 +244,12 @@ export default function Sentinel() {
 
             {activeTab==="manifest" && (
               <div className="fm-card p-6">
-                <p className="mlabel">Embedded Ledger (patent-pending)</p>
-                <p className="mt-2 text-xs text-muted">This JSON is embedded inside the site itself as <code>&lt;script id="forge-proof-manifest"&gt;</code> + <code>data-fp-hash</code> attributes. Chain verification is offline, no external service needed.</p>
+                <p className="mlabel">Embedded integrity ledger</p>
+                <p className="mt-2 text-xs text-muted">This JSON lives in the site as <code>&lt;script id="forge-proof-manifest"&gt;</code> plus <code>data-fp-hash</code> attributes. A later scan can verify it without calling home.</p>
                 <pre className="mt-4 max-h-[600px] overflow-auto rounded-xl bg-ink p-4 font-mono text-[11px] text-white/80">{JSON.stringify(manifest || report?.manifest, null, 2)}</pre>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-xl bg-paper-2 p-4"><p className="font-display text-xs font-bold">Claim 1: Chained Section Hashes</p><p className="mt-1 text-[11px] text-muted">Each section hash = H(prevHash | contentHash | promptHash). Tampering breaks chain.</p></div>
-                  <div className="rounded-xl bg-paper-2 p-4"><p className="font-display text-xs font-bold">Claim 2: Intent Fingerprint</p><p className="mt-1 text-[11px] text-muted">Brief + vibe fingerprinted, compared at audit time for semantic drift, not pixel diff.</p></div>
+                  <div className="rounded-xl bg-paper-2 p-4"><p className="font-display text-xs font-bold">Chained section hashes</p><p className="mt-1 text-[11px] text-muted">Each section hash includes the previous one. Edit a block, the chain notices.</p></div>
+                  <div className="rounded-xl bg-paper-2 p-4"><p className="font-display text-xs font-bold">Intent fingerprint</p><p className="mt-1 text-[11px] text-muted">Name, tagline, vibe, and service count from the brief, compared on later scans.</p></div>
                 </div>
               </div>
             )}
@@ -291,11 +291,10 @@ export default function Sentinel() {
           </div>
         </div>
 
-        {/* Patent & Business footer */}
         <div className="mt-12 grid gap-5 md:grid-cols-3">
-          <div className="fm-card p-6"><p className="mlabel ember">Problem</p><h3 className="font-display mt-2 font-bold">AI sites rot fast</h3><p className="mt-2 text-xs leading-relaxed text-muted">No one monitors the 12 ways a small business site breaks: links, images, SEO, a11y, contact drift, http downgrade, intent loss. Agencies charge $500/mo for manual checks.</p></div>
-          <div className="fm-card p-6"><p className="mlabel ember">Solution</p><h3 className="font-display mt-2 font-bold">Autonomous provenance + healing</h3><p className="mt-2 text-xs leading-relaxed text-muted">Embed a chained ledger at build time. Sentinel re-audits daily, detects semantic drift vs original intent, auto-patches safe fixes, preserves chain for legal proof.</p></div>
-          <div className="fm-card border-ink bg-ink p-6 text-white"><p className="mlabel on-dark">Patentable</p><h3 className="font-display mt-2 font-bold">3 independent claims</h3><p className="mt-2 text-xs leading-relaxed text-white/70">1) Chained content hashing bound to prompt, 2) Intent fingerprint drift detection, 3) Minimal deterministic heal that preserves chain. See /docs/PATENT_DRAFT.md</p></div>
+          <div className="fm-card p-6"><p className="mlabel ember">Problem</p><h3 className="font-display mt-2 font-bold">AI sites rot fast</h3><p className="mt-2 text-xs leading-relaxed text-muted">Nobody watches the boring ways a small-business site breaks: links, images, SEO, a11y, contact drift, http downgrade. Agencies charge hundreds a month to click around.</p></div>
+          <div className="fm-card p-6"><p className="mlabel ember">Product</p><h3 className="font-display mt-2 font-bold">Scan, score, heal</h3><p className="mt-2 text-xs leading-relaxed text-muted">Ledger at build time. Daily re-audit. Safe patches (https, alt, extra H1) applied automatically. Name/tagline drift stays for a human.</p></div>
+          <div className="fm-card border-ink bg-ink p-6 text-white"><p className="mlabel on-dark">Pricing</p><h3 className="font-display mt-2 font-bold">Free scan, then Watch</h3><p className="mt-2 text-xs leading-relaxed text-white/70">Free scan on this page. Watch $29/mo. Auto-Heal $79/mo. Agency $199/mo for 20 sites. Stripe when the keys are in — demo checkout already works.</p></div>
         </div>
       </div>
     </div>

@@ -7,7 +7,7 @@ export default function Pricing() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
       <SectionHead label="Pricing — Builds + Sentinel" title={<>One price, up front. <Italic>No paywalls after.</Italic> Sentinel keeps it alive.</>}>
-        Pay for the build, own the files with proof. Or join Sentinel and never worry about link rot, SEO drift, or http downgrade again. Autonomous, patent-pending.
+        Pay for the build, own the files with an integrity ledger. Or join Sentinel and never worry about link rot, SEO drift, or http downgrade again.
       </SectionHead>
 
       <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -15,7 +15,7 @@ export default function Pricing() {
         <Reveal>
           <div className="fm-card overflow-hidden">
             <div className="border-b border-line bg-paper-2/60 px-7 py-5">
-              <h3 className="font-display text-xl font-bold">One-time builds — now with ForgeProof™ ledger</h3>
+              <h3 className="font-display text-xl font-bold">One-time builds — now with an integrity ledger</h3>
               <p className="mt-1 text-sm text-muted">
                 <span className="font-bold text-ink">Starter special: 1 or 2 pages, one flat $149.</span>{" "}
                 Every build includes an embedded provenance manifest and a free Sentinel scan. Bigger site? The price scales with the pages.
@@ -50,7 +50,7 @@ export default function Pricing() {
             <div className="space-y-2.5 px-7 py-6">
               {ONETIME_PERKS.map((perk) => (
                 <p key={perk} className="flex items-start gap-2.5 text-sm text-ink/80">
-                  <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk} + ForgeProof ledger
+                  <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk} + integrity ledger
                 </p>
               ))}
               <p className="flex items-start gap-2.5 text-sm text-ink/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Free Sentinel scan (score + 9 checks) included</p>
@@ -108,7 +108,7 @@ export default function Pricing() {
                 <li><strong>Auto:</strong> Server cron scans orders every 60s (demo) / hourly (prod)</li>
                 <li><strong>Stripe:</strong> Webhook → paid → history → email via your ESP</li>
                 <li><strong>Zero human:</strong> Heal patches are deterministic, no LLM cost for safe fixes</li>
-                <li><strong>Patent moat:</strong> 3 claims filed provisional — see docs/PATENT_DRAFT.md</li>
+                <li><strong>Moat:</strong> 24-hour builds, Forge Mode, Sentinel watching after, a human on the phone</li>
               </ul>
               <Link to="/sentinel" className="btn-ghost mt-4 w-full justify-center !py-2 !text-xs"><Activity size={12} /> Live Sentinel Dashboard</Link>
             </div>

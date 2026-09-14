@@ -335,7 +335,7 @@ function checkIntent(html, manifest) {
   evidence.unshift(`Intent: ${manifest.intent.businessName} — ${manifest.intent.industry}`);
   let status = warns > 1 ? "warn" : warns > 0 ? "warn" : "pass";
   let score = warns > 1 ? 65 : warns > 0 ? 85 : 100;
-  return { id: "intent", label: "Semantic Intent Drift (Patent-Pending)", severity: warns > 1 ? "high" : "low", status, score, evidence: evidence.length ? evidence : ["Intent preserved"], fixHint: warns > 0 ? "Restore name/tagline" : "Intent intact", autoFixable: false, meta: { warns } };
+  return { id: "intent", label: "Semantic Intent Drift", severity: warns > 1 ? "high" : "low", status, score, evidence: evidence.length ? evidence : ["Intent preserved"], fixHint: warns > 0 ? "Restore name/tagline" : "Intent intact", autoFixable: false, meta: { warns } };
 }
 function runAudit(html, opts = {}) {
   const start = Date.now();

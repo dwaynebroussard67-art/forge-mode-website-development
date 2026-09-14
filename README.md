@@ -66,6 +66,9 @@ Everything degrades gracefully without them (offline content engine, demo orders
   membership edits forever. Exports are the customer's files — no hostage hosting.
 - **The coding system.** Staff logins, lead codes (`FM-XXXX`) that follow a lead
   from research to close, and discount codes minted by the owner.
+- **Forge Sentinel.** After the build, 9 checks + an integrity ledger in the
+  HTML + safe auto-heals. Free scan, then Watch $29 / Auto-Heal $79 / Agency
+  $199. Not marked patent-pending; hold notes in `docs/PATENT_DRAFT.md`.
 - **The three boxes.** The playbook and portal enforce the target profile:
   privately owned, 5+ years established, little/no web presence.
 

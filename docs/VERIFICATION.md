@@ -14,7 +14,7 @@
 - `server/index.mjs` — endpoints + autonomous loop 60s
 - `Sentinel.tsx` — dashboard
 - `Builder.tsx` — embed manifest + audit at generation
-- Docs: PATENT_DRAFT, BUSINESS_PLAN, AUTOMATION
+- Docs: BUSINESS_PLAN, AUTOMATION, PATENT_DRAFT (hold notes — do not file)
 
 ## Generate (Step 3)
 - Implemented isomorphic (browser+Node) no deps
@@ -58,17 +58,16 @@ Fixed:
 
 ## Report (Step 7)
 Built:
-- Business: Forge Sentinel — autonomous site integrity, $29 Watch, $79 Auto-Heal, $199 Agency, free scan lead gen
-- Unique: Only system that embeds chained provenance bound to prompt+model inside static HTML itself + intent drift vs pixel diff
-- Patentable: 3 independent claims drafted in PATENT_DRAFT.md, ready for provisional
-- Autonomous: Server cron + Stripe webhooks + deterministic heals = zero human ops
-- Completed tonight: Code, UI, server, docs, verification
+- Product: Forge Sentinel — scan, score, heal. $29 Watch, $79 Auto-Heal, $199 Agency, free scan lead gen
+- Ledger is an integrity feature (hashes in the HTML), not a filing
+- IP: HOLD — see PATENT_DRAFT.md. Do not mark Patent Pending.
+- Autonomous: Server cron + Stripe webhooks + deterministic heals = zero human ops for safe fixes
 
 Tested: Build, server, scan, heal, stats, adversarial, TS check — all observed, not assumed.
 
 Unverified:
 - Stripe live checkout (needs keys in server/.env) — demo mode works, Stripe path coded but not tested with real keys
 - External URL fetch with real internet (sandbox no internet for some hosts) — code has timeout + error handling, but not observed against live site
-- Non-provisional patent filing — draft done, filing manual
+- Any IP filing — hold until counsel reviews (with re-anchor, if ever)
 
 Fitness: Correctness first (hash chain verified), clarity second (legible TS), performance third (<50ms audit), elegance fourth (no deps).

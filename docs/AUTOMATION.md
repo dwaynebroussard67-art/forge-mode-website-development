@@ -83,8 +83,8 @@ After `node server/index.mjs` starts, no human needs to:
 
 Human only needed for:
 - Unsafe fixes (intent drift, contact) → user must approve in UI
-- Legal: file provisional patent
 - Sales: reply to 3 AM calls (per brand promise)
+- IP: none of this is marked patent-pending; hold notes in docs/PATENT_DRAFT.md
 
 ---
 Autonomous tonight, profitable tomorrow.

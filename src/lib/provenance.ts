@@ -1,14 +1,9 @@
 /**
- * ForgeProof — Patent-pending Provenance Ledger for AI-generated sites
+ * Integrity ledger for Forge-built sites.
  *
- * Core invention:
- * 1. Every DOM section gets a content hash chained to previous section (Merkle-like)
- * 2. Each hash is bound to its generative prompt + model + timestamp
- * 3. Manifest is embedded inside the HTML itself (self-contained proof)
- * 4. Edits via Forge Mode update chain, preserving history (heal ledger)
- * 5. Verification can happen offline without external dependencies
- *
- * This file is isomorphic: works in browser and Node (no external deps).
+ * Product feature, not a filing: hash each section, chain it to the previous
+ * one, embed the manifest in the HTML so a later scan can run offline.
+ * Heals append to the same ledger. Isomorphic (browser + Node), no deps.
  */
 
 import type { Brief, SiteContent, Theme } from "./types";

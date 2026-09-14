@@ -5,7 +5,7 @@ import { SITE, priceFor } from "../config/site";
 import { templates } from "../data/templates";
 
 const marquee = [
-  "24-hour builds", "Provenance-Bound", "Autonomous Healing", "No paywalls", "You own the files",
+  "24-hour builds", "Integrity ledger", "Auto-Heal", "No paywalls", "You own the files",
   "Sentinel Watch", "If the price is right, we start tonight",
 ];
 
@@ -48,7 +48,7 @@ export default function Home() {
           </h1>
           <p className="mt-6 max-w-xl text-lg text-white/75">
             Real websites for real local businesses — researched, built and live within 24 hours.
-            Now with Forge Sentinel: autonomous provenance ledger + self-healing that keeps it alive. Patent-pending.
+            Now with Forge Sentinel: we watch the site after it ships — score it, catch rot, patch the safe stuff.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <Link to="/builder" className="btn-ember">
@@ -97,9 +97,9 @@ export default function Home() {
               <h2 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">AI sites rot in 47 days. <Italic>Sentinel</Italic> is the first business that stops it — autonomously.</h2>
               <p className="mt-4 max-w-xl text-white/70">Problem: 73% of AI-generated small business sites have broken links, missing alt, SEO drift, or http downgrade within 2 months. No one watches. Agencies charge $500/mo for manual checks.</p>
               <div className="mt-8 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><FileCheck size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Provenance Ledger</p><p className="mt-1 text-xs text-white/60">Every section chained to prompt+model hash, embedded in HTML itself. Patent claim 1.</p></div>
-                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Activity size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Intent Drift</p><p className="mt-1 text-xs text-white/60">Compares live DOM vs original intent fingerprint, not pixels. Patent claim 2.</p></div>
-                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Lock size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Auto-Heal</p><p className="mt-1 text-xs text-white/60">Minimal deterministic patches that preserve chain. Patent claim 3.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><FileCheck size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Integrity ledger</p><p className="mt-1 text-xs text-white/60">Every section hashed and chained, then embedded in the HTML so a scan can run without us.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Activity size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Intent drift</p><p className="mt-1 text-xs text-white/60">Compares the live page to the original name, tagline, and services — not a screenshot.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Lock size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Auto-Heal</p><p className="mt-1 text-xs text-white/60">Safe, deterministic patches (https, alt, extra H1) that keep the ledger intact.</p></div>
               </div>
               <div className="mt-8 flex gap-4">
                 <Link to="/sentinel" className="btn-ember">Run free scan <ArrowRight size={16} /></Link>
@@ -123,7 +123,7 @@ export default function Home() {
                   <li>• Zero human ops — cron + Stripe webhooks</li>
                 </ul>
               </div>
-              <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-white/40">Patent docs: /docs/PATENT_DRAFT.md — Business plan: /docs/BUSINESS_PLAN.md</p>
+              <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-white/40">Free scan on /sentinel · Watch $29/mo · Auto-Heal $79/mo</p>
             </div>
           </div>
         </div>
@@ -262,7 +262,7 @@ export default function Home() {
               “{SITE.slogan}”
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-muted">
-              Plus: Sentinel watches it after we build it. Autonomous, patent-pending, no humans needed.
+              Plus: Sentinel watches it after we build it. Scans on a loop. A human still answers the phone.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-4">
               <Link to="/builder" className="btn-ember">

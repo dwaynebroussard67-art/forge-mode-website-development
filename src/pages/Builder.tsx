@@ -395,7 +395,7 @@ export default function Builder() {
         {/* top bar */}
         <div className="mb-5 flex flex-wrap items-center gap-4">
           <div>
-            <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with ForgeProof™</p>
+            <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with an integrity ledger</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
               Template → your words → <span className="text-ember">live site + proof</span>
             </h1>
@@ -500,7 +500,7 @@ export default function Builder() {
             {/* provenance + audit panel */}
             {manifest && audit && (
               <div className="fm-card border-ember/30 bg-ember/5 p-6">
-                <p className="mlabel ember flex items-center gap-2"><ShieldCheck size={13} /> ForgeProof™ + Sentinel</p>
+                <p className="mlabel ember flex items-center gap-2"><ShieldCheck size={13} /> Integrity ledger + Sentinel</p>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-ember">{audit.score}</p><p className="font-mono text-[10px] uppercase">Score</p></div>
                   <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold">{manifest.sections.length}</p><p className="font-mono text-[10px] uppercase">Sections chained</p></div>
@@ -560,7 +560,7 @@ export default function Builder() {
                 <button onClick={() => setCheckoutOpen(true)} className="btn-ember w-full justify-center">
                   <CreditCard size={15} /> Order this build — ${priceFor(pages)}
                 </button>
-                <p className="text-center text-[11px] text-muted">includes ForgeProof™ ledger + Sentinel free scan. Membership adds $29/mo Watch</p>
+                <p className="text-center text-[11px] text-muted">includes integrity ledger + Sentinel free scan. Membership adds $29/mo Watch</p>
               </div>
             )}
           </div>
