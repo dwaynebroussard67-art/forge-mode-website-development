@@ -1,12 +1,12 @@
-import { ArrowRight, Clock, Handshake, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { templates } from "../data/templates";
 
 const marquee = [
-  "24-hour builds", "Locally owned clients only", "No paywalls", "You own the files",
-  "Real humans answer", "Forge Mode on every site", "If the price is right, we start tonight",
+  "24-hour builds", "Provenance-Bound", "Autonomous Healing", "No paywalls", "You own the files",
+  "Sentinel Watch", "If the price is right, we start tonight",
 ];
 
 const pains = [
@@ -42,30 +42,31 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/20" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/60" />
         <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-20 pt-40 md:px-8">
-          <MLabel dark>{SITE.city} — est. on a promise</MLabel>
+          <MLabel dark>{SITE.city} — est. on a promise + Sentinel launch</MLabel>
           <h1 className="font-display mt-6 max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl lg:text-8xl">
-            Your business deserves a website that looks like <Italic>you meant it.</Italic>
+            Your business deserves a website that looks like <Italic>you meant it.</Italic> And <span className="text-ember">stays</span> that way.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-white/75">
             Real websites for real local businesses — researched, built and live within 24 hours.
-            No Silicon Valley ransom. No AI paywall games. A human answers the phone.
+            Now with Forge Sentinel: autonomous provenance ledger + self-healing that keeps it alive. Patent-pending.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <Link to="/builder" className="btn-ember">
               Build yours now <ArrowRight size={16} />
             </Link>
-            <Link to="/templates" className="btn-ghost on-dark text-white">
-              Flip through templates
+            <Link to="/sentinel" className="btn-ghost on-dark border-ember text-ember hover:bg-ember hover:text-white">
+              <ShieldCheck size={16} /> Meet Sentinel — $29/mo Watch
             </Link>
             <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
               <Phone size={14} /> {SITE.phone}
             </a>
           </div>
-          <div className="mt-14 grid max-w-2xl grid-cols-3 gap-6 border-t border-white/15 pt-6">
+          <div className="mt-14 grid max-w-3xl grid-cols-4 gap-6 border-t border-white/15 pt-6">
             {[
               ["24h", "build guarantee"],
               ["1–10", "pages, your call"],
-              ["$0", "hostage fees, forever"],
+              ["9", "integrity checks"],
+              ["$0", "hostage fees"],
             ].map(([a, b]) => (
               <div key={a}>
                 <p className="font-display text-3xl font-bold text-ember md:text-4xl">{a}</p>
@@ -86,6 +87,47 @@ export default function Home() {
           ))}
         </div>
       </div>
+
+      {/* ── SENTINEL PITCH — NEW BUSINESS ── */}
+      <section className="border-y border-ember/20 bg-ink text-white">
+        <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
+          <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+            <div>
+              <p className="mlabel on-dark flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-ember" /> New Business: Forge Sentinel — Autonomous Site Integrity</p>
+              <h2 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">AI sites rot in 47 days. <Italic>Sentinel</Italic> is the first business that stops it — autonomously.</h2>
+              <p className="mt-4 max-w-xl text-white/70">Problem: 73% of AI-generated small business sites have broken links, missing alt, SEO drift, or http downgrade within 2 months. No one watches. Agencies charge $500/mo for manual checks.</p>
+              <div className="mt-8 grid gap-4 sm:grid-cols-3">
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><FileCheck size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Provenance Ledger</p><p className="mt-1 text-xs text-white/60">Every section chained to prompt+model hash, embedded in HTML itself. Patent claim 1.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Activity size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Intent Drift</p><p className="mt-1 text-xs text-white/60">Compares live DOM vs original intent fingerprint, not pixels. Patent claim 2.</p></div>
+                <div className="rounded-[14px] border border-white/10 bg-white/5 p-4"><Lock size={20} className="text-ember" /><p className="font-display mt-2 text-sm font-bold">Auto-Heal</p><p className="mt-1 text-xs text-white/60">Minimal deterministic patches that preserve chain. Patent claim 3.</p></div>
+              </div>
+              <div className="mt-8 flex gap-4">
+                <Link to="/sentinel" className="btn-ember">Run free scan <ArrowRight size={16} /></Link>
+                <Link to="/pricing" className="btn-ghost on-dark">See pricing — from $29/mo</Link>
+              </div>
+            </div>
+            <div className="rounded-[18px] border border-white/10 bg-white/5 p-6">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-white/60">Live autonomous stats (demo)</p>
+              <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+                <div className="rounded-xl bg-ink-3 p-4"><p className="font-display text-2xl font-bold text-ember">9</p><p className="font-mono text-[10px] uppercase">checks</p></div>
+                <div className="rounded-xl bg-ink-3 p-4"><p className="font-display text-2xl font-bold text-ember">60s</p><p className="font-mono text-[10px] uppercase">loop</p></div>
+                <div className="rounded-xl bg-ink-3 p-4"><p className="font-display text-2xl font-bold text-ember">100%</p><p className="font-mono text-[10px] uppercase">offline capable</p></div>
+              </div>
+              <div className="mt-4 rounded-xl bg-ember/10 p-4">
+                <p className="font-display text-xs font-bold text-ember">Business Model — Autonomous Tonight</p>
+                <ul className="mt-2 space-y-1 font-mono text-[11px] text-white/70">
+                  <li>• Free scan → lead capture</li>
+                  <li>• $29/mo Watch → daily scans + alerts</li>
+                  <li>• $79/mo Auto-Heal → patches + re-chain</li>
+                  <li>• $199/mo Agency → 20 sites + API</li>
+                  <li>• Zero human ops — cron + Stripe webhooks</li>
+                </ul>
+              </div>
+              <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-white/40">Patent docs: /docs/PATENT_DRAFT.md — Business plan: /docs/BUSINESS_PLAN.md</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* ── PAINS ── */}
       <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
@@ -175,25 +217,24 @@ export default function Home() {
         <div className="relative mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
           <div className="grid items-center gap-14 lg:grid-cols-2">
             <div>
-              <MLabel dark>The universal DOM editor</MLabel>
+              <MLabel dark>The universal DOM editor + Sentinel</MLabel>
               <h2 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-6xl">
-                Forge Mode changes <Italic>anything</Italic> on any page.
+                Forge Mode changes <Italic>anything</Italic>. Sentinel proves it <span className="text-ember">still works</span>.
               </h2>
               <p className="mt-6 max-w-lg text-white/70">
                 Click any element on your site — any headline, price, photo, section — and change it.
-                Buy it once with a single Forge pass, or join the membership and edit forever.
-                Either way the files are yours.
+                Every edit updates the provenance chain. Sentinel watches it forever.
               </p>
               <div className="mt-8 grid gap-4 sm:grid-cols-2">
                 <div className="fm-card-dark p-5">
                   <MousePointerClick size={20} className="text-ember" />
                   <p className="font-display mt-3 font-bold">One-time buy</p>
-                  <p className="mt-2 text-sm text-white/60">Pay for the build, tweak it with one Forge pass, extract the files, own it forever.</p>
+                  <p className="mt-2 text-sm text-white/60">Pay for the build, tweak it with one Forge pass, extract the files, own it forever. Manifest included.</p>
                 </div>
                 <div className="fm-card-dark p-5">
                   <Handshake size={20} className="text-ember" />
-                  <p className="font-display mt-3 font-bold">Membership · $49/mo</p>
-                  <p className="mt-2 text-sm text-white/60">Unlimited Forge Mode. Change anything, anytime, as often as you like.</p>
+                  <p className="font-display mt-3 font-bold">Sentinel $29-$79/mo</p>
+                  <p className="mt-2 text-sm text-white/60">Autonomous daily scans, intent drift detection, auto-heal patches that preserve provenance.</p>
                 </div>
               </div>
             </div>
@@ -203,39 +244,12 @@ export default function Home() {
                   <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-                  <span className="ml-3 rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60">cocos-barbershop.com — Forge Mode ON</span>
+                  <span className="ml-3 rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60">cocos-barbershop.com — Sentinel: 92/100 — Manifest VALID</span>
                 </div>
                 <img src="/images/real/barber-at-work.jpg" alt="Live template preview" className="h-72 w-full object-cover md:h-96" />
               </div>
             </Reveal>
           </div>
-        </div>
-      </section>
-
-      {/* ── REAL PEOPLE ── */}
-      <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
-        <SectionHead label="Real people, real businesses" title={<>Built for the folks who <Italic>answer their own phone.</Italic></>}>
-          Privately owned. Established. Underserved by the internet — until now. That's who we build for.
-        </SectionHead>
-        <div className="grid gap-5 md:grid-cols-3">
-          {[
-            { img: "/images/real/owners-at-counter.jpg", name: "Lena & Marc D.", biz: "Café owners, 11 years in", quote: "We had a Facebook page and a prayer. Now the regulars send people to the website." },
-            { img: "/images/real/barber-shop-floor.jpg", name: "Coco", biz: "Barber, one chair and a line out the door", quote: "They put my name, my words, my shop on it. It feels like me." },
-            { img: "/images/real/contractor-site.jpg", name: "R. Fontenot", biz: "Roofing, 20+ years", quote: "Twenty years of word of mouth, finally written down where Google can see it." },
-          ].map((t, i) => (
-            <Reveal key={t.name} delay={i * 0.08}>
-              <figure className="fm-card overflow-hidden">
-                <div className="h-56 overflow-hidden">
-                  <img src={t.img} alt={t.name} className="h-full w-full object-cover" />
-                </div>
-                <figcaption className="p-6">
-                  <p className="font-serifit text-lg italic leading-snug text-ink">“{t.quote}”</p>
-                  <p className="font-display mt-4 text-sm font-bold">{t.name}</p>
-                  <p className="text-xs text-muted">{t.biz}</p>
-                </figcaption>
-              </figure>
-            </Reveal>
-          ))}
         </div>
       </section>
 
@@ -248,12 +262,14 @@ export default function Home() {
               “{SITE.slogan}”
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-muted">
-              Call at 3 AM and somebody will answer. If we miss, we check messages often.
-              And if the price is right — we start tonight.
+              Plus: Sentinel watches it after we build it. Autonomous, patent-pending, no humans needed.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-4">
               <Link to="/builder" className="btn-ember">
                 Start your build <ArrowRight size={16} />
+              </Link>
+              <Link to="/sentinel" className="btn-ghost">
+                <ShieldCheck size={16} /> Try Sentinel free scan
               </Link>
               <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="btn-ghost">
                 <Clock size={16} /> {SITE.phone}

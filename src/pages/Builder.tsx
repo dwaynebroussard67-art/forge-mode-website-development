@@ -1,17 +1,19 @@
 import {
-  ArrowDown, ArrowUp, CreditCard, Download, EyeOff, FileArchive, Hammer,
-  Loader2, Monitor, PenLine, Plus, Smartphone, Sparkles, Trash2, X,
+  ArrowDown, ArrowUp, CreditCard, Download, EyeOff, FileArchive, FileCheck, Hammer,
+  Loader2, Monitor, PenLine, Plus, ShieldCheck, Smartphone, Sparkles, Trash2, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
 import { health, saveOrder, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, templates } from "../data/templates";
-import { blankManualBrief, type Brief, type ManualBrief, type SiteContent } from "../lib/types";
+import { blankManualBrief, type Brief, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
 import { cn } from "../utils/cn";
+import { createManifest, embedManifestInHtml, type ProvenanceManifest } from "../lib/provenance";
+import { runAudit, type AuditReport } from "../lib/sentinel";
 
 interface Sel {
   tag: string;
@@ -70,18 +72,42 @@ export default function Builder() {
     setContent(null);
     setEngine("");
     setSel(null);
+    setManifest(null);
+    setAudit(null);
   }
 
   /** Manual fill: typed words drop straight into the template. No AI. */
   function applyManual() {
-    setContent(buildManualContent(theme, manual));
-    setEngine("typed-by-you · no-AI");
+    const result = buildManualContent(theme, manual);
+    const eng = "typed-by-you · no-AI";
+    setContent(result);
+    setEngine(eng);
     setSel(null);
+    const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const briefFromManual: Brief = {
+      businessName: manual.businessName,
+      address: manual.address,
+      phone: manual.phone,
+      email: manual.email,
+      vibe: "",
+      words: manual.tagline,
+      notes: manual.about,
+    };
+    const man = createManifest({ siteId, theme, content: result, brief: briefFromManual, engine: eng });
+    setManifest(man);
+    try {
+      const htmlForAudit = renderSite(theme, result, { pageCount: pages });
+      setAudit(runAudit(embedManifestInHtml(htmlForAudit, man), { siteId, manifest: man }));
+    } catch {
+      setAudit(null);
+    }
   }
 
   const [content, setContent] = useState<SiteContent | null>(null);
   const [engine, setEngine] = useState<string>("");
   const [generating, setGenerating] = useState(false);
+  const [manifest, setManifest] = useState<ProvenanceManifest | null>(null);
+  const [audit, setAudit] = useState<AuditReport | null>(null);
 
   const [editMode, setEditMode] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -99,7 +125,6 @@ export default function Builder() {
 
   const frameRef = useRef<HTMLIFrameElement>(null);
 
-  /* auto-preview when arriving with a sample */
   useEffect(() => {
     if (params.get("sample")) void generate();
     const paid = params.get("paid");
@@ -179,19 +204,33 @@ export default function Builder() {
         /* offline path */
       }
       if (!result) result = generateContent(theme, brief);
-      /* small delay so the forge feels forged */
       await new Promise((r) => setTimeout(r, 600));
       if (id !== genId.current) return;
       setContent(result);
       setEngine(eng);
+      // Create provenance manifest
+      const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const man = createManifest({ siteId, theme, content: result, brief, engine: eng, model: eng });
+      setManifest(man);
+      // Run quick audit
+      try {
+        const htmlForAudit = renderSite(theme, result, { pageCount: pages });
+        const rep = runAudit(embedManifestInHtml(htmlForAudit, man), { siteId, manifest: man });
+        setAudit(rep);
+      } catch {
+        setAudit(null);
+      }
     } catch {
       try {
         result = generateContent(theme, brief);
         if (id !== genId.current) return;
         setContent(result);
         setEngine("forge-offline-engine");
+        const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const man = createManifest({ siteId, theme, content: result, brief, engine: "forge-offline-engine" });
+        setManifest(man);
       } catch {
-        /* keep the previous preview if even the offline engine fails */
+        /* keep previous */
       }
     } finally {
       if (id === genId.current) setGenerating(false);
@@ -239,11 +278,25 @@ export default function Builder() {
       s.removeAttribute("data-fm-sel");
       s.removeAttribute("data-fm-hov");
     });
-    downloadText(`${(content?.businessName || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`, `<!doctype html>\n${clone.outerHTML}`);
+    let html = `<!doctype html>\n${clone.outerHTML}`;
+    if (manifest) {
+      html = embedManifestInHtml(html, manifest);
+    }
+    downloadText(`${(content?.businessName || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`, html);
   }
   function exportZip() {
     if (!content) return;
-    downloadZip(content.businessName || "site", renderMulti(theme, content, pages));
+    let files = renderMulti(theme, content, pages);
+    if (manifest) {
+      // Embed manifest in each file + add manifest.json
+      const withManifest: Record<string, string> = {};
+      for (const [name, html] of Object.entries(files)) {
+        withManifest[name] = embedManifestInHtml(html, manifest);
+      }
+      withManifest["forge-proof-manifest.json"] = JSON.stringify(manifest, null, 2);
+      files = withManifest;
+    }
+    downloadZip(content.businessName || "site", files);
   }
 
   async function applyCode() {
@@ -261,9 +314,9 @@ export default function Builder() {
   const amount = Math.round(gross * (1 - discount / 100));
 
   async function placeOrder() {
-    const order = {
-      id: `FM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      kind: "customer" as const,
+    const order: OrderRecord = {
+      id: manifest?.siteId || `FM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+      kind: "customer",
       templateId,
       templateName: theme.name,
       pages,
@@ -282,8 +335,10 @@ export default function Builder() {
             manual,
           }
         : { customerName: customerName || brief.businessName, ...brief },
-      status: "pending" as const,
+      status: "pending",
       createdAt: new Date().toISOString(),
+      manifestId: manifest?.siteId,
+      chainRoot: manifest?.chainRoot,
     };
     await saveOrder(order);
     try {
@@ -319,13 +374,13 @@ export default function Builder() {
   const srcDoc = useMemo(() => {
     if (!content) return "";
     try {
-      // Always inject the Forge bridge in the studio so toggling the panel
-      // doesn't remount the iframe and wipe in-progress edits.
-      return renderSite(theme, content, { pageCount: pages, edit: true });
+      const raw = renderSite(theme, content, { pageCount: pages, edit: true });
+      if (manifest) return embedManifestInHtml(raw, manifest);
+      return raw;
     } catch {
       return "";
     }
-  }, [content, theme, pages]);
+  }, [content, theme, pages, manifest]);
 
   /* keep the preview in sync with the Forge Mode switch */
   useEffect(() => {
@@ -337,16 +392,16 @@ export default function Builder() {
   return (
     <div className="min-h-screen bg-paper-2/50 pb-20 pt-24 md:pt-28">
       <div className="mx-auto max-w-[1500px] px-4 md:px-6">
-        {/* ── top bar ── */}
+        {/* top bar */}
         <div className="mb-5 flex flex-wrap items-center gap-4">
           <div>
-            <p className="mlabel ember">The build studio</p>
+            <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with ForgeProof™</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
-              Template → your words → <span className="text-ember">live site</span>
+              Template → your words → <span className="text-ember">live site + proof</span>
             </h1>
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); }}>
+            <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); setManifest(null); }}>
               {templates.map((t) => (
                 <option key={t.id} value={t.id}>{t.name} — {t.industry}</option>
               ))}
@@ -361,7 +416,7 @@ export default function Builder() {
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
-          {/* ── left: brief ── */}
+          {/* left: brief */}
           <div className="space-y-5">
             {/* fill-mode toggle */}
             <div className="grid grid-cols-2 gap-2 rounded-[16px] border border-line bg-white p-2">
@@ -425,11 +480,11 @@ export default function Builder() {
               </label>
               <button type="submit" disabled={generating} className={cn("btn-ember w-full justify-center", generating && "opacity-70")}>
                 {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                {content ? "Re-forge with these words" : "Forge my site"}
+                {content ? "Re-forge with these words" : "Forge my site + proof"}
               </button>
               {engine && content && (
                 <p className="text-center font-mono text-[10px] uppercase tracking-widest text-go">
-                  populated by {engine}
+                  populated by {engine} {manifest ? `• proof ${manifest.chainRoot.slice(0,8)}` : ""}
                 </p>
               )}
             </form>
@@ -440,6 +495,23 @@ export default function Builder() {
               onApply={applyManual}
               hasPreview={!!content}
             />
+            )}
+
+            {/* provenance + audit panel */}
+            {manifest && audit && (
+              <div className="fm-card border-ember/30 bg-ember/5 p-6">
+                <p className="mlabel ember flex items-center gap-2"><ShieldCheck size={13} /> ForgeProof™ + Sentinel</p>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-ember">{audit.score}</p><p className="font-mono text-[10px] uppercase">Score</p></div>
+                  <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold">{manifest.sections.length}</p><p className="font-mono text-[10px] uppercase">Sections chained</p></div>
+                  <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-go">{audit.manifestValid ? "VALID" : "—"}</p><p className="font-mono text-[10px] uppercase">Ledger</p></div>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-muted">{audit.summary}</p>
+                <div className="mt-3 flex gap-2">
+                  <Link to="/sentinel" className="btn-ghost w-full justify-center !py-2 !text-xs"><ShieldCheck size={12} /> Open Sentinel</Link>
+                  <button onClick={()=>downloadText(`${manifest.siteId}-manifest.json`, JSON.stringify(manifest, null, 2))} className="btn-ghost w-full justify-center !py-2 !text-xs"><Download size={12} /> Manifest</button>
+                </div>
+              </div>
             )}
 
             {/* forge panel */}
@@ -467,7 +539,7 @@ export default function Builder() {
                       <button onClick={hideSel} title="Hide / show" className="grid h-9 place-items-center rounded-lg border border-line hover:border-ember hover:text-ember"><EyeOff size={14} /></button>
                       <button onClick={removeSel} title="Delete" className="grid h-9 place-items-center rounded-lg border border-line hover:text-red-600 hover:border-red-400"><Trash2 size={14} /></button>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-muted">Section arrows move the whole section the clicked element lives in. Extract bakes your edits in.</p>
+                    <p className="text-[11px] leading-relaxed text-muted">Section arrows move the whole section the clicked element lives in. Extract bakes your edits in + updates proof chain.</p>
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-muted">Click any headline, price, photo caption or section in the preview to edit it here.</p>
@@ -478,29 +550,29 @@ export default function Builder() {
             {/* extract + order */}
             {content && (
               <div className="fm-card space-y-3 p-6">
-                <p className="mlabel">Take it with you</p>
+                <p className="mlabel">Take it with you — now with proof</p>
                 <button onClick={exportHtml} className="btn-ghost w-full justify-center !py-2.5 !text-xs">
-                  <Download size={14} /> Download page (with your edits)
+                  <Download size={14} /> Download page + proof ledger
                 </button>
                 <button onClick={exportZip} className="btn-ghost w-full justify-center !py-2.5 !text-xs">
-                  <FileArchive size={14} /> Download full site .zip ({pages} page{pages > 1 ? "s" : ""})
+                  <FileArchive size={14} /> Download full site .zip + manifest.json ({pages} page{pages > 1 ? "s" : ""})
                 </button>
                 <button onClick={() => setCheckoutOpen(true)} className="btn-ember w-full justify-center">
                   <CreditCard size={15} /> Order this build — ${priceFor(pages)}
                 </button>
-                <p className="text-center text-[11px] text-muted">or join the ${MEMBERSHIP.price}/mo membership at checkout</p>
+                <p className="text-center text-[11px] text-muted">includes ForgeProof™ ledger + Sentinel free scan. Membership adds $29/mo Watch</p>
               </div>
             )}
           </div>
 
-          {/* ── right: preview ── */}
+          {/* right: preview */}
           <div className="overflow-hidden rounded-[18px] border border-line bg-white shadow-xl">
             <div className="browser-bar flex flex-wrap items-center gap-2 px-4 py-2.5 text-white">
               <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
               <span className="ml-2 hidden rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60 sm:block">
-                {(brief.businessName || theme.name).toLowerCase().replace(/[^a-z0-9]+/g, "")}.com
+                {(brief.businessName || theme.name).toLowerCase().replace(/[^a-z0-9]+/g, "")}.com {manifest ? `• proof:${manifest.chainRoot.slice(0,8)}` : ""} {audit ? `• sentinel:${audit.score}` : ""}
               </span>
               <div className="ml-auto flex items-center gap-2">
                 <button
@@ -551,14 +623,14 @@ export default function Builder() {
         </div>
       </div>
 
-      {/* ── checkout modal ── */}
+      {/* checkout modal */}
       {checkoutOpen && (
         <div className="modal fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" onClick={() => setCheckoutOpen(false)}>
           <div className="fm-card w-full max-w-lg p-7" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <div className="flex items-center gap-2">
-                  <p className="mlabel ember">Checkout</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> Checkout + Proof</p>
                   {stripeLive === true && (
                     <span className="rounded-full bg-go/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
                       Live Stripe checkout
@@ -571,7 +643,11 @@ export default function Builder() {
                   )}
                 </div>
                 <h3 className="font-display mt-2 text-2xl font-extrabold">{content?.businessName || theme.name}</h3>
-                <p className="mt-1 text-sm text-muted">{theme.industry} · {pages} page{pages > 1 ? "s" : ""}{mode === "manual" ? " · typed by you (no AI)" : ""}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {theme.industry} · {pages} page{pages > 1 ? "s" : ""}
+                  {mode === "manual" ? " · typed by you (no AI)" : ""}
+                  {manifest ? ` · ${manifest.siteId}` : ""}
+                </p>
               </div>
               <button onClick={() => setCheckoutOpen(false)} className="text-muted hover:text-ink"><X size={20} /></button>
             </div>
@@ -579,8 +655,8 @@ export default function Builder() {
             <div className="mt-6 grid grid-cols-2 gap-3">
               {(
                 [
-                  ["onetime", `One-time buy`, `$${priceFor(pages)}`, "One Forge pass, then you own it"],
-                  ["membership", `Membership`, `$${MEMBERSHIP.price}/mo`, "Unlimited Forge Mode, forever"],
+                  ["onetime", `One-time buy`, `$${priceFor(pages)}`, "One Forge pass + proof ledger"],
+                  ["membership", `Membership`, `$${MEMBERSHIP.price}/mo`, "Unlimited Forge + Sentinel Watch"],
                 ] as const
               ).map(([id, label, price, sub]) => (
                 <button
@@ -618,10 +694,10 @@ export default function Builder() {
             </div>
 
             <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
-              <CreditCard size={16} /> Pay with Stripe
+              <CreditCard size={16} /> Pay with Stripe + get Sentinel
             </button>
             {orderResult && <p className="mt-4 rounded-xl border border-go/40 bg-go/10 p-4 text-xs leading-relaxed text-ink/80">{orderResult}</p>}
-            <p className="mt-3 text-center text-[11px] text-muted">Secure checkout via Stripe. Questions? {SITE.phone}.</p>
+            <p className="mt-3 text-center text-[11px] text-muted">Secure checkout via Stripe. Includes provenance ledger. Questions? {SITE.phone}.</p>
           </div>
         </div>
       )}

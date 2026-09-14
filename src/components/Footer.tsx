@@ -23,6 +23,7 @@ export default function Footer() {
             {[
               ["/templates", "Template gallery"],
               ["/builder", "Build your site"],
+              ["/sentinel", "Forge Sentinel"],
               ["/pricing", "Pricing"],
               ["/about", "Our story"],
               ["/playbook", "Staff playbook"],
