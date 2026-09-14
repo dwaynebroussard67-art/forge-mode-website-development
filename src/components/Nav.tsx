@@ -103,7 +103,7 @@ export default function Nav() {
           <Link to="/builder" className="btn-ember w-full justify-center">
             Start a build
           </Link>
-          <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest opacity-60 hover:text-ember">
+          <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest text-muted-dark hover:text-ember">
             Staff sign in
           </Link>
           <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="block font-mono text-xs text-muted-dark">
