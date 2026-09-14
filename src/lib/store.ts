@@ -31,6 +31,7 @@ export interface HealthStatus {
   stripe?: boolean;
   membershipPrice?: boolean;
   webhook?: boolean;
+  sentinel?: boolean;
 }
 
 export async function health(): Promise<HealthStatus | null> {
@@ -132,6 +133,7 @@ function seedCodes(): CodeRecord[] {
   const seeds: CodeRecord[] = [
     { code: "WELCOME10", kind: "discount", value: 10, note: "Public welcome discount", createdAt: new Date().toISOString() },
     { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — 24h builds", createdAt: new Date().toISOString() },
+    { code: "SENTINEL20", kind: "discount", value: 20, note: "Sentinel launch", createdAt: new Date().toISOString() },
   ];
   lsSet("fm_codes", seeds);
   return seeds;

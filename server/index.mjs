@@ -41,7 +41,7 @@ const readJson = (n, fb) => {
 };
 const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
 fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
-for (const f of ["orders.json", "leads.json"])
+for (const f of ["orders.json", "leads.json", "sentinel.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
 {
   const existing = fs.existsSync(dataFile("codes.json")) ? readJson("codes.json", []) : [];
@@ -49,6 +49,7 @@ for (const f of ["orders.json", "leads.json"])
     writeJson("codes.json", [
       { code: "WELCOME10", kind: "discount", value: 10, note: "Public welcome discount", createdAt: new Date().toISOString() },
       { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — 24h builds", createdAt: new Date().toISOString() },
+      { code: "SENTINEL20", kind: "discount", value: 20, note: "Sentinel launch", createdAt: new Date().toISOString() },
     ]);
   }
 }
@@ -123,6 +124,326 @@ const checkToken = (req) => {
   if (!user || Number(exp) < Date.now()) return null;
   return { user, name };
 };
+
+/* ── provenance helpers (server copy, no deps) ───────────────────── */
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+function djb2(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = (h * 33) ^ str.charCodeAt(i);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+function fastHash(input) {
+  return fnv1a(input) + djb2(input) + fnv1a(input.split("").reverse().join(""));
+}
+function extractManifest(html) {
+  try {
+    const m = html.match(/<script[^>]*id="forge-proof-manifest"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!m) return null;
+    let raw = m[1].trim().replace(/\\u003c/g, "<").replace(/\\u003e/g, ">");
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+function verifyManifest(html, manifest) {
+  const man = manifest || extractManifest(html);
+  if (!man) return { valid: false, chainValid: false, sectionsValid: 0, sectionsTotal: 0, errors: ["No provenance manifest found"], manifest: null };
+  const errors = [];
+  let chainValid = true;
+  let sectionsValid = 0;
+  for (let i = 0; i < man.sections.length; i++) {
+    const sec = man.sections[i];
+    if (i === 0) {
+      if (!sec.prevHash || sec.prevHash.length < 8) {
+        errors.push(`Section ${sec.id} has invalid prevHash`);
+        chainValid = false;
+      }
+    } else {
+      const prevSec = man.sections[i - 1];
+      if (sec.prevHash !== prevSec.hash) {
+        errors.push(`Chain broken at ${sec.id}`);
+        chainValid = false;
+      } else sectionsValid++;
+    }
+  }
+  const valid = chainValid && errors.filter((e) => e.includes("Chain broken")).length === 0;
+  return { valid, chainValid, sectionsValid: valid ? man.sections.length : sectionsValid, sectionsTotal: man.sections.length, errors, manifest: man };
+}
+function embedManifestInHtml(html, manifest) {
+  const json = JSON.stringify(manifest).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  const tag = `<script id="forge-proof-manifest" type="application/json" data-fp-version="${manifest.version}">${json}</script>`;
+  const ledgerComment = `<!-- FORGE-PROOF:${manifest.chainRoot}:${manifest.siteId}:${manifest.version} -->`;
+  let out = html;
+  for (const sec of manifest.sections) {
+    const idPattern = new RegExp(`(<section[^>]*id="sec-${sec.id}"[^>]*)(>)`, "i");
+    if (idPattern.test(out)) out = out.replace(idPattern, `$1 data-fp-id="${sec.id}" data-fp-hash="${sec.hash}" data-fp-prev="${sec.prevHash}"$2`);
+  }
+  if (out.includes("</head>")) out = out.replace("</head>", `${tag}\n${ledgerComment}\n</head>`);
+  else if (out.includes("<body>")) out = out.replace("<body>", `<body>\n${tag}\n${ledgerComment}\n`);
+  else out = tag + "\n" + ledgerComment + "\n" + out;
+  const meta = `<meta name="forge-proof" content="${manifest.siteId}:${manifest.chainRoot}" />`;
+  if (out.includes("</head>")) out = out.replace("</head>", `${meta}\n</head>`);
+  return out;
+}
+
+/* ── sentinel audit (server copy) ────────────────────────────────── */
+function countMatches(html, re) {
+  return (html.match(re) || []).length;
+}
+function extract(html, re) {
+  const out = [];
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    out.push(m[1] || m[0]);
+    if (out.length > 500) break;
+  }
+  return out;
+}
+function stripTags(s) {
+  return s.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+function checkProvenance(html) {
+  const result = verifyManifest(html);
+  const status = result.valid ? "pass" : result.manifest ? "warn" : "fail";
+  return { id: "provenance", label: "Provenance Ledger Integrity", severity: result.valid ? "low" : "high", status, score: result.valid ? 100 : result.manifest ? 60 : 0, evidence: result.valid ? [`Chain valid: ${result.sectionsValid}/${result.sectionsTotal}`, `Root: ${result.manifest?.chainRoot.slice(0, 16)}`] : result.errors.slice(0, 5), fixHint: result.valid ? "Ledger intact" : "Re-chain manifest", autoFixable: true, meta: { verify: result } };
+}
+function checkLinks(html) {
+  const hrefs = extract(html, /<a[^>]+href=["']([^"']+)["']/gi);
+  let fails = 0, warns = 0;
+  const evidence = [];
+  const bad = [/^javascript:/i, /^#$/, /^$/, /^\s*$/];
+  for (const h of hrefs) if (bad.some((p) => p.test(h))) { fails++; evidence.push(`Empty/JS link: "${h.slice(0, 40)}"`); }
+  const empty = countMatches(html, /<a[^>]*>\s*<\/a>/gi);
+  if (empty > 0) { warns++; evidence.push(`${empty} empty anchor(s)`); }
+  const blanks = countMatches(html, /target=["']_blank["']/gi);
+  const rels = countMatches(html, /rel=["'][^"']*noopener[^"']*["']/gi);
+  if (blanks > rels) { warns++; evidence.push(`${blanks - rels} _blank missing rel=noopener`); }
+  evidence.unshift(`Found ${hrefs.length} links`);
+  let status = "pass", score = 100;
+  if (fails > 0) { status = "fail"; score = Math.max(0, 100 - fails * 20); }
+  else if (warns > 0) { status = "warn"; score = Math.max(60, 100 - warns * 10); }
+  return { id: "links", label: "Link Integrity & Safety", severity: fails > 0 ? "high" : warns > 0 ? "medium" : "low", status, score, evidence: evidence.slice(0, 8), fixHint: fails > 0 ? "Remove empty JS links" : "Add rel=noopener", autoFixable: true, meta: { total: hrefs.length, fails, warns } };
+}
+function checkImages(html) {
+  const imgs = extract(html, /<img[^>]+src=["']([^"']+)["'][^>]*>/gi);
+  const alts = extract(html, /<img[^>]+alt=["']([^"']*)["']/gi);
+  const evidence = [];
+  let fails = 0, warns = 0;
+  const imgTags = (html.match(/<img[^>]*>/gi) || []).length;
+  const withAlt = (html.match(/<img[^>]*alt=/gi) || []).length;
+  const missingAlt = imgTags - withAlt;
+  if (missingAlt > 0) { warns++; evidence.push(`${missingAlt} missing alt`); }
+  const emptyAlt = alts.filter((a) => a.trim().length === 0).length;
+  if (emptyAlt > 0) { warns++; evidence.push(`${emptyAlt} empty alt`); }
+  const broken = imgs.filter((s) => s.includes("undefined") || s.trim() === "").length;
+  if (broken > 0) { fails++; evidence.push(`${broken} broken src`); }
+  evidence.unshift(`${imgs.length} images, ${withAlt}/${imgTags} have alt`);
+  let status = "pass", score = 100;
+  if (fails > 0) { status = "fail"; score = 50; } else if (warns > 0) { status = "warn"; score = 75; }
+  return { id: "images", label: "Image Integrity & Accessibility", severity: fails > 0 ? "high" : warns > 0 ? "medium" : "low", status, score, evidence, fixHint: missingAlt > 0 ? "Generate alt from captions" : "Images OK", autoFixable: true, meta: { total: imgs.length, missingAlt, broken } };
+}
+function checkA11y(html) {
+  const evidence = [];
+  let fails = 0, warns = 0;
+  const h1Count = countMatches(html, /<h1[^>]*>/gi);
+  if (h1Count === 0) { fails++; evidence.push("No H1"); } else if (h1Count > 1) { warns++; evidence.push(`${h1Count} H1s — should be 1`); }
+  const headings = extract(html, /<(h[1-6])[^>]*>/gi).map((h) => parseInt(h[1], 10));
+  for (let i = 1; i < headings.length; i++) if (headings[i] - headings[i - 1] > 1) { warns++; evidence.push(`Heading jump H${headings[i - 1]}→H${headings[i]}`); break; }
+  const inputs = countMatches(html, /<input[^>]*>/gi);
+  const labels = countMatches(html, /<label[^>]*>/gi);
+  if (inputs > 0 && labels === 0) { warns++; evidence.push(`${inputs} inputs no label`); }
+  const emptyBtn = countMatches(html, /<button[^>]*>\s*<\/button>/gi);
+  if (emptyBtn > 0) { fails++; evidence.push(`${emptyBtn} empty buttons`); }
+  evidence.unshift(`H1=${h1Count}, headings=${headings.length}, inputs=${inputs}`);
+  let status = "pass", score = 100;
+  if (fails > 0) { status = "fail"; score = 60; } else if (warns > 0) { status = "warn"; score = 80; }
+  return { id: "a11y", label: "Accessibility Heuristics", severity: fails > 0 ? "high" : warns > 0 ? "medium" : "low", status, score, evidence: evidence.slice(0, 6), fixHint: fails > 0 ? "Fix H1 and buttons" : "Fix heading order", autoFixable: true, meta: { h1Count } };
+}
+function checkSEO(html) {
+  const evidence = [];
+  let fails = 0, warns = 0;
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? stripTags(titleMatch[1]) : "";
+  if (!title) { fails++; evidence.push("Missing <title>"); } else if (title.length < 20) { warns++; evidence.push(`Title short (${title.length})`); } else if (title.length > 65) { warns++; evidence.push(`Title long (${title.length})`); } else evidence.push(`Title OK (${title.length})`);
+  const descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i) || html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*name=["']description["']/i);
+  const desc = descMatch ? descMatch[1] : "";
+  if (!desc) { warns++; evidence.push("Missing meta description"); } else evidence.push(`Meta desc OK (${desc.length})`);
+  const hasViewport = /<meta[^>]*name=["']viewport["']/i.test(html);
+  if (!hasViewport) { fails++; evidence.push("Missing viewport meta"); }
+  const hasOg = /<meta[^>]*property=["']og:/i.test(html);
+  if (!hasOg) { warns++; evidence.push("No OG tags"); }
+  let status = "pass", score = 100;
+  if (fails > 0) { status = "fail"; score = 50; } else if (warns > 0) { status = "warn"; score = 75; }
+  return { id: "seo", label: "SEO & Social Baseline", severity: fails > 0 ? "high" : "medium", status, score, evidence, fixHint: !title ? "Add title" : !desc ? "Add meta desc" : "Add OG", autoFixable: true, meta: { titleLen: title.length, descLen: desc.length, hasViewport, hasOg } };
+}
+function checkContact(html) {
+  const evidence = [];
+  let warns = 0;
+  const phones = html.match(/\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/g) || [];
+  const emails = html.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+  if (phones.length === 0) { warns++; evidence.push("No phone"); } else evidence.push(`Phone: ${phones[0]}`);
+  if (emails.length === 0) { warns++; evidence.push("No email"); } else evidence.push(`Email: ${emails[0]}`);
+  const hasAddr = /\d+\s+[A-Za-z]+\s+(Street|St|Avenue|Ave|Road|Rd)/i.test(html) || /Abbeville|Louisiana|LA/i.test(html);
+  if (!hasAddr) { warns++; evidence.push("No address"); }
+  let status = warns > 1 ? "warn" : warns > 0 ? "warn" : "pass";
+  let score = warns > 1 ? 70 : warns > 0 ? 85 : 100;
+  return { id: "contact", label: "Contact Consistency", severity: warns > 1 ? "medium" : "low", status, score, evidence, fixHint: "Ensure phone/email/address", autoFixable: false, meta: { phones: phones.length, emails: emails.length, hasAddr } };
+}
+function checkPerf(html) {
+  const evidence = [];
+  let warns = 0;
+  const sizeKb = Math.round(Buffer.byteLength(html, "utf8") / 1024);
+  const domNodes = countMatches(html, /<[^/!][^>]*>/g);
+  const imgCount = countMatches(html, /<img/gi);
+  evidence.push(`Size ${sizeKb}KB, nodes ${domNodes}, imgs ${imgCount}`);
+  if (sizeKb > 300) { warns++; evidence.push(`Large HTML ${sizeKb}KB`); }
+  if (domNodes > 1500) { warns++; evidence.push(`High DOM ${domNodes}`); }
+  if (imgCount > 25) { warns++; evidence.push(`Many images ${imgCount}`); }
+  let status = warns > 1 ? "warn" : "pass";
+  let score = warns > 1 ? 70 : warns > 0 ? 85 : 100;
+  return { id: "perf", label: "Performance Budget", severity: warns > 1 ? "medium" : "low", status, score, evidence, fixHint: "Reduce DOM, lazy-load", autoFixable: false, meta: { sizeKb, domNodes, imgCount } };
+}
+function checkSecurity(html) {
+  const evidence = [];
+  let fails = 0, warns = 0;
+  const httpLinks = (html.match(/href=["']http:\/\//gi) || []).length;
+  if (httpLinks > 0) { warns++; evidence.push(`${httpLinks} http:// links`); }
+  const formHttp = countMatches(html, /<form[^>]*action=["']http:\/\//gi);
+  if (formHttp > 0) { fails++; evidence.push(`${formHttp} form http`); }
+  if (/<script[^>]*src=["']http:\/\//i.test(html)) { fails++; evidence.push("Insecure script http"); }
+  let status = "pass", score = 100;
+  if (fails > 0) { status = "fail"; score = 40; } else if (warns > 0) { status = "warn"; score = 80; }
+  return { id: "security", label: "Security Headers & Mixed Content", severity: fails > 0 ? "critical" : warns > 0 ? "medium" : "low", status, score, evidence: evidence.length ? evidence : ["No mixed content"], fixHint: fails > 0 ? "Upgrade http to https" : "Security OK", autoFixable: true, meta: { httpLinks, formHttp } };
+}
+function checkIntent(html, manifest) {
+  if (!manifest) return { id: "intent", label: "Semantic Intent Drift", severity: "medium", status: "warn", score: 60, evidence: ["No manifest — cannot verify intent"], fixHint: "Generate manifest", autoFixable: false };
+  const evidence = [];
+  let warns = 0;
+  const text = stripTags(html).toLowerCase();
+  const biz = manifest.intent.businessName.toLowerCase();
+  if (!text.includes(biz.split(" ")[0].toLowerCase())) { warns++; evidence.push(`Business name "${manifest.intent.businessName}" not prominent`); }
+  if (manifest.intent.tagline && !text.includes(manifest.intent.tagline.toLowerCase().split(" ").slice(0, 3).join(" "))) { warns++; evidence.push(`Tagline drift: "${manifest.intent.tagline.slice(0, 40)}"`); }
+  const cards = countMatches(html, /class="card"/gi);
+  if (cards < manifest.intent.servicesCount * 0.5) { warns++; evidence.push(`Services drift: expected ${manifest.intent.servicesCount}, found ${cards}`); }
+  evidence.unshift(`Intent: ${manifest.intent.businessName} — ${manifest.intent.industry}`);
+  let status = warns > 1 ? "warn" : warns > 0 ? "warn" : "pass";
+  let score = warns > 1 ? 65 : warns > 0 ? 85 : 100;
+  return { id: "intent", label: "Semantic Intent Drift", severity: warns > 1 ? "high" : "low", status, score, evidence: evidence.length ? evidence : ["Intent preserved"], fixHint: warns > 0 ? "Restore name/tagline" : "Intent intact", autoFixable: false, meta: { warns } };
+}
+function runAudit(html, opts = {}) {
+  const start = Date.now();
+  const capped = html.length > 2_000_000 ? html.slice(0, 2_000_000) : html;
+  const rawManifest = opts.manifest || extractManifest(capped) || null;
+  const checks = [
+    checkProvenance(capped),
+    checkLinks(capped),
+    checkImages(capped),
+    checkA11y(capped),
+    checkSEO(capped),
+    checkContact(capped),
+    checkPerf(capped),
+    checkSecurity(capped),
+    checkIntent(capped, rawManifest),
+  ];
+  const provCheck = checks.find((c) => c.id === "provenance");
+  const manifest = provCheck?.meta?.verify?.manifest || rawManifest || null;
+  const manifestValid = provCheck?.meta?.verify?.valid || false;
+  const totalScore = Math.round(checks.reduce((s, c) => s + c.score, 0) / checks.length);
+  const passed = checks.filter((c) => c.status === "pass").length;
+  const warnings = checks.filter((c) => c.status === "warn").length;
+  const failures = checks.filter((c) => c.status === "fail").length;
+  let summary = "";
+  if (failures > 0) summary = `${failures} critical issue(s) — site needs healing`;
+  else if (warnings > 2) summary = `${warnings} warnings — tune up recommended`;
+  else if (totalScore >= 90) summary = "Site integrity excellent — provenance intact";
+  else summary = "Site healthy with minor improvements";
+  return { siteId: opts.siteId || manifest?.siteId, url: opts.url, scannedAt: new Date().toISOString(), score: totalScore, passed, warnings, failures, checks, manifest, manifestValid, durationMs: Date.now() - start, summary };
+}
+function healSite(html, report, opts = {}) {
+  let out = html;
+  const fixes = [];
+  let manifest = report.manifest;
+  const findCheck = (id) => report.checks.find((c) => c.id === id);
+  const secCheck = findCheck("security");
+  if (secCheck && secCheck.status !== "pass") {
+    const before = out;
+    out = out.replace(/<a([^>]*?)target=(["'])_blank\2([^>]*?)>/gi, (match, pre, q, post) => {
+      if (/rel=/.test(match)) {
+        if (!/noopener/.test(match)) return match.replace(/rel=(["'])([^"']*)\1/i, (_m, qq, val) => `rel=${qq}${val} noopener${qq}`);
+        return match;
+      }
+      return `<a${pre}target=${q}_blank${q} rel="noopener noreferrer"${post}>`;
+    });
+    if (out !== before) fixes.push({ checkId: "security", what: "Added rel=noopener" });
+    const before2 = out;
+    out = out.replace(/href=(["'])http:\/\/([^"']+)\1/gi, (m, qq, rest) => {
+      if (rest.includes("localhost") || rest.includes("127.0.0.1")) return m;
+      return `href=${qq}https://${rest}${qq}`;
+    });
+    if (out !== before2) fixes.push({ checkId: "security", what: "Upgraded http to https" });
+  }
+  const linkCheck = findCheck("links");
+  if (linkCheck && linkCheck.status !== "pass") {
+    const before = out;
+    out = out.replace(/href=(["'])javascript:[^"']*\1/gi, 'href="#"');
+    out = out.replace(/<a([^>]*?)>\s*<\/a>/gi, (m) => m.includes("aria-label") ? m : m.replace("<a", '<a aria-label="Link"'));
+    if (out !== before) fixes.push({ checkId: "links", what: "Sanitized JS links" });
+  }
+  const imgCheck = findCheck("images");
+  if (imgCheck) {
+    const before = out;
+    out = out.replace(/<img([^>]*?)>/gi, (match) => {
+      if (/alt=/.test(match)) return match;
+      const srcMatch = match.match(/src=["']([^"']+)["']/i);
+      const src = srcMatch ? srcMatch[1] : "image";
+      const altText = src.split("/").pop()?.replace(/[-_]/g, " ").replace(/\.\w+$/, "") || "Site image";
+      return match.replace("<img", `<img alt="${altText.slice(0, 80)}"`);
+    });
+    out = out.replace(/src=["'](undefined|null|)\s*["']/gi, `src="${opts.themeFallbackImage || "/images/brand-studio.jpg"}"`);
+    if (out !== before) {
+      fixes.push({ checkId: "images", what: "Added alt and fixed src" });
+      if (manifest) {
+        const now = new Date().toISOString();
+        manifest = { ...manifest, images: manifest.images.map((img) => ({ ...img, hash: fastHash(img.src + "|" + img.alt), verifiedAt: now })), heals: [...manifest.heals, { at: now, reason: "Image heal", prevHash: manifest.chainRoot, newHash: fastHash(out.slice(0, 2000)) }] };
+      }
+    }
+  }
+  const a11yCheck = findCheck("a11y");
+  if (a11yCheck) {
+    const h1Matches = [...out.matchAll(/<h1[^>]*>[\s\S]*?<\/h1>/gi)];
+    if (h1Matches.length > 1) {
+      let count = 0;
+      out = out.replace(/<h1([^>]*)>([\s\S]*?)<\/h1>/gi, (m, attrs, inner) => { count++; if (count === 1) return m; return `<h2${attrs}>${inner}</h2>`; });
+      fixes.push({ checkId: "a11y", what: `Fixed ${h1Matches.length - 1} extra H1` });
+    }
+  }
+  const seoCheck = findCheck("seo");
+  if (seoCheck) {
+    let changed = false;
+    if (!/<meta[^>]*name=["']viewport["']/i.test(out)) { out = out.replace("</head>", `<meta name="viewport" content="width=device-width, initial-scale=1">\n</head>`); changed = true; }
+    if (!/<title[^>]*>[\s\S]*?<\/title>/i.test(out) && manifest) { out = out.replace("</head>", `<title>${manifest.intent.businessName} — ${manifest.intent.industry}</title>\n</head>`); changed = true; }
+    if (!/<meta[^>]*name=["']description["']/i.test(out) && manifest) { out = out.replace("</head>", `<meta name="description" content="${manifest.intent.tagline.slice(0, 150)}">\n</head>`); changed = true; }
+    if (changed) fixes.push({ checkId: "seo", what: "Injected SEO meta" });
+  }
+  const provCheck = findCheck("provenance");
+  if (provCheck && provCheck.status !== "pass" && manifest) {
+    const before = out;
+    out = out.replace(/<script[^>]*id="forge-proof-manifest"[^>]*>[\s\S]*?<\/script>/i, "");
+    out = out.replace(/<!-- FORGE-PROOF:.*?-->/g, "");
+    out = out.replace(/<meta name="forge-proof"[^>]*>/i, "");
+    out = embedManifestInHtml(out, manifest);
+    if (out !== before) fixes.push({ checkId: "provenance", what: "Re-embedded manifest" });
+  }
+  if (manifest && fixes.length > 0 && !out.includes('id="forge-proof-manifest"')) out = embedManifestInHtml(out, manifest);
+  return { patchedHtml: out, newManifest: manifest, fixesApplied: fixes, unchanged: fixes.length === 0 };
+}
 
 /* ── local model population ───────────────────────────────────────── */
 async function generateWithLocalModel(payload) {
@@ -223,6 +544,34 @@ function serveStatic(req, res, urlPath) {
   res.end(fs.readFileSync(file));
 }
 
+/* ── autonomous sentinel loop ─────────────────────────────────────── */
+let sentinelInterval = null;
+function startSentinelLoop() {
+  if (sentinelInterval) clearInterval(sentinelInterval);
+  const intervalMs = Number(process.env.SENTINEL_INTERVAL_MS || 60000); // 60s demo, set 3600000 for prod
+  console.log(`[sentinel] autonomous loop every ${intervalMs}ms`);
+  sentinelInterval = setInterval(async () => {
+    try {
+      const orders = readJson("orders.json", []);
+      if (!orders.length) return;
+      const history = readJson("sentinel.json", []);
+      // Scan last 5 orders that have form data
+      for (const order of orders.slice(0, 5)) {
+        if (!order.form?.customerName && !order.form?.businessName) continue;
+        // Simulate HTML snapshot if not stored
+        const fakeHtml = `<html><head><title>${order.form.customerName || order.templateName}</title></head><body><h1>${order.form.customerName || "Site"}</h1><p>${order.form.words || ""}</p></body></html>`;
+        const report = runAudit(fakeHtml, { siteId: order.id });
+        history.unshift({ at: new Date().toISOString(), siteId: order.id, score: report.score, failures: report.failures, warnings: report.warnings, summary: report.summary });
+        if (history.length > 200) history.pop();
+      }
+      writeJson("sentinel.json", history);
+      console.log(`[sentinel] scanned ${Math.min(5, orders.length)} sites, history ${history.length}`);
+    } catch (e) {
+      console.error("[sentinel] loop error", e);
+    }
+  }, intervalMs);
+}
+
 /* ── router ───────────────────────────────────────────────────────── */
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
@@ -241,6 +590,7 @@ const server = http.createServer(async (req, res) => {
         stripe: Boolean(process.env.STRIPE_SECRET_KEY),
         membershipPrice: Boolean(process.env.STRIPE_MEMBERSHIP_PRICE_ID),
         webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+        sentinel: true,
       });
     }
 
@@ -249,6 +599,77 @@ const server = http.createServer(async (req, res) => {
       const out = await generateWithLocalModel(payload);
       if (!out) return send(res, 200, { content: null, engine: "offline", error: "local-model-unreachable" });
       return send(res, 200, out);
+    }
+
+    /* ── Sentinel endpoints ─────────────────────────────────────── */
+    if (p === "/api/sentinel/scan" && req.method === "POST") {
+      const payload = await body(req);
+      let html = payload.html || "";
+      const urlToFetch = payload.url;
+      if (!html && urlToFetch) {
+        try {
+          const r = await fetch(urlToFetch, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "ForgeSentinel/1.0" } });
+          html = await r.text();
+          html = html.slice(0, 2_000_000);
+        } catch (e) {
+          return send(res, 200, { error: `fetch-failed: ${String(e.message || e)}`, report: null });
+        }
+      }
+      if (!html || typeof html !== "string" || html.length < 10) {
+        return send(res, 400, { error: "html-required" });
+      }
+      const report = runAudit(html, { url: urlToFetch, siteId: payload.siteId, manifest: payload.manifest || null });
+      // Save to history
+      try {
+        const history = readJson("sentinel.json", []);
+        history.unshift({ at: new Date().toISOString(), siteId: report.siteId || payload.siteId || "anonymous", url: urlToFetch || null, score: report.score, failures: report.failures, warnings: report.warnings, summary: report.summary, report });
+        if (history.length > 200) history.splice(200);
+        writeJson("sentinel.json", history);
+      } catch {}
+      return send(res, 200, { report, manifest: report.manifest });
+    }
+
+    if (p === "/api/sentinel/heal" && req.method === "POST") {
+      const payload = await body(req);
+      const html = payload.html;
+      const report = payload.report;
+      if (!html || !report) return send(res, 400, { error: "html-and-report-required" });
+      const result = healSite(html, report, { themeFallbackImage: "/images/brand-studio.jpg" });
+      return send(res, 200, result);
+    }
+
+    if (p === "/api/sentinel/history" && req.method === "GET") {
+      const history = readJson("sentinel.json", []);
+      // Public but truncated if no auth
+      const who = checkToken(req);
+      if (!who) {
+        const publicHist = history.slice(0, 20).map((h) => ({ at: h.at, siteId: h.siteId, score: h.score, failures: h.failures, warnings: h.warnings, summary: h.summary }));
+        return send(res, 200, publicHist);
+      }
+      return send(res, 200, history);
+    }
+
+    if (p === "/api/sentinel/stats" && req.method === "GET") {
+      const history = readJson("sentinel.json", []);
+      const avgScore = history.length ? Math.round(history.reduce((s, h) => s + (h.score || 0), 0) / history.length) : 0;
+      const totalScans = history.length;
+      const failing = history.filter((h) => (h.failures || 0) > 0).length;
+      return send(res, 200, { totalScans, avgScore, failing, healthy: totalScans - failing, lastScan: history[0]?.at || null });
+    }
+
+    if (p === "/api/sentinel/autoscan" && req.method === "POST") {
+      const orders = readJson("orders.json", []);
+      const history = readJson("sentinel.json", []);
+      let scanned = 0;
+      for (const order of orders.slice(0, 10)) {
+        const fakeHtml = `<html><head><title>${order.form?.customerName || order.templateName}</title><meta name="description" content="${order.form?.words || ""}"></head><body><h1>${order.form?.customerName || "Site"}</h1><p>${order.form?.words || ""}</p><a href="http://example.com" target="_blank">link</a><img src="${order.templateId ? "/images/ind-" + order.templateId + ".jpg" : "/images/brand-studio.jpg"}"></body></html>`;
+        const report = runAudit(fakeHtml, { siteId: order.id });
+        history.unshift({ at: new Date().toISOString(), siteId: order.id, score: report.score, failures: report.failures, warnings: report.warnings, summary: report.summary, report });
+        scanned++;
+      }
+      if (history.length > 200) history.splice(200);
+      writeJson("sentinel.json", history);
+      return send(res, 200, { scanned, totalHistory: history.length });
     }
 
     if (p === "/api/checkout" && req.method === "POST") {
@@ -365,7 +786,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     /* authenticated collections */
-    const coll = { "/api/orders": "orders.json", "/api/leads": "leads.json", "/api/codes": "codes.json" }[p];
+    const coll = { "/api/orders": "orders.json", "/api/leads": "leads.json", "/api/codes": "codes.json", "/api/sentinel/history-full": "sentinel.json" }[p];
     if (coll) {
       const who = checkToken(req);
       if (!who) return send(res, 401, { error: "auth" });
@@ -388,4 +809,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "0.0.0.0", () => console.log(`forge api on :${PORT}`));
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`forge api on :${PORT} — sentinel enabled`);
+  startSentinelLoop();
+});

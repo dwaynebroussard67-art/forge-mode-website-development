@@ -1,0 +1,735 @@
+[
+  {
+    "at": "2026-09-14T16:10:17.354Z",
+    "siteId": "anonymous",
+    "url": null,
+    "score": 66,
+    "failures": 4,
+    "warnings": 3,
+    "summary": "4 critical issue(s) — site needs healing",
+    "report": {
+      "scannedAt": "2026-09-14T16:10:17.354Z",
+      "score": 66,
+      "passed": 2,
+      "warnings": 3,
+      "failures": 4,
+      "checks": [
+        {
+          "id": "provenance",
+          "label": "Provenance Ledger Integrity",
+          "severity": "high",
+          "status": "fail",
+          "score": 0,
+          "evidence": [
+            "No provenance manifest found"
+          ],
+          "fixHint": "Re-chain manifest",
+          "autoFixable": true,
+          "meta": {
+            "verify": {
+              "valid": false,
+              "chainValid": false,
+              "sectionsValid": 0,
+              "sectionsTotal": 0,
+              "errors": [
+                "No provenance manifest found"
+              ],
+              "manifest": null
+            }
+          }
+        },
+        {
+          "id": "links",
+          "label": "Link Integrity & Safety",
+          "severity": "high",
+          "status": "fail",
+          "score": 80,
+          "evidence": [
+            "Found 2 links",
+            "Empty/JS link: \"javascript:void(0)\"",
+            "1 empty anchor(s)",
+            "1 _blank missing rel=noopener"
+          ],
+          "fixHint": "Remove empty JS links",
+          "autoFixable": true,
+          "meta": {
+            "total": 2,
+            "fails": 1,
+            "warns": 2
+          }
+        },
+        {
+          "id": "images",
+          "label": "Image Integrity & Accessibility",
+          "severity": "high",
+          "status": "fail",
+          "score": 50,
+          "evidence": [
+            "1 images, 0/1 have alt",
+            "1 missing alt",
+            "1 broken src"
+          ],
+          "fixHint": "Generate alt from captions",
+          "autoFixable": true,
+          "meta": {
+            "total": 1,
+            "missingAlt": 1,
+            "broken": 1
+          }
+        },
+        {
+          "id": "a11y",
+          "label": "Accessibility Heuristics",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "H1=1, headings=1, inputs=0"
+          ],
+          "fixHint": "Fix heading order",
+          "autoFixable": true,
+          "meta": {
+            "h1Count": 1
+          }
+        },
+        {
+          "id": "seo",
+          "label": "SEO & Social Baseline",
+          "severity": "high",
+          "status": "fail",
+          "score": 50,
+          "evidence": [
+            "Title short (18)",
+            "Missing meta description",
+            "Missing viewport meta",
+            "No OG tags"
+          ],
+          "fixHint": "Add meta desc",
+          "autoFixable": true,
+          "meta": {
+            "titleLen": 18,
+            "descLen": 0,
+            "hasViewport": false,
+            "hasOg": false
+          }
+        },
+        {
+          "id": "contact",
+          "label": "Contact Consistency",
+          "severity": "medium",
+          "status": "warn",
+          "score": 70,
+          "evidence": [
+            "No phone",
+            "No email"
+          ],
+          "fixHint": "Ensure phone/email/address",
+          "autoFixable": false,
+          "meta": {
+            "phones": 0,
+            "emails": 0,
+            "hasAddr": true
+          }
+        },
+        {
+          "id": "perf",
+          "label": "Performance Budget",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "Size 0KB, nodes 8, imgs 1"
+          ],
+          "fixHint": "Reduce DOM, lazy-load",
+          "autoFixable": false,
+          "meta": {
+            "sizeKb": 0,
+            "domNodes": 8,
+            "imgCount": 1
+          }
+        },
+        {
+          "id": "security",
+          "label": "Security Headers & Mixed Content",
+          "severity": "medium",
+          "status": "warn",
+          "score": 80,
+          "evidence": [
+            "1 http:// links"
+          ],
+          "fixHint": "Security OK",
+          "autoFixable": true,
+          "meta": {
+            "httpLinks": 1,
+            "formHttp": 0
+          }
+        },
+        {
+          "id": "intent",
+          "label": "Semantic Intent Drift",
+          "severity": "medium",
+          "status": "warn",
+          "score": 60,
+          "evidence": [
+            "No manifest — cannot verify intent"
+          ],
+          "fixHint": "Generate manifest",
+          "autoFixable": false
+        }
+      ],
+      "manifest": null,
+      "manifestValid": false,
+      "durationMs": 1,
+      "summary": "4 critical issue(s) — site needs healing"
+    }
+  },
+  {
+    "at": "2026-09-14T16:10:17.237Z",
+    "siteId": "anonymous",
+    "url": null,
+    "score": 66,
+    "failures": 4,
+    "warnings": 3,
+    "summary": "4 critical issue(s) — site needs healing",
+    "report": {
+      "scannedAt": "2026-09-14T16:10:17.237Z",
+      "score": 66,
+      "passed": 2,
+      "warnings": 3,
+      "failures": 4,
+      "checks": [
+        {
+          "id": "provenance",
+          "label": "Provenance Ledger Integrity",
+          "severity": "high",
+          "status": "fail",
+          "score": 0,
+          "evidence": [
+            "No provenance manifest found"
+          ],
+          "fixHint": "Re-chain manifest",
+          "autoFixable": true,
+          "meta": {
+            "verify": {
+              "valid": false,
+              "chainValid": false,
+              "sectionsValid": 0,
+              "sectionsTotal": 0,
+              "errors": [
+                "No provenance manifest found"
+              ],
+              "manifest": null
+            }
+          }
+        },
+        {
+          "id": "links",
+          "label": "Link Integrity & Safety",
+          "severity": "high",
+          "status": "fail",
+          "score": 80,
+          "evidence": [
+            "Found 2 links",
+            "Empty/JS link: \"javascript:void(0)\"",
+            "1 empty anchor(s)",
+            "1 _blank missing rel=noopener"
+          ],
+          "fixHint": "Remove empty JS links",
+          "autoFixable": true,
+          "meta": {
+            "total": 2,
+            "fails": 1,
+            "warns": 2
+          }
+        },
+        {
+          "id": "images",
+          "label": "Image Integrity & Accessibility",
+          "severity": "high",
+          "status": "fail",
+          "score": 50,
+          "evidence": [
+            "1 images, 0/1 have alt",
+            "1 missing alt",
+            "1 broken src"
+          ],
+          "fixHint": "Generate alt from captions",
+          "autoFixable": true,
+          "meta": {
+            "total": 1,
+            "missingAlt": 1,
+            "broken": 1
+          }
+        },
+        {
+          "id": "a11y",
+          "label": "Accessibility Heuristics",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "H1=1, headings=1, inputs=0"
+          ],
+          "fixHint": "Fix heading order",
+          "autoFixable": true,
+          "meta": {
+            "h1Count": 1
+          }
+        },
+        {
+          "id": "seo",
+          "label": "SEO & Social Baseline",
+          "severity": "high",
+          "status": "fail",
+          "score": 50,
+          "evidence": [
+            "Title short (18)",
+            "Missing meta description",
+            "Missing viewport meta",
+            "No OG tags"
+          ],
+          "fixHint": "Add meta desc",
+          "autoFixable": true,
+          "meta": {
+            "titleLen": 18,
+            "descLen": 0,
+            "hasViewport": false,
+            "hasOg": false
+          }
+        },
+        {
+          "id": "contact",
+          "label": "Contact Consistency",
+          "severity": "medium",
+          "status": "warn",
+          "score": 70,
+          "evidence": [
+            "No phone",
+            "No email"
+          ],
+          "fixHint": "Ensure phone/email/address",
+          "autoFixable": false,
+          "meta": {
+            "phones": 0,
+            "emails": 0,
+            "hasAddr": true
+          }
+        },
+        {
+          "id": "perf",
+          "label": "Performance Budget",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "Size 0KB, nodes 8, imgs 1"
+          ],
+          "fixHint": "Reduce DOM, lazy-load",
+          "autoFixable": false,
+          "meta": {
+            "sizeKb": 0,
+            "domNodes": 8,
+            "imgCount": 1
+          }
+        },
+        {
+          "id": "security",
+          "label": "Security Headers & Mixed Content",
+          "severity": "medium",
+          "status": "warn",
+          "score": 80,
+          "evidence": [
+            "1 http:// links"
+          ],
+          "fixHint": "Security OK",
+          "autoFixable": true,
+          "meta": {
+            "httpLinks": 1,
+            "formHttp": 0
+          }
+        },
+        {
+          "id": "intent",
+          "label": "Semantic Intent Drift",
+          "severity": "medium",
+          "status": "warn",
+          "score": 60,
+          "evidence": [
+            "No manifest — cannot verify intent"
+          ],
+          "fixHint": "Generate manifest",
+          "autoFixable": false
+        }
+      ],
+      "manifest": null,
+      "manifestValid": false,
+      "durationMs": 3,
+      "summary": "4 critical issue(s) — site needs healing"
+    }
+  },
+  {
+    "at": "2026-09-07T02:31:33.006Z",
+    "siteId": "anonymous",
+    "url": null,
+    "score": 71,
+    "failures": 2,
+    "warnings": 5,
+    "summary": "2 critical issue(s) — site needs healing",
+    "report": {
+      "scannedAt": "2026-09-07T02:31:33.006Z",
+      "score": 71,
+      "passed": 2,
+      "warnings": 5,
+      "failures": 2,
+      "checks": [
+        {
+          "id": "provenance",
+          "label": "Provenance Ledger Integrity",
+          "severity": "high",
+          "status": "fail",
+          "score": 0,
+          "evidence": [
+            "No provenance manifest found"
+          ],
+          "fixHint": "Re-chain manifest",
+          "autoFixable": true,
+          "meta": {
+            "verify": {
+              "valid": false,
+              "chainValid": false,
+              "sectionsValid": 0,
+              "sectionsTotal": 0,
+              "errors": [
+                "No provenance manifest found"
+              ],
+              "manifest": null
+            }
+          }
+        },
+        {
+          "id": "links",
+          "label": "Link Integrity & Safety",
+          "severity": "high",
+          "status": "fail",
+          "score": 80,
+          "evidence": [
+            "Found 2 links",
+            "Empty/JS link: \"javascript:void(0)\"",
+            "1 empty anchor(s)",
+            "1 _blank missing rel=noopener"
+          ],
+          "fixHint": "Remove empty JS links",
+          "autoFixable": true,
+          "meta": {
+            "total": 2,
+            "fails": 1,
+            "warns": 2
+          }
+        },
+        {
+          "id": "images",
+          "label": "Image Integrity & Accessibility",
+          "severity": "medium",
+          "status": "warn",
+          "score": 75,
+          "evidence": [
+            "1 images, 0/1 have alt",
+            "1 missing alt"
+          ],
+          "fixHint": "Generate alt from captions",
+          "autoFixable": true,
+          "meta": {
+            "total": 1,
+            "missingAlt": 1,
+            "broken": 0
+          }
+        },
+        {
+          "id": "a11y",
+          "label": "Accessibility Heuristics",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "H1=1, headings=1, inputs=0"
+          ],
+          "fixHint": "Fix heading order",
+          "autoFixable": true,
+          "meta": {
+            "h1Count": 1
+          }
+        },
+        {
+          "id": "seo",
+          "label": "SEO & Social Baseline",
+          "severity": "medium",
+          "status": "warn",
+          "score": 75,
+          "evidence": [
+            "Title OK (49)",
+            "Meta desc OK (91)",
+            "No OG tags"
+          ],
+          "fixHint": "Add OG",
+          "autoFixable": true,
+          "meta": {
+            "titleLen": 49,
+            "descLen": 91,
+            "hasViewport": true,
+            "hasOg": false
+          }
+        },
+        {
+          "id": "contact",
+          "label": "Contact Consistency",
+          "severity": "medium",
+          "status": "warn",
+          "score": 70,
+          "evidence": [
+            "No phone",
+            "No email"
+          ],
+          "fixHint": "Ensure phone/email/address",
+          "autoFixable": false,
+          "meta": {
+            "phones": 0,
+            "emails": 0,
+            "hasAddr": true
+          }
+        },
+        {
+          "id": "perf",
+          "label": "Performance Budget",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "Size 0KB, nodes 10, imgs 1"
+          ],
+          "fixHint": "Reduce DOM, lazy-load",
+          "autoFixable": false,
+          "meta": {
+            "sizeKb": 0,
+            "domNodes": 10,
+            "imgCount": 1
+          }
+        },
+        {
+          "id": "security",
+          "label": "Security Headers & Mixed Content",
+          "severity": "medium",
+          "status": "warn",
+          "score": 80,
+          "evidence": [
+            "1 http:// links"
+          ],
+          "fixHint": "Security OK",
+          "autoFixable": true,
+          "meta": {
+            "httpLinks": 1,
+            "formHttp": 0
+          }
+        },
+        {
+          "id": "intent",
+          "label": "Semantic Intent Drift",
+          "severity": "medium",
+          "status": "warn",
+          "score": 60,
+          "evidence": [
+            "No manifest — cannot verify intent"
+          ],
+          "fixHint": "Generate manifest",
+          "autoFixable": false
+        }
+      ],
+      "manifest": null,
+      "manifestValid": false,
+      "durationMs": 3,
+      "summary": "2 critical issue(s) — site needs healing"
+    }
+  },
+  {
+    "at": "2026-09-07T02:31:14.726Z",
+    "siteId": "anonymous",
+    "url": null,
+    "score": 68,
+    "failures": 3,
+    "warnings": 4,
+    "summary": "3 critical issue(s) — site needs healing",
+    "report": {
+      "scannedAt": "2026-09-07T02:31:14.726Z",
+      "score": 68,
+      "passed": 2,
+      "warnings": 4,
+      "failures": 3,
+      "checks": [
+        {
+          "id": "provenance",
+          "label": "Provenance Ledger Integrity",
+          "severity": "high",
+          "status": "fail",
+          "score": 0,
+          "evidence": [
+            "No provenance manifest found"
+          ],
+          "fixHint": "Re-chain manifest",
+          "autoFixable": true,
+          "meta": {
+            "verify": {
+              "valid": false,
+              "chainValid": false,
+              "sectionsValid": 0,
+              "sectionsTotal": 0,
+              "errors": [
+                "No provenance manifest found"
+              ],
+              "manifest": null
+            }
+          }
+        },
+        {
+          "id": "links",
+          "label": "Link Integrity & Safety",
+          "severity": "high",
+          "status": "fail",
+          "score": 80,
+          "evidence": [
+            "Found 2 links",
+            "Empty/JS link: \"javascript:void(0)\"",
+            "1 empty anchor(s)",
+            "1 _blank missing rel=noopener"
+          ],
+          "fixHint": "Remove empty JS links",
+          "autoFixable": true,
+          "meta": {
+            "total": 2,
+            "fails": 1,
+            "warns": 2
+          }
+        },
+        {
+          "id": "images",
+          "label": "Image Integrity & Accessibility",
+          "severity": "medium",
+          "status": "warn",
+          "score": 75,
+          "evidence": [
+            "1 images, 0/1 have alt",
+            "1 missing alt"
+          ],
+          "fixHint": "Generate alt from captions",
+          "autoFixable": true,
+          "meta": {
+            "total": 1,
+            "missingAlt": 1,
+            "broken": 0
+          }
+        },
+        {
+          "id": "a11y",
+          "label": "Accessibility Heuristics",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "H1=1, headings=1, inputs=0"
+          ],
+          "fixHint": "Fix heading order",
+          "autoFixable": true,
+          "meta": {
+            "h1Count": 1
+          }
+        },
+        {
+          "id": "seo",
+          "label": "SEO & Social Baseline",
+          "severity": "high",
+          "status": "fail",
+          "score": 50,
+          "evidence": [
+            "Title short (4)",
+            "Missing meta description",
+            "Missing viewport meta",
+            "No OG tags"
+          ],
+          "fixHint": "Add meta desc",
+          "autoFixable": true,
+          "meta": {
+            "titleLen": 4,
+            "descLen": 0,
+            "hasViewport": false,
+            "hasOg": false
+          }
+        },
+        {
+          "id": "contact",
+          "label": "Contact Consistency",
+          "severity": "medium",
+          "status": "warn",
+          "score": 70,
+          "evidence": [
+            "No phone",
+            "No email"
+          ],
+          "fixHint": "Ensure phone/email/address",
+          "autoFixable": false,
+          "meta": {
+            "phones": 0,
+            "emails": 0,
+            "hasAddr": true
+          }
+        },
+        {
+          "id": "perf",
+          "label": "Performance Budget",
+          "severity": "low",
+          "status": "pass",
+          "score": 100,
+          "evidence": [
+            "Size 0KB, nodes 8, imgs 1"
+          ],
+          "fixHint": "Reduce DOM, lazy-load",
+          "autoFixable": false,
+          "meta": {
+            "sizeKb": 0,
+            "domNodes": 8,
+            "imgCount": 1
+          }
+        },
+        {
+          "id": "security",
+          "label": "Security Headers & Mixed Content",
+          "severity": "medium",
+          "status": "warn",
+          "score": 80,
+          "evidence": [
+            "1 http:// links"
+          ],
+          "fixHint": "Security OK",
+          "autoFixable": true,
+          "meta": {
+            "httpLinks": 1,
+            "formHttp": 0
+          }
+        },
+        {
+          "id": "intent",
+          "label": "Semantic Intent Drift",
+          "severity": "medium",
+          "status": "warn",
+          "score": 60,
+          "evidence": [
+            "No manifest — cannot verify intent"
+          ],
+          "fixHint": "Generate manifest",
+          "autoFixable": false
+        }
+      ],
+      "manifest": null,
+      "manifestValid": false,
+      "durationMs": 2,
+      "summary": "3 critical issue(s) — site needs healing"
+    }
+  }
+]

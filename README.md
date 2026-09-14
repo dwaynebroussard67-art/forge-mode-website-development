@@ -4,7 +4,7 @@
 
 Custom websites for real local businesses, built in 24 hours. This repo is the
 whole operation: the public site, the template engine, the Forge Mode editor,
-the staff portal, and the API server.
+**Forge Sentinel**, the staff portal, and the API server.
 
 ## Run it
 
@@ -21,6 +21,8 @@ npm run dev               # site on :5173, /api proxied to the server
 ```
 
 Production: `npm run build`, then `node server/index.mjs` serves `dist/`.
+
+Vercel: this is a Vite SPA. `vercel.json` pins the Vite preset (`npx vite build` → `dist/`) so Vercel does **not** treat `npm start` (the local API+Vite helper) as the production server. Client-side routing (`/sentinel`, `/builder`, …) rewrites to `index.html`.
 
 ### Nothing works / every button is dead?
 
@@ -64,6 +66,9 @@ Everything degrades gracefully without them (offline content engine, demo orders
   membership edits forever. Exports are the customer's files — no hostage hosting.
 - **The coding system.** Staff logins, lead codes (`FM-XXXX`) that follow a lead
   from research to close, and discount codes minted by the owner.
+- **Forge Sentinel.** After the build, 9 checks + an integrity ledger in the
+  HTML + safe auto-heals. Free scan, then Watch $29 / Auto-Heal $79 / Agency
+  $199. Not marked patent-pending; hold notes in `docs/PATENT_DRAFT.md`.
 - **The three boxes.** The playbook and portal enforce the target profile:
   privately owned, 5+ years established, little/no web presence.
 

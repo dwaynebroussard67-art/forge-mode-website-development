@@ -155,6 +155,8 @@ export interface OrderRecord {
   form: { customerName: string } & Partial<Brief> & { manual?: ManualBrief };
   status: "pending" | "paid" | "demo";
   createdAt: string;
+  manifestId?: string;
+  chainRoot?: string;
 }
 
 export interface LeadRecord {

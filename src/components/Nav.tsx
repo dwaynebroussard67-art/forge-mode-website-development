@@ -7,6 +7,7 @@ import { cn } from "../utils/cn";
 const links = [
   { to: "/", label: "Home" },
   { to: "/templates", label: "Templates" },
+  { to: "/sentinel", label: "Sentinel" },
   { to: "/pricing", label: "Pricing" },
   { to: "/about", label: "About" },
   { to: "/playbook", label: "Playbook" },
