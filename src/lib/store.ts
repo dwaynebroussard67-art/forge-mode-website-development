@@ -130,19 +130,53 @@ export async function listDeals(): Promise<DealRecord[]> {
   return remote ?? lsGet<DealRecord[]>("fm_deals", []);
 }
 
-export async function saveDeal(d: DealRecord): Promise<void> {
+const DEAL_ERRORS: Record<string, string> = {
+  "business-required": "Who bought it? Add the business name.",
+  "amount-required": "Enter what they paid.",
+  "amount-unreasonable": "That sale amount doesn't look right — check the number.",
+  "not-your-deal": "That's another rep's deal. Only the owner can change it.",
+  "paid-deals-are-owner-only": "That deal is already paid out — only the owner can remove it.",
+  "not-found": "That deal is already gone.",
+  auth: "Your session expired. Clock in again.",
+};
+function dealErrorText(code: string): string {
+  if (DEAL_ERRORS[code]) return DEAL_ERRORS[code];
+  const m = code.match(/^custom-minimum-(\d+)$/);
+  if (m) return `Custom builds start at $${m[1]}. Quote at least that — there's no cap on the top end.`;
+  return "The staff server didn't accept that. Try again.";
+}
+
+/** Save (or update) a deal. The server is the authority: it recomputes the
+ *  commission and enforces who may change what. localStorage only becomes
+ *  the record when the server is offline (demo mode). Returns the record
+ *  as the server stored it, so the UI never shows numbers it didn't confirm. */
+export async function saveDeal(d: DealRecord): Promise<{ ok: boolean; deal?: DealRecord; error?: string }> {
+  if (await serverUp()) {
+    const r = await api<{ ok: boolean; deal?: DealRecord; error?: string }>("/api/deals", {
+      method: "POST",
+      body: JSON.stringify(d),
+    });
+    if (!r) return { ok: false, error: dealErrorText("auth") };
+    if (!r.ok || !r.deal) return { ok: false, error: dealErrorText(r.error || "") };
+    return { ok: true, deal: r.deal };
+  }
   const all = lsGet<DealRecord[]>("fm_deals", []);
   const i = all.findIndex((x) => x.id === d.id);
   if (i >= 0) all[i] = d;
   else all.unshift(d);
   lsSet("fm_deals", all);
-  await api("/api/deals", { method: "POST", body: JSON.stringify(d) });
+  return { ok: true, deal: d };
 }
 
-export async function removeDeal(id: string): Promise<void> {
-  const all = lsGet<DealRecord[]>("fm_deals", []).filter((x) => x.id !== id);
-  lsSet("fm_deals", all);
-  await api(`/api/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
+export async function removeDeal(id: string): Promise<{ ok: boolean; error?: string }> {
+  if (await serverUp()) {
+    const r = await api<{ ok: boolean; error?: string }>(`/api/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!r) return { ok: false, error: dealErrorText("auth") };
+    if (!r.ok) return { ok: false, error: dealErrorText(r.error || "") };
+    return { ok: true };
+  }
+  lsSet("fm_deals", lsGet<DealRecord[]>("fm_deals", []).filter((x) => x.id !== id));
+  return { ok: true };
 }
 
 export interface NewDealInput {

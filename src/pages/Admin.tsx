@@ -49,6 +49,7 @@ export default function Admin() {
   const [dSameDay, setDSameDay] = useState(true);
   const [dNotes, setDNotes] = useState("");
   const [dMsg, setDMsg] = useState("");
+  const [dBusy, setDBusy] = useState(false);
   const dealAmount = dKind === "template" ? priceFor(dPages) : Number(dAmount) || 0;
   const dealPreview = useMemo(() => commissionFor(dealAmount, dSameDay, dKind === "custom"), [dealAmount, dSameDay, dKind]);
   const dealErr = dealProblem({ business: dBusiness, kind: dKind, amount: dealAmount });
@@ -72,28 +73,54 @@ export default function Admin() {
   }
 
   async function logDeal() {
+    if (dBusy) return;
     if (dealErr) {
       setDMsg(dealErr);
       return;
     }
-    const d = newDeal({
-      business: dBusiness,
-      leadCode: dLead,
-      kind: dKind,
-      pages: dKind === "template" ? dPages : undefined,
-      amount: dealAmount,
-      sameDay: dSameDay,
-      rep: sessionName(),
-      notes: dNotes,
-    });
-    await saveDeal(d);
-    setDeals(await listDeals());
-    setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} to you${d.sameDay ? ` (incl. ${money(d.commissionBonus)} same-day)` : ""}.`);
-    setDBusiness("");
-    setDLead("");
-    setDNotes("");
+    setDBusy(true);
+    try {
+      const r = await saveDeal(
+        newDeal({
+          business: dBusiness,
+          leadCode: dLead,
+          kind: dKind,
+          pages: dKind === "template" ? dPages : undefined,
+          amount: dealAmount,
+          sameDay: dSameDay,
+          rep: sessionName(),
+          notes: dNotes,
+        })
+      );
+      setDeals(await listDeals());
+      if (!r.ok || !r.deal) {
+        setDMsg(r.error || "Couldn't log that deal.");
+        return;
+      }
+      const d = r.deal; // what the server actually stored — not what we sent
+      setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} to you${d.commissionBonus ? ` (incl. ${money(d.commissionBonus)} same-day)` : ""}.`);
+      setDBusiness("");
+      setDLead("");
+      setDNotes("");
+    } finally {
+      setDBusy(false);
+    }
   }
 
+  async function setDealStatus(d: DealRecord, status: DealRecord["status"]) {
+    const r = await saveDeal({ ...d, status });
+    setDeals(await listDeals());
+    setDMsg(r.ok ? "" : r.error || "Couldn't update that deal.");
+  }
+
+  async function deleteDeal(d: DealRecord) {
+    if (!confirm(`Remove ${d.business || "this deal"} (${money(d.amount)}) from the ledger?`)) return;
+    const r = await removeDeal(d.id);
+    setDeals(await listDeals());
+    setDMsg(r.ok ? "" : r.error || "Couldn't remove that deal.");
+  }
+
+  const isOwner = sessionRole() === "owner";
   const mine = deals.filter((d) => d.rep === sessionName());
   const sum = (xs: DealRecord[], k: keyof Pick<DealRecord, "amount" | "commissionTotal" | "commissionBonus">) =>
     xs.reduce((s, d) => s + (Number(d[k]) || 0), 0);
@@ -422,8 +449,8 @@ export default function Admin() {
                 )}
               </div>
 
-              <button onClick={() => void logDeal()} className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs">
-                <Plus size={14} /> Log this close
+              <button onClick={() => void logDeal()} disabled={dBusy} className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs disabled:opacity-60">
+                <Plus size={14} /> {dBusy ? "Saving…" : "Log this close"}
               </button>
               {dMsg && (
                 <p className={cn("mt-3 text-center text-xs", dMsg.startsWith("Logged") ? "font-mono uppercase tracking-widest text-go" : "text-red-600")}>{dMsg}</p>
@@ -477,21 +504,28 @@ export default function Admin() {
                         <td className="text-right font-display font-bold text-ember">{money(d.commissionTotal)}</td>
                         <td className="text-xs">{d.rep}</td>
                         <td>
-                          <button
-                            type="button"
-                            title="Toggle paid"
-                            onClick={async () => { await saveDeal({ ...d, status: d.status === "paid" ? "pending" : "paid" }); setDeals(await listDeals()); }}
-                            className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase", d.status === "paid" ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember")}
-                          >
-                            {d.status}
-                          </button>
-                        </td>
-                        <td>
-                          {(sessionRole() === "owner" || d.rep === sessionName()) && (
+                          {isOwner ? (
                             <button
                               type="button"
-                              title="Remove"
-                              onClick={async () => { await removeDeal(d.id); setDeals(await listDeals()); }}
+                              title={d.status === "paid" ? "Mark as not yet paid" : "Mark as paid out to the rep"}
+                              onClick={() => void setDealStatus(d, d.status === "paid" ? "pending" : "paid")}
+                              className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase transition-colors hover:border-ink", d.status === "paid" ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember")}
+                            >
+                              {d.status}
+                            </button>
+                          ) : (
+                            <span className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase", d.status === "paid" ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember")}>
+                              {d.status}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {(isOwner || (d.rep === sessionName() && d.status !== "paid")) && (
+                            <button
+                              type="button"
+                              title="Remove from ledger"
+                              aria-label={`Remove ${d.business}`}
+                              onClick={() => void deleteDeal(d)}
                               className="text-muted transition-colors hover:text-red-600"
                             >
                               <Trash2 size={14} />

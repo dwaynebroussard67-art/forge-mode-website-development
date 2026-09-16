@@ -65,32 +65,66 @@ function commissionFor(amount, sameDay, custom) {
   const bonus = sameDay ? PRICING.sameDayBonus : 0;
   return { amount: sale, base, bonus, total: round2(base + bonus) };
 }
-function normalizeDeal(rec, who) {
+/* Sanity ceiling on a single sale. Not a business cap — custom work has no
+ * cap — just a guard against a typo'd extra zero or a garbage number. */
+const SALE_SANITY_MAX = 1_000_000;
+const str = (v, max) => String(v ?? "").trim().slice(0, max);
+const validIso = (v) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
+/* Boolean("false") is true in JS — only accept an actual yes. */
+const truthy = (v) => v === true || v === 1 || v === "true" || v === "1" || v === "yes";
+
+/* Validate + recompute a deal. `existing` is the stored record when this is
+ * an update; `who` is the token holder with `.role` attached.
+ *   • business + amount required; custom floors at the minimum
+ *   • the client's commission fields are ignored — always recomputed
+ *   • non-owners: rep is always themselves, can't touch other reps' deals,
+ *     can't mark anything paid (the owner does that when money lands)   */
+function normalizeDeal(rec, who, existing) {
   const custom = rec.kind === "custom";
-  const amount = Number(rec.amount) || 0;
+  const amountRaw = Number(rec.amount);
+  const amount = Number.isFinite(amountRaw) ? round2(amountRaw) : 0;
+  const business = str(rec.business, 200);
+  if (!business) return { error: "business-required" };
   if (!(amount > 0)) return { error: "amount-required" };
+  if (amount > SALE_SANITY_MAX) return { error: "amount-unreasonable" };
   if (custom && amount < PRICING.customBuildMinimum) return { error: `custom-minimum-${PRICING.customBuildMinimum}` };
-  const c = commissionFor(amount, Boolean(rec.sameDay), custom);
+  const isOwner = who?.role === "owner";
+  if (existing && !isOwner && existing.rep !== who?.name) return { error: "not-your-deal", code: 403 };
+  if (existing && !isOwner && existing.status === "paid") return { error: "paid-deals-are-owner-only", code: 403 };
+  const sameDay = truthy(rec.sameDay);
+  const c = commissionFor(amount, sameDay, custom);
   const now = new Date().toISOString();
+  const pagesNum = Math.trunc(Number(rec.pages));
+  const pages = custom ? undefined : pagesNum >= 1 && pagesNum <= 10 ? pagesNum : undefined;
+  let status = existing?.status === "paid" ? "paid" : "pending";
+  if (isOwner) status = rec.status === "paid" ? "paid" : "pending";
   return {
     deal: {
-      id: String(rec.id || `D-${crypto.randomBytes(3).toString("hex").toUpperCase()}`),
-      leadCode: rec.leadCode ? String(rec.leadCode) : undefined,
-      business: String(rec.business || "").trim(),
+      id: str(rec.id, 64) || `D-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+      leadCode: str(rec.leadCode, 32) || undefined,
+      business,
       kind: custom ? "custom" : "template",
-      pages: custom ? undefined : Number(rec.pages) || undefined,
+      pages,
       amount: c.amount,
-      sameDay: Boolean(rec.sameDay),
+      sameDay,
       commissionBase: c.base,
       commissionBonus: c.bonus,
       commissionTotal: c.total,
-      rep: String(rec.rep || who?.name || who?.user || "Staff"),
-      status: rec.status === "paid" ? "paid" : "pending",
-      notes: rec.notes ? String(rec.notes) : undefined,
-      closedAt: rec.closedAt || now,
-      createdAt: rec.createdAt || now,
+      rep: isOwner ? str(rec.rep, 80) || who.name : existing?.rep || who?.name || who?.user || "Staff",
+      status,
+      notes: str(rec.notes, 2000) || undefined,
+      closedAt: validIso(rec.closedAt) || existing?.closedAt || now,
+      createdAt: existing?.createdAt || validIso(rec.createdAt) || now,
     },
   };
+}
+/* token → { user, name, role } — role comes from staff.json, never the token */
+function whoWithRole(req) {
+  const who = checkToken(req);
+  if (!who) return null;
+  const staff = readJson("staff.json", { accounts: [] });
+  const acct = (staff.accounts || []).find((a) => a.user === who.user);
+  return { ...who, role: acct?.role || "staff" };
 }
 {
   const existing = fs.existsSync(dataFile("codes.json")) ? readJson("codes.json", []) : [];
@@ -649,26 +683,36 @@ const server = http.createServer(async (req, res) => {
 
     /* deals — closed sales with rep commission (token-protected) */
     if (p === "/api/deals" || p.startsWith("/api/deals/")) {
-      const who = checkToken(req);
+      const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      const deals = readJson("deals.json", []);
+      const stored = readJson("deals.json", []);
+      const deals = Array.isArray(stored) ? stored : [];
       if (p === "/api/deals" && req.method === "GET") return send(res, 200, deals);
       if (p === "/api/deals" && req.method === "POST") {
         const rec = await body(req);
-        const n = normalizeDeal(rec, who);
-        if (n.error) return send(res, 400, { ok: false, error: n.error, pricing: PRICING });
-        const i = deals.findIndex((x) => x.id === n.deal.id);
-        if (i >= 0) deals[i] = { ...deals[i], ...n.deal };
+        const i = rec && rec.id ? deals.findIndex((x) => x.id === String(rec.id)) : -1;
+        const n = normalizeDeal(rec || {}, who, i >= 0 ? deals[i] : undefined);
+        if (n.error) return send(res, n.code || 400, { ok: false, error: n.error, pricing: PRICING });
+        if (i >= 0) deals[i] = n.deal;
         else deals.unshift(n.deal);
         writeJson("deals.json", deals);
         return send(res, 200, { ok: true, deal: n.deal });
       }
       if (p.startsWith("/api/deals/") && req.method === "DELETE") {
-        const id = decodeURIComponent(p.slice("/api/deals/".length));
-        const next = deals.filter((x) => x.id !== id);
-        writeJson("deals.json", next);
-        return send(res, 200, { ok: true, removed: deals.length - next.length });
+        let id = "";
+        try {
+          id = decodeURIComponent(p.slice("/api/deals/".length));
+        } catch {
+          return send(res, 400, { ok: false, error: "bad-id" });
+        }
+        const hit = deals.find((x) => x.id === id);
+        if (!hit) return send(res, 404, { ok: false, error: "not-found" });
+        if (who.role !== "owner" && hit.rep !== who.name) return send(res, 403, { ok: false, error: "not-your-deal" });
+        if (who.role !== "owner" && hit.status === "paid") return send(res, 403, { ok: false, error: "paid-deals-are-owner-only" });
+        writeJson("deals.json", deals.filter((x) => x.id !== id));
+        return send(res, 200, { ok: true, removed: 1 });
       }
+      return send(res, 405, { error: "method-not-allowed" });
     }
 
     if (p === "/api/generate" && req.method === "POST") {
