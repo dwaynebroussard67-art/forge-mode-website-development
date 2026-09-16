@@ -1,6 +1,8 @@
 /* ── Forge Mode Incorporated — single source of truth for the brand ──
  * Edit contact details here and they update across the whole site.   */
 
+import pricing from "./pricing.json";
+
 export const SITE = {
   name: "Forge Mode",
   legalName: "Forge Mode Incorporated",
@@ -50,3 +52,41 @@ export function priceFor(pages: number): number {
   const row = PAGE_PRICING.find((p) => p.pages === pages);
   return row ? row.price : PAGE_PRICING[PAGE_PRICING.length - 1].price;
 }
+
+/* ── Custom builds + rep pay ──────────────────────────────────────────
+ * The numbers live in ./pricing.json so the API server reads the very
+ * same file. Change them there, not here.
+ *
+ *   • Custom (off-template) sale: $500 minimum, no cap.
+ *   • Rep commission: 25% of the sale → $125 minimum on a $500 deal.
+ *   • Same-day bonus: flat $50 when the deal closes the day it was pitched.
+ *   • Trainee build: the practice site each trainee builds is a real
+ *     $250+ value site (training language only — not a sale price).   */
+export const CUSTOM_MIN = pricing.customBuildMinimum;
+export const COMMISSION_RATE = pricing.commissionRate;
+export const SAME_DAY_BONUS = pricing.sameDayBonus;
+export const TRAINEE_SITE_VALUE = pricing.traineeSiteValue;
+
+export interface CommissionBreakdown {
+  /** what the customer paid */
+  amount: number;
+  /** 25% of amount */
+  base: number;
+  /** $50 if closed same day, else 0 */
+  bonus: number;
+  /** base + bonus */
+  total: number;
+}
+
+/** Commission on any closed deal. Custom sales are floored at CUSTOM_MIN
+ *  before the split, so a rep can never book a custom job under $500. */
+export function commissionFor(amount: number, sameDay: boolean, custom = false): CommissionBreakdown {
+  const paid = Math.max(0, Number(amount) || 0);
+  const sale = custom ? Math.max(CUSTOM_MIN, paid) : paid;
+  const base = Math.round(sale * COMMISSION_RATE * 100) / 100;
+  const bonus = sameDay ? SAME_DAY_BONUS : 0;
+  return { amount: sale, base, bonus, total: Math.round((base + bonus) * 100) / 100 };
+}
+
+/** Minimum rep take-home on a custom sale: 25% of $500 = $125. */
+export const CUSTOM_MIN_COMMISSION = commissionFor(CUSTOM_MIN, false, true).base;

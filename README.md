@@ -51,7 +51,8 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Offline population engine (fallback when no local model) | `src/lib/contentEngine.ts` |
 | Forge Mode DOM editor (click-to-edit anything in the preview, edits bake into export) | `Builder.tsx` + bridge in `renderSite.ts` |
-| Staff portal — pipeline, orders, codes | `src/pages/Admin.tsx` |
+| Staff portal — pipeline, deals & pay, orders, codes | `src/pages/Admin.tsx` |
+| Pay structure + custom minimum (single source of truth) | `src/config/pricing.json` |
 | Staff playbook (morning research / build / call & close) | `docs/ASSISTANT_PLAYBOOK.md`, rendered at `/playbook` |
 | API server — local model proxy, Stripe, staff auth, data | `server/index.mjs` |
 | One-command boot (site + API) | `scripts/dev.mjs` (`npm start`) |
@@ -66,6 +67,11 @@ Everything degrades gracefully without them (offline content engine, demo orders
   membership edits forever. Exports are the customer's files — no hostage hosting.
 - **The coding system.** Staff logins, lead codes (`FM-XXXX`) that follow a lead
   from research to close, and discount codes minted by the owner.
+- **Custom builds + rep pay.** Off-template work is **$500 minimum, no cap**.
+  Reps earn **25% of every sale** (so $125 minimum on a custom job) plus a flat
+  **$50 same-day bonus**. Closes are logged in Staff Portal → *Deals & pay*; the
+  commission is computed there and re-checked by the server. Every number lives
+  in `src/config/pricing.json` — change it once, it changes everywhere.
 - **Forge Sentinel.** After the build, 9 checks + an integrity ledger in the
   HTML + safe auto-heals. Free scan, then Watch $29 / Auto-Heal $79 / Agency
   $199. Not marked patent-pending; hold notes in `docs/PATENT_DRAFT.md`.

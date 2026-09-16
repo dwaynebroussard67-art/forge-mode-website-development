@@ -1,7 +1,7 @@
-import { ArrowRight, BadgeCheck, Check, ShieldCheck, Zap, Activity } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, ShieldCheck, Wrench, Zap, Activity } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
-import { MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SITE } from "../config/site";
+import { CUSTOM_MIN, MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SITE } from "../config/site";
 
 export default function Pricing() {
   return (
@@ -54,6 +54,23 @@ export default function Pricing() {
                 </p>
               ))}
               <p className="flex items-start gap-2.5 text-sm text-ink/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Free Sentinel scan (score + 9 checks) included</p>
+            </div>
+          </div>
+
+          {/* custom builds */}
+          <div className="fm-card mt-8 flex flex-col gap-5 p-7 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-xl">
+              <p className="mlabel ember flex items-center gap-2"><Wrench size={13} /> Custom builds</p>
+              <h3 className="font-display mt-2 text-xl font-bold">Need something the templates don't do?</h3>
+              <p className="mt-1 text-sm text-muted">
+                Online booking, a menu that changes daily, a 200-photo gallery, a second location — we scope it,
+                quote it, and build it. Custom work starts at <span className="font-bold text-ink">${CUSTOM_MIN} flat</span>, priced
+                by what the job actually takes. You still own every file.
+              </p>
+            </div>
+            <div className="shrink-0 text-left md:text-right">
+              <p className="font-display text-4xl font-extrabold text-ember">${CUSTOM_MIN}<span className="text-sm font-medium text-muted">+ one-time</span></p>
+              <a href={SITE.phoneHref} className="btn-ghost mt-3 !py-2 !text-xs">Call for a quote <ArrowRight size={12} /></a>
             </div>
           </div>
 

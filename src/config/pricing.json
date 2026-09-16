@@ -1,0 +1,7 @@
+{
+  "_note": "Single source of truth for rep pay + custom-build pricing. The site (src/config/site.ts) and the API server (server/index.mjs) both read this file, so a number changed here changes everywhere. Update the worked examples in docs/ASSISTANT_PLAYBOOK.md section 4 by hand.",
+  "customBuildMinimum": 500,
+  "commissionRate": 0.25,
+  "sameDayBonus": 50,
+  "traineeSiteValue": 250
+}

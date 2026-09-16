@@ -1,4 +1,5 @@
-import type { CodeRecord, LeadRecord, OrderRecord } from "./types";
+import { commissionFor, CUSTOM_MIN } from "../config/site";
+import type { CodeRecord, DealRecord, LeadRecord, OrderRecord } from "./types";
 
 /* Data layer: talks to the Forge API server when it's up; falls back
  * to localStorage so the demo works anywhere.                         */
@@ -120,6 +121,109 @@ export function newLead(owner: string, industry: string): LeadRecord {
     owner,
     createdAt: new Date().toISOString(),
   };
+}
+
+/* ── deals (closed sales + rep commission) ────────────────────────── */
+
+export async function listDeals(): Promise<DealRecord[]> {
+  const remote = await api<DealRecord[]>("/api/deals");
+  return remote ?? lsGet<DealRecord[]>("fm_deals", []);
+}
+
+const DEAL_ERRORS: Record<string, string> = {
+  "business-required": "Who bought it? Add the business name.",
+  "amount-required": "Enter what they paid.",
+  "amount-unreasonable": "That sale amount doesn't look right — check the number.",
+  "not-your-deal": "That's another rep's deal. Only the owner can change it.",
+  "paid-deals-are-owner-only": "That deal is already paid out — only the owner can remove it.",
+  "not-found": "That deal is already gone.",
+  auth: "Your session expired. Clock in again.",
+};
+function dealErrorText(code: string): string {
+  if (DEAL_ERRORS[code]) return DEAL_ERRORS[code];
+  const m = code.match(/^custom-minimum-(\d+)$/);
+  if (m) return `Custom builds start at $${m[1]}. Quote at least that — there's no cap on the top end.`;
+  return "The staff server didn't accept that. Try again.";
+}
+
+/** Save (or update) a deal. The server is the authority: it recomputes the
+ *  commission and enforces who may change what. localStorage only becomes
+ *  the record when the server is offline (demo mode). Returns the record
+ *  as the server stored it, so the UI never shows numbers it didn't confirm. */
+export async function saveDeal(d: DealRecord): Promise<{ ok: boolean; deal?: DealRecord; error?: string }> {
+  if (await serverUp()) {
+    const r = await api<{ ok: boolean; deal?: DealRecord; error?: string }>("/api/deals", {
+      method: "POST",
+      body: JSON.stringify(d),
+    });
+    if (!r) return { ok: false, error: dealErrorText("auth") };
+    if (!r.ok || !r.deal) return { ok: false, error: dealErrorText(r.error || "") };
+    return { ok: true, deal: r.deal };
+  }
+  const all = lsGet<DealRecord[]>("fm_deals", []);
+  const i = all.findIndex((x) => x.id === d.id);
+  if (i >= 0) all[i] = d;
+  else all.unshift(d);
+  lsSet("fm_deals", all);
+  return { ok: true, deal: d };
+}
+
+export async function removeDeal(id: string): Promise<{ ok: boolean; error?: string }> {
+  if (await serverUp()) {
+    const r = await api<{ ok: boolean; error?: string }>(`/api/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!r) return { ok: false, error: dealErrorText("auth") };
+    if (!r.ok) return { ok: false, error: dealErrorText(r.error || "") };
+    return { ok: true };
+  }
+  lsSet("fm_deals", lsGet<DealRecord[]>("fm_deals", []).filter((x) => x.id !== id));
+  return { ok: true };
+}
+
+export interface NewDealInput {
+  business: string;
+  kind: DealRecord["kind"];
+  pages?: number;
+  amount: number;
+  sameDay: boolean;
+  rep: string;
+  leadCode?: string;
+  notes?: string;
+  status?: DealRecord["status"];
+}
+
+/** Build a deal record with the commission math applied. Custom sales
+ *  are floored at $500 — the record stores the floored amount so what
+ *  the rep sees is what gets paid. */
+export function newDeal(input: NewDealInput): DealRecord {
+  const custom = input.kind === "custom";
+  const c = commissionFor(input.amount, input.sameDay, custom);
+  const now = new Date().toISOString();
+  return {
+    id: uid(),
+    leadCode: input.leadCode?.trim() || undefined,
+    business: input.business.trim(),
+    kind: input.kind,
+    pages: custom ? undefined : input.pages,
+    amount: c.amount,
+    sameDay: input.sameDay,
+    commissionBase: c.base,
+    commissionBonus: c.bonus,
+    commissionTotal: c.total,
+    rep: input.rep,
+    status: input.status ?? "pending",
+    notes: input.notes?.trim() || undefined,
+    closedAt: now,
+    createdAt: now,
+  };
+}
+
+/** Human-readable reason a deal can't be logged, or null if it's fine. */
+export function dealProblem(input: Pick<NewDealInput, "business" | "kind" | "amount">): string | null {
+  if (!input.business.trim()) return "Who bought it? Add the business name.";
+  if (!(input.amount > 0)) return "Enter what they paid.";
+  if (input.kind === "custom" && input.amount < CUSTOM_MIN)
+    return `Custom builds start at $${CUSTOM_MIN}. Quote at least that — there's no cap on the top end.`;
+  return null;
 }
 
 /* ── codes ────────────────────────────────────────────────────────── */
