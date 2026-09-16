@@ -181,3 +181,32 @@ export interface CodeRecord {
   note?: string;
   createdAt: string;
 }
+
+/** A closed sale logged by a rep, with the commission math baked in.
+ *  Pay structure (see src/config/pricing.json):
+ *    template  — any page-count price from PAGE_PRICING
+ *    custom    — off-template build, $500 minimum, no cap
+ *    base      = amount × 25%  (≥ $125 on a custom sale)
+ *    bonus     = $50 flat when closed the same day it was pitched
+ *    total     = base + bonus                                          */
+export interface DealRecord {
+  id: string;
+  /** lead code (FM-XXXX) if this came out of the pipeline */
+  leadCode?: string;
+  business: string;
+  kind: "template" | "custom";
+  /** page count for template builds */
+  pages?: number;
+  /** what the customer paid */
+  amount: number;
+  sameDay: boolean;
+  commissionBase: number;
+  commissionBonus: number;
+  commissionTotal: number;
+  /** rep who closed it */
+  rep: string;
+  status: "pending" | "paid";
+  notes?: string;
+  closedAt: string;
+  createdAt: string;
+}

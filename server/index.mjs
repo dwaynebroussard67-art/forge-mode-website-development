@@ -41,8 +41,57 @@ const readJson = (n, fb) => {
 };
 const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
 fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
-for (const f of ["orders.json", "leads.json", "sentinel.json"])
+for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
+
+/* ── rep pay + custom pricing — same file the site reads ─────────────
+ * src/config/pricing.json is the single source of truth:
+ *   customBuildMinimum 500 · commissionRate 0.25 · sameDayBonus 50
+ * The server re-runs the math on every deal it stores so a tampered
+ * client can't book a $250 custom job or pay itself a bigger cut.     */
+const PRICING = (() => {
+  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, sameDayBonus: 50, traineeSiteValue: 250 };
+  try {
+    return { ...fallback, ...JSON.parse(fs.readFileSync(path.join(ROOT, "src", "config", "pricing.json"), "utf8")) };
+  } catch {
+    return fallback;
+  }
+})();
+const round2 = (n) => Math.round(n * 100) / 100;
+function commissionFor(amount, sameDay, custom) {
+  const paid = Math.max(0, Number(amount) || 0);
+  const sale = custom ? Math.max(PRICING.customBuildMinimum, paid) : paid;
+  const base = round2(sale * PRICING.commissionRate);
+  const bonus = sameDay ? PRICING.sameDayBonus : 0;
+  return { amount: sale, base, bonus, total: round2(base + bonus) };
+}
+function normalizeDeal(rec, who) {
+  const custom = rec.kind === "custom";
+  const amount = Number(rec.amount) || 0;
+  if (!(amount > 0)) return { error: "amount-required" };
+  if (custom && amount < PRICING.customBuildMinimum) return { error: `custom-minimum-${PRICING.customBuildMinimum}` };
+  const c = commissionFor(amount, Boolean(rec.sameDay), custom);
+  const now = new Date().toISOString();
+  return {
+    deal: {
+      id: String(rec.id || `D-${crypto.randomBytes(3).toString("hex").toUpperCase()}`),
+      leadCode: rec.leadCode ? String(rec.leadCode) : undefined,
+      business: String(rec.business || "").trim(),
+      kind: custom ? "custom" : "template",
+      pages: custom ? undefined : Number(rec.pages) || undefined,
+      amount: c.amount,
+      sameDay: Boolean(rec.sameDay),
+      commissionBase: c.base,
+      commissionBonus: c.bonus,
+      commissionTotal: c.total,
+      rep: String(rec.rep || who?.name || who?.user || "Staff"),
+      status: rec.status === "paid" ? "paid" : "pending",
+      notes: rec.notes ? String(rec.notes) : undefined,
+      closedAt: rec.closedAt || now,
+      createdAt: rec.createdAt || now,
+    },
+  };
+}
 {
   const existing = fs.existsSync(dataFile("codes.json")) ? readJson("codes.json", []) : [];
   if (!Array.isArray(existing) || existing.length === 0) {
@@ -56,7 +105,7 @@ for (const f of ["orders.json", "leads.json", "sentinel.json"])
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET,POST,OPTIONS",
+  "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
   "access-control-allow-headers": "content-type,authorization",
   "access-control-max-age": "86400",
 };
@@ -591,7 +640,35 @@ const server = http.createServer(async (req, res) => {
         membershipPrice: Boolean(process.env.STRIPE_MEMBERSHIP_PRICE_ID),
         webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
         sentinel: true,
+        pricing: PRICING,
       });
+    }
+
+    /* public: the pay structure, so anyone can sanity-check the numbers */
+    if (p === "/api/pricing" && req.method === "GET") return send(res, 200, PRICING);
+
+    /* deals — closed sales with rep commission (token-protected) */
+    if (p === "/api/deals" || p.startsWith("/api/deals/")) {
+      const who = checkToken(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const deals = readJson("deals.json", []);
+      if (p === "/api/deals" && req.method === "GET") return send(res, 200, deals);
+      if (p === "/api/deals" && req.method === "POST") {
+        const rec = await body(req);
+        const n = normalizeDeal(rec, who);
+        if (n.error) return send(res, 400, { ok: false, error: n.error, pricing: PRICING });
+        const i = deals.findIndex((x) => x.id === n.deal.id);
+        if (i >= 0) deals[i] = { ...deals[i], ...n.deal };
+        else deals.unshift(n.deal);
+        writeJson("deals.json", deals);
+        return send(res, 200, { ok: true, deal: n.deal });
+      }
+      if (p.startsWith("/api/deals/") && req.method === "DELETE") {
+        const id = decodeURIComponent(p.slice("/api/deals/".length));
+        const next = deals.filter((x) => x.id !== id);
+        writeJson("deals.json", next);
+        return send(res, 200, { ok: true, removed: deals.length - next.length });
+      }
     }
 
     if (p === "/api/generate" && req.method === "POST") {

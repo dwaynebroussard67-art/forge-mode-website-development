@@ -95,18 +95,35 @@ their words. Let the silence work.
 > Or it's $49 a month and you can edit anything yourself forever with Forge Mode.
 > If the price is right, we start tonight."
 
+### When they want something the templates don't do
+
+Booking flow, a menu that changes daily, a gallery of 200 photos, a second
+location — that's a **custom build**. Custom starts at **$500 flat** and there is
+**no ceiling**; quote what the job is actually worth.
+
+> "What you're describing is past our templates — that's a custom build. Those
+> start at $500 and I'd quote this one at ${quote}. Same deal: you own every file,
+> and if the price is right, we start tonight."
+
+Never quote a custom job under $500. The portal won't let you log one, and the
+owner won't honor one.
+
 ### Objections
 
 - **"I already have a Facebook page."** — "That's exactly why I called. A Facebook
   page is rented land. This is yours, and it's what Google reads."
 - **"Too expensive."** — Size down. "Then let's do the 1-pager tonight and grow it
   when it pays for itself." Use a discount code if the owner authorized one.
+  (Custom jobs don't size down below $500 — offer a template instead.)
 - **"I need to think about it."** — "Totally fair. The site I built is yours to keep
   looking at either way. Can I call you Thursday?" — then call Thursday.
+  Know that walking away costs you the same-day bonus — one more honest push is worth it.
 
 ### Closing
 
-- Won: create their order in the portal, send the Stripe payment link, set stage **won**.
+- Won: create their order in the portal, send the Stripe payment link, set stage **won**,
+  then **log the close** in Staff Portal → Deals & pay. Your commission is computed
+  on the spot — what you see there is what you're paid.
 - Lost: set stage **lost** with one line why. Lost data makes us smarter.
 
 **Target: 1 close per day. Two is a great day.**
@@ -115,8 +132,33 @@ their words. Let the silence work.
 
 ## 4. Codes & money
 
+### How you get paid
+
+Every closed sale pays you **25% of the sale**, plus a **$50 same-day bonus**
+when you pitch it and close it on the same day. That's it — no tiers, no
+clawbacks, no waiting for the customer's second month.
+
+| Sale | 25% base | Same-day bonus | You make |
+| ---- | -------- | -------------- | -------- |
+| $149 starter (1–2 pages) | $37.25 | +$50 | **$87.25** |
+| $399 five-pager | $99.75 | +$50 | **$149.75** |
+| $500 custom (the minimum) | $125 | +$50 | **$175** |
+| $750 custom | $187.50 | +$50 | **$237.50** |
+| $1,200 custom | $300 | +$50 | **$350** |
+
+Two things to notice: a **custom build never pays you less than $125**, and the
+**same-day bonus is the same $50 whether the sale is $149 or $1,200** — close it
+today.
+
+Log every close in **Staff Portal → Deals & pay**. The portal does the math and
+the owner pays from that ledger; the owner flips each line to **paid** when the
+money hits your account.
+
+### The rest
+
 - **Discount codes** live in Staff Portal → Codes. Only the owner creates them;
-  you apply them at checkout when authorized.
+  you apply them at checkout when authorized. Your 25% is on what the customer
+  actually pays after the discount.
 - Every order goes through **Stripe** — no cash deals, no side arrangements.
 - The owner's email and phone are on every page of every site we sell.
   If a customer reaches the owner before you, that's fine. We all eat.
@@ -132,6 +174,13 @@ their words. Let the silence work.
 4. Your login is yours. Activity is logged to your name.
 5. **Somebody answers at 3 AM.** If a customer calls you at night and you're up —
    take the note, be kind, we start tonight.
+
+### 5a. Training
+
+Your first week you build a **real site for a real local business** — a
+$250+ value site, done to the same quality bar as anything we sell. That's your
+audition and your practice run in one. It is not a sale price and it's not
+commissioned; it's how you learn the Build Studio before your name is on a close.
 
 ---
 

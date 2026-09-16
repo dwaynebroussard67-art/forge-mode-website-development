@@ -1,4 +1,5 @@
-import type { CodeRecord, LeadRecord, OrderRecord } from "./types";
+import { commissionFor, CUSTOM_MIN } from "../config/site";
+import type { CodeRecord, DealRecord, LeadRecord, OrderRecord } from "./types";
 
 /* Data layer: talks to the Forge API server when it's up; falls back
  * to localStorage so the demo works anywhere.                         */
@@ -120,6 +121,75 @@ export function newLead(owner: string, industry: string): LeadRecord {
     owner,
     createdAt: new Date().toISOString(),
   };
+}
+
+/* ── deals (closed sales + rep commission) ────────────────────────── */
+
+export async function listDeals(): Promise<DealRecord[]> {
+  const remote = await api<DealRecord[]>("/api/deals");
+  return remote ?? lsGet<DealRecord[]>("fm_deals", []);
+}
+
+export async function saveDeal(d: DealRecord): Promise<void> {
+  const all = lsGet<DealRecord[]>("fm_deals", []);
+  const i = all.findIndex((x) => x.id === d.id);
+  if (i >= 0) all[i] = d;
+  else all.unshift(d);
+  lsSet("fm_deals", all);
+  await api("/api/deals", { method: "POST", body: JSON.stringify(d) });
+}
+
+export async function removeDeal(id: string): Promise<void> {
+  const all = lsGet<DealRecord[]>("fm_deals", []).filter((x) => x.id !== id);
+  lsSet("fm_deals", all);
+  await api(`/api/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export interface NewDealInput {
+  business: string;
+  kind: DealRecord["kind"];
+  pages?: number;
+  amount: number;
+  sameDay: boolean;
+  rep: string;
+  leadCode?: string;
+  notes?: string;
+  status?: DealRecord["status"];
+}
+
+/** Build a deal record with the commission math applied. Custom sales
+ *  are floored at $500 — the record stores the floored amount so what
+ *  the rep sees is what gets paid. */
+export function newDeal(input: NewDealInput): DealRecord {
+  const custom = input.kind === "custom";
+  const c = commissionFor(input.amount, input.sameDay, custom);
+  const now = new Date().toISOString();
+  return {
+    id: uid(),
+    leadCode: input.leadCode?.trim() || undefined,
+    business: input.business.trim(),
+    kind: input.kind,
+    pages: custom ? undefined : input.pages,
+    amount: c.amount,
+    sameDay: input.sameDay,
+    commissionBase: c.base,
+    commissionBonus: c.bonus,
+    commissionTotal: c.total,
+    rep: input.rep,
+    status: input.status ?? "pending",
+    notes: input.notes?.trim() || undefined,
+    closedAt: now,
+    createdAt: now,
+  };
+}
+
+/** Human-readable reason a deal can't be logged, or null if it's fine. */
+export function dealProblem(input: Pick<NewDealInput, "business" | "kind" | "amount">): string | null {
+  if (!input.business.trim()) return "Who bought it? Add the business name.";
+  if (!(input.amount > 0)) return "Enter what they paid.";
+  if (input.kind === "custom" && input.amount < CUSTOM_MIN)
+    return `Custom builds start at $${CUSTOM_MIN}. Quote at least that — there's no cap on the top end.`;
+  return null;
 }
 
 /* ── codes ────────────────────────────────────────────────────────── */

@@ -1,13 +1,19 @@
-import { Check, KeyRound, LogOut, Package, Plus, Settings, Tags, Users } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { Check, HandCoins, KeyRound, LogOut, Package, Plus, Settings, Tags, Trash2, Users } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { MLabel } from "../components/ui";
 import {
-  addCode, changePassword, health, isAuthed, listCodes, listLeads, listOrders, listStaff,
-  login, logout, newLead, saveLead, sessionName, sessionRole, validateSession,
+  COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor, SAME_DAY_BONUS,
+} from "../config/site";
+import {
+  addCode, changePassword, dealProblem, health, isAuthed, listCodes, listDeals, listLeads, listOrders, listStaff,
+  login, logout, newDeal, newLead, removeDeal, saveDeal, saveLead, sessionName, sessionRole, validateSession,
   type HealthStatus,
 } from "../lib/store";
-import type { CodeRecord, LeadRecord, OrderRecord } from "../lib/types";
+import type { CodeRecord, DealRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
+
+const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const pct = `${Math.round(COMMISSION_RATE * 100)}%`;
 
 const STAGES: LeadRecord["stage"][] = ["researched", "built", "called", "won", "lost"];
 const STAGE_STYLE: Record<string, string> = {
@@ -24,7 +30,7 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"pipeline" | "orders" | "codes" | "setup">("pipeline");
+  const [tab, setTab] = useState<"pipeline" | "deals" | "orders" | "codes" | "setup">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -32,6 +38,20 @@ export default function Admin() {
   const [newPct, setNewPct] = useState(10);
   const [newNote, setNewNote] = useState("");
   const [flash, setFlash] = useState("");
+
+  /* deals — log a close, see the commission before you save it */
+  const [deals, setDeals] = useState<DealRecord[]>([]);
+  const [dBusiness, setDBusiness] = useState("");
+  const [dLead, setDLead] = useState("");
+  const [dKind, setDKind] = useState<DealRecord["kind"]>("template");
+  const [dPages, setDPages] = useState(1);
+  const [dAmount, setDAmount] = useState<string>(String(CUSTOM_MIN));
+  const [dSameDay, setDSameDay] = useState(true);
+  const [dNotes, setDNotes] = useState("");
+  const [dMsg, setDMsg] = useState("");
+  const dealAmount = dKind === "template" ? priceFor(dPages) : Number(dAmount) || 0;
+  const dealPreview = useMemo(() => commissionFor(dealAmount, dSameDay, dKind === "custom"), [dealAmount, dSameDay, dKind]);
+  const dealErr = dealProblem({ business: dBusiness, kind: dKind, amount: dealAmount });
 
   const [status, setStatus] = useState<HealthStatus | null | undefined>(undefined);
   const [staff, setStaff] = useState<{ user: string; name: string; role: string }[]>([]);
@@ -44,11 +64,44 @@ export default function Admin() {
 
   async function refresh() {
     setLeads(await listLeads());
+    setDeals(await listDeals());
     setOrders(await listOrders());
     setCodes(await listCodes());
     setStatus(await health());
     if (sessionRole() === "owner") setStaff(await listStaff());
   }
+
+  async function logDeal() {
+    if (dealErr) {
+      setDMsg(dealErr);
+      return;
+    }
+    const d = newDeal({
+      business: dBusiness,
+      leadCode: dLead,
+      kind: dKind,
+      pages: dKind === "template" ? dPages : undefined,
+      amount: dealAmount,
+      sameDay: dSameDay,
+      rep: sessionName(),
+      notes: dNotes,
+    });
+    await saveDeal(d);
+    setDeals(await listDeals());
+    setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} to you${d.sameDay ? ` (incl. ${money(d.commissionBonus)} same-day)` : ""}.`);
+    setDBusiness("");
+    setDLead("");
+    setDNotes("");
+  }
+
+  const mine = deals.filter((d) => d.rep === sessionName());
+  const sum = (xs: DealRecord[], k: keyof Pick<DealRecord, "amount" | "commissionTotal" | "commissionBonus">) =>
+    xs.reduce((s, d) => s + (Number(d[k]) || 0), 0);
+  const thisMonth = deals.filter((d) => {
+    const t = new Date(d.closedAt);
+    const n = new Date();
+    return t.getFullYear() === n.getFullYear() && t.getMonth() === n.getMonth();
+  });
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -134,6 +187,7 @@ export default function Admin() {
         {(
           [
             ["pipeline", "Pipeline", <Users size={14} key="u" />],
+            ["deals", "Deals & pay", <HandCoins size={14} key="d" />],
             ["orders", "Orders", <Package size={14} key="p" />],
             ["codes", "Codes", <Tags size={14} key="t" />],
             ["setup", "Setup", <Settings size={14} key="s" />],
@@ -238,6 +292,221 @@ export default function Admin() {
             {leads.length === 0 && (
               <p className="text-sm text-muted">No leads yet. Morning research first — then log them here.</p>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── deals & pay ── */}
+      {tab === "deals" && (
+        <div className="mt-8">
+          {/* the pay structure, stated once, in plain words */}
+          <div className="grid gap-4 md:grid-cols-4">
+            {(
+              [
+                ["Custom builds", `${money(CUSTOM_MIN)} min`, "No cap. Quote what the job is worth — never under the floor."],
+                ["Your cut", pct, `Of every sale. A ${money(CUSTOM_MIN)} custom job pays you ${money(CUSTOM_MIN_COMMISSION)} minimum.`],
+                ["Same-day bonus", `+${money(SAME_DAY_BONUS)}`, "Flat, on top. Pitch it and close it the same day."],
+                ["Template builds", `${money(PAGE_PRICING[0].price)}–${money(PAGE_PRICING[PAGE_PRICING.length - 1].price)}`, `Same ${pct} + same-day bonus applies. Price is set by page count.`],
+              ] as const
+            ).map(([label, big, hint]) => (
+              <div key={label} className="fm-card p-5">
+                <p className="mlabel">{label}</p>
+                <p className="font-display mt-2 text-2xl font-extrabold text-ember">{big}</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">{hint}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 grid gap-8 lg:grid-cols-[380px_1fr]">
+            {/* log a close */}
+            <div className="fm-card h-fit p-6">
+              <p className="mlabel">Log a close</p>
+              <p className="mt-1 text-xs text-muted">Your commission shows before you save. What you see is what gets paid.</p>
+
+              <label className="mt-4 block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Business</span>
+                <input className="fm-input" value={dBusiness} onChange={(e) => setDBusiness(e.target.value)} placeholder="Coco's Barbershop" />
+              </label>
+              <label className="mt-3 block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Lead code (optional)</span>
+                <input className="fm-input font-mono" value={dLead} onChange={(e) => setDLead(e.target.value.toUpperCase())} placeholder="FM-8Q2T" />
+              </label>
+
+              <p className="mb-1 mt-4 font-display text-[11px] font-bold uppercase tracking-wider text-muted">What did they buy?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["template", "Template build", "priced by pages"],
+                    ["custom", "Custom build", `${money(CUSTOM_MIN)} minimum`],
+                  ] as const
+                ).map(([k, label, sub]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setDKind(k)}
+                    className={cn(
+                      "rounded-xl border px-3 py-2.5 text-left transition-all",
+                      dKind === k ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink"
+                    )}
+                  >
+                    <span className="block font-display text-sm font-bold">{label}</span>
+                    <span className={cn("block font-mono text-[10px] uppercase tracking-widest", dKind === k ? "text-white/60" : "text-muted")}>{sub}</span>
+                  </button>
+                ))}
+              </div>
+
+              {dKind === "template" ? (
+                <label className="mt-3 block">
+                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Pages</span>
+                  <select className="fm-input" value={dPages} onChange={(e) => setDPages(Number(e.target.value))}>
+                    {PAGE_PRICING.map((p) => (
+                      <option key={p.pages} value={p.pages}>
+                        {p.pages} page{p.pages > 1 ? "s" : ""} — {money(p.price)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <label className="mt-3 block">
+                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Sale price (≥ {money(CUSTOM_MIN)}, no cap)</span>
+                  <input
+                    type="number"
+                    min={CUSTOM_MIN}
+                    step={25}
+                    className="fm-input"
+                    value={dAmount}
+                    onChange={(e) => setDAmount(e.target.value)}
+                    placeholder={String(CUSTOM_MIN)}
+                  />
+                </label>
+              )}
+
+              <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-ink/80">
+                <span
+                  className={cn("grid h-5 w-5 place-items-center rounded border transition-all", dSameDay ? "border-go bg-go text-white" : "border-line bg-white")}
+                  onClick={(e) => { e.preventDefault(); setDSameDay((v) => !v); }}
+                >
+                  {dSameDay && <Check size={13} />}
+                </span>
+                Closed the same day I pitched it (+{money(SAME_DAY_BONUS)})
+              </label>
+
+              <textarea
+                className="fm-input mt-3 !py-2 text-xs"
+                rows={2}
+                placeholder="Notes — paid by card on the phone, wants a 2nd location page later…"
+                value={dNotes}
+                onChange={(e) => setDNotes(e.target.value)}
+              />
+
+              {/* live commission preview */}
+              <div className="mt-4 rounded-xl border border-ember/30 bg-ember/5 p-4">
+                <div className="flex items-baseline justify-between text-sm">
+                  <span className="text-muted">Sale</span>
+                  <span className="font-display font-bold">{money(dealPreview.amount)}</span>
+                </div>
+                <div className="mt-1 flex items-baseline justify-between text-sm">
+                  <span className="text-muted">{pct} base</span>
+                  <span className="font-display font-bold">{money(dealPreview.base)}</span>
+                </div>
+                <div className="mt-1 flex items-baseline justify-between text-sm">
+                  <span className="text-muted">Same-day bonus</span>
+                  <span className="font-display font-bold">{dealPreview.bonus ? `+${money(dealPreview.bonus)}` : "—"}</span>
+                </div>
+                <div className="mt-2 flex items-baseline justify-between border-t border-ember/30 pt-2">
+                  <span className="font-display text-sm font-bold">You make</span>
+                  <span className="font-display text-2xl font-extrabold text-ember">{money(dealPreview.total)}</span>
+                </div>
+                {dKind === "custom" && dealAmount > 0 && dealAmount < CUSTOM_MIN && (
+                  <p className="mt-2 text-xs text-red-600">Custom builds don't go under {money(CUSTOM_MIN)}. Preview shows the floor.</p>
+                )}
+              </div>
+
+              <button onClick={() => void logDeal()} className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs">
+                <Plus size={14} /> Log this close
+              </button>
+              {dMsg && (
+                <p className={cn("mt-3 text-center text-xs", dMsg.startsWith("Logged") ? "font-mono uppercase tracking-widest text-go" : "text-red-600")}>{dMsg}</p>
+              )}
+            </div>
+
+            {/* the ledger */}
+            <div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="fm-card p-5">
+                  <p className="mlabel">My earnings — all time</p>
+                  <p className="font-display mt-2 text-3xl font-extrabold text-ember">{money(sum(mine, "commissionTotal"))}</p>
+                  <p className="mt-1 text-xs text-muted">{mine.length} close{mine.length === 1 ? "" : "s"} · {money(sum(mine, "commissionBonus"))} in same-day bonuses</p>
+                </div>
+                <div className="fm-card p-5">
+                  <p className="mlabel">Shop — this month</p>
+                  <p className="font-display mt-2 text-3xl font-extrabold">{money(sum(thisMonth, "amount"))}</p>
+                  <p className="mt-1 text-xs text-muted">{thisMonth.length} deal{thisMonth.length === 1 ? "" : "s"} · {money(sum(thisMonth, "commissionTotal"))} owed in commission</p>
+                </div>
+                <div className="fm-card p-5">
+                  <p className="mlabel">Shop — all time</p>
+                  <p className="font-display mt-2 text-3xl font-extrabold">{money(sum(deals, "amount"))}</p>
+                  <p className="mt-1 text-xs text-muted">{deals.length} deal{deals.length === 1 ? "" : "s"} · {deals.filter((d) => d.kind === "custom").length} custom</p>
+                </div>
+              </div>
+
+              <div className="fm-card mt-4 overflow-x-auto">
+                <table className="fm-table w-full min-w-[720px]">
+                  <thead>
+                    <tr><th>Closed</th><th>Business</th><th>Build</th><th className="!text-right">Sale</th><th className="!text-right">{pct}</th><th className="!text-right">Bonus</th><th className="!text-right">Rep gets</th><th>Rep</th><th>Status</th><th></th></tr>
+                  </thead>
+                  <tbody>
+                    {deals.map((d) => (
+                      <tr key={d.id}>
+                        <td className="text-xs text-muted">{new Date(d.closedAt).toLocaleDateString()}</td>
+                        <td>
+                          <span className="font-display font-bold">{d.business || "—"}</span>
+                          {d.leadCode && <span className="ml-2 font-mono text-[10px] uppercase tracking-widest text-ember">{d.leadCode}</span>}
+                          {d.notes && <p className="mt-0.5 max-w-[260px] truncate text-[11px] text-muted" title={d.notes}>{d.notes}</p>}
+                        </td>
+                        <td className="text-xs">
+                          {d.kind === "custom" ? (
+                            <span className="rounded-full border border-ember/40 bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">custom</span>
+                          ) : (
+                            <span className="text-muted">{d.pages ?? "—"} pg template</span>
+                          )}
+                        </td>
+                        <td className="text-right font-display font-bold">{money(d.amount)}</td>
+                        <td className="text-right">{money(d.commissionBase)}</td>
+                        <td className="text-right">{d.commissionBonus ? <span className="text-go">+{money(d.commissionBonus)}</span> : <span className="text-muted">—</span>}</td>
+                        <td className="text-right font-display font-bold text-ember">{money(d.commissionTotal)}</td>
+                        <td className="text-xs">{d.rep}</td>
+                        <td>
+                          <button
+                            type="button"
+                            title="Toggle paid"
+                            onClick={async () => { await saveDeal({ ...d, status: d.status === "paid" ? "pending" : "paid" }); setDeals(await listDeals()); }}
+                            className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase", d.status === "paid" ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember")}
+                          >
+                            {d.status}
+                          </button>
+                        </td>
+                        <td>
+                          {(sessionRole() === "owner" || d.rep === sessionName()) && (
+                            <button
+                              type="button"
+                              title="Remove"
+                              onClick={async () => { await removeDeal(d.id); setDeals(await listDeals()); }}
+                              className="text-muted transition-colors hover:text-red-600"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {deals.length === 0 && (
+                      <tr><td colSpan={10} className="py-8 text-center text-muted">No closes yet. Log the first one on the left — the math is done for you.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}
