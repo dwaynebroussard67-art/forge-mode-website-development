@@ -1,0 +1,474 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, Check, Download, KeyRound, Lock, ShieldCheck, Loader2, ExternalLink, FileText, Sparkles, Users, Phone, Mail, Clock, AlertCircle, BadgeCheck } from "lucide-react";
+import { SITE } from "../config/site";
+import { fetchTrainingManifest, recordTrainingAccess, verifyApplication } from "../lib/store";
+
+type VerifyState =
+  | { status: "idle" }
+  | { status: "verifying" }
+  | { status: "invalid"; code: string }
+  | { status: "valid"; code: string; name: string; email: string; createdAt: string };
+
+function normalizeCode(v: string) {
+  return String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+export default function SalesIntake() {
+  const [params, setParams] = useSearchParams();
+  const urlCode = normalizeCode(params.get("code") || params.get("key") || params.get("stamp") || "");
+  const [input, setInput] = useState(urlCode);
+  const [state, setState] = useState<VerifyState>({ status: "idle" });
+  const [manifest, setManifest] = useState<null | { title: string; version: string; modules: number; downloads: { id: string; label: string; href: string; kind: string }[] }>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const effectiveCode = useMemo(() => {
+    if (state.status === "valid") return state.code;
+    if (state.status === "invalid") return state.code;
+    return urlCode || normalizeCode(input);
+  }, [state, urlCode, input]);
+
+  async function doVerify(codeRaw: string) {
+    const code = normalizeCode(codeRaw);
+    if (!code) return;
+    setState({ status: "verifying" });
+    const res = await verifyApplication(code);
+    if ((res as any).valid) {
+      const r = res as Extract<typeof res, { valid: true }>;
+      setState({ status: "valid", code: r.code, name: r.application.name, email: r.application.email, createdAt: r.application.createdAt });
+      // fetch manifest and record access
+      try {
+        const m = await fetchTrainingManifest(r.code);
+        if (m?.ok && m.training) setManifest(m.training);
+      } catch {}
+      void recordTrainingAccess(r.code);
+      // persist for re-visit
+      try { localStorage.setItem("fm_intake_code", r.code); } catch {}
+      // keep URL in sync without reload
+      setParams((p) => {
+        const n = new URLSearchParams(p);
+        n.set("code", r.code);
+        return n;
+      }, { replace: true });
+    } else if ((res as any).ok && (res as any).valid === false) {
+      setState({ status: "invalid", code: normalizeCode(code) });
+      setManifest(null);
+    } else {
+      setState({ status: "invalid", code: normalizeCode(code) });
+      setManifest(null);
+    }
+  }
+
+  // auto-verify from URL on mount + when URL changes
+  useEffect(() => {
+    if (urlCode && state.status === "idle") {
+      void doVerify(urlCode);
+    }
+    // also restore from localStorage if no URL code
+    if (!urlCode && state.status === "idle") {
+      try {
+        const cached = normalizeCode(localStorage.getItem("fm_intake_code") || "");
+        if (cached) {
+          setInput(cached);
+          void doVerify(cached);
+        }
+      } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlCode]);
+
+  // keep input in sync when URL changes externally
+  useEffect(() => {
+    if (urlCode) setInput(urlCode);
+  }, [urlCode]);
+
+  async function downloadBundle() {
+    if (state.status !== "valid") return;
+    setDownloading("bundle");
+    try {
+      // Try to build a ZIP client-side with JSZip so the download works even offline
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+      // Add a README inside the bundle that references the user's code
+      zip.file("README.txt", `FORGE MODE — SALES TRAINING BUNDLE\nStamp: ${state.code}\nName: ${state.name}\n\nThis bundle was unlocked by your application stamp. Keep your code private.\n\nCONTENTS:\n- Forge-Mode-Sales-Training-Guide.pdf      (full 6-module guide)\n- Sales-Scripts-Cheatsheet.pdf              (one-page call script)\n- Daily-Checklist.pdf                       (print & check daily)\n\nIf PDFs fail to download individually, this ZIP is the canonical copy.\nOpen the guide first, then tape the cheatsheet to your wall.\n\nIf the price is right, we'll start tonight.\n— Forge Mode, Abbeville, LA | ${SITE.phone}\n`);
+      // Fetch the three PDFs as blobs and add them if fetch succeeds
+      const urls = [
+        "/training/Forge-Mode-Sales-Training-Guide.pdf",
+        "/training/Sales-Scripts-Cheatsheet.pdf",
+        "/training/Daily-Checklist.pdf",
+      ];
+      for (const u of urls) {
+        try {
+          const r = await fetch(u);
+          if (r.ok) {
+            const buf = await r.arrayBuffer();
+            const name = u.split("/").pop() || "file.pdf";
+            zip.file(name, buf);
+          }
+        } catch {}
+      }
+      const blob = await zip.generateAsync({ type: "blob" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Forge-Mode-Training-${state.code}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      await recordTrainingAccess(state.code);
+    } catch {
+      // fallback: just download the guide
+      window.open("/training/Forge-Mode-Sales-Training-Guide.pdf", "_blank");
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  async function downloadFile(href: string, label: string) {
+    setDownloading(href);
+    try {
+      // record access first
+      if (state.status === "valid") await recordTrainingAccess(state.code);
+      // try to fetch and force download with stamp in filename
+      const r = await fetch(href);
+      if (r.ok) {
+        const blob = await r.blob();
+        const ext = href.endsWith(".pdf") ? "pdf" : href.split(".").pop() || "pdf";
+        const id = href.split("/").pop()?.replace(".pdf", "") || "training";
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `Forge-Mode-${id}-${state.status === "valid" ? state.code : "guide"}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } else {
+        window.open(href, "_blank");
+      }
+    } catch {
+      window.open(href, "_blank");
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  const demoCode = "FM-APP-DEMO01";
+
+  return (
+    <div className="min-h-screen bg-paper">
+      {/* Hero — shows different header when unlocked */}
+      <section className={state.status === "valid" ? "grain relative overflow-hidden bg-ink text-white" : "relative overflow-hidden bg-paper-2 border-b border-line"}>
+        {state.status === "valid" && <div className="absolute inset-0 bg-gradient-to-br from-ink via-ink to-ink/90" />}
+        <div className="relative mx-auto max-w-7xl px-5 py-12 md:px-8 md:py-16">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className={state.status === "valid" ? "mlabel on-dark flex items-center gap-2" : "mlabel ember flex items-center gap-2"}>
+                <KeyRound size={12} /> {state.status === "valid" ? "Intake unlocked — private training" : "Sales intake — key required"}
+                {state.status === "valid" && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-go/20 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-go border border-go/30"><BadgeCheck size={10} /> Stamp verified</span>}
+              </p>
+              <h1 className={state.status === "valid" ? "font-display mt-3 text-3xl font-extrabold tracking-tight md:text-4xl" : "font-display mt-3 text-3xl font-extrabold tracking-tight text-ink md:text-4xl"}>
+                {state.status === "valid" ? (
+                  <>Welcome in, {state.name.split(" ")[0]}. <span className="text-ember">Your door is open.</span></>
+                ) : (
+                  <>That key opens <span className="text-ember">only one door</span>.</>
+                )}
+              </h1>
+              <p className={state.status === "valid" ? "mt-3 text-sm leading-relaxed text-white/75" : "mt-3 text-sm leading-relaxed text-muted"}>
+                {state.status === "valid" ? (
+                  <>Your application stamp <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">{state.code}</code> was cut for you on {new Date(state.createdAt).toLocaleDateString()}. This training is yours — keep the code private. If the price is right, we start tonight.</>
+                ) : (
+                  <>Every application on <strong className="text-ink">forge-mode-jobs</strong> gets a stamp like <code className="rounded bg-ink px-1.5 py-0.5 font-mono text-white">FM-APP-XXXXXX</code>. That stamp is the only key that opens this intake. No key, no download — it lines partners up by application time.</>
+                )}
+              </p>
+            </div>
+            {state.status !== "valid" && (
+              <div className="hidden max-w-xs rounded-2xl border border-ember/20 bg-white p-4 text-sm shadow-sm md:block">
+                <p className="font-display font-bold text-ink flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> How the funnel works</p>
+                <ol className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted list-decimal list-inside">
+                  <li>Fill the application on the jobs site</li>
+                  <li>Button → Thanks → “Who you’re partnering with” walkthrough</li>
+                  <li>Final button → this intake with <code className="font-mono">?code=FM-APP-...</code></li>
+                  <li>Key verified → training bundle downloads</li>
+                </ol>
+                <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted">Demo key: {demoCode}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Gate — input */}
+      <section className="mx-auto max-w-7xl px-5 py-8 md:px-8">
+        {state.status !== "valid" ? (
+          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="fm-card p-6 md:p-8">
+              <div className="flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink text-white"><Lock size={16} /></span>
+                <div>
+                  <h2 className="font-display text-lg font-bold">Enter your application stamp</h2>
+                  <p className="text-xs text-muted">Found in your email and on the Thanks page — looks like <code className="font-mono">FM-APP-A3K9Q2</code></p>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void doVerify(input);
+                }}
+                className="mt-6"
+              >
+                <label className="block">
+                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-widest text-muted">Stamp / Key</span>
+                  <div className="flex gap-2">
+                    <input
+                      value={input}
+                      onChange={(e) => setInput(e.target.value.toUpperCase())}
+                      placeholder="FM-APP-XXXXXX"
+                      className="fm-input font-mono uppercase tracking-widest"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                    />
+                    <button type="submit" disabled={!normalizeCode(input) || state.status === "verifying"} className="btn-ember shrink-0 whitespace-nowrap disabled:opacity-50">
+                      {state.status === "verifying" ? <><Loader2 size={14} className="animate-spin" /> Verifying</> : <><KeyRound size={14} /> Unlock intake</>}
+                    </button>
+                  </div>
+                </label>
+                {state.status === "invalid" && (
+                  <p className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <span>
+                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait 10 seconds and try again — the jobs site may still be minting it. Need help? Text {SITE.phone}.
+                    </span>
+                  </p>
+                )}
+                {state.status === "idle" && !effectiveCode && (
+                  <p className="mt-3 text-xs text-muted">Tip: if you came from <strong>forge-mode-jobs</strong>, your key should already be in the URL. If not, paste it from your confirmation email.</p>
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted">Testing?</span>
+                  <button
+                    type="button"
+                    onClick={() => { setInput(demoCode); void doVerify(demoCode); }}
+                    className="rounded-full border border-ink bg-ink px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-white hover:bg-ink/90"
+                  >
+                    Use demo key {demoCode}
+                  </button>
+                  <a href="https://github.com/dwaynebroussard67-art/forge-mode-jobs" target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-widest text-muted hover:text-ink">
+                    Jobs repo <ExternalLink size={10} />
+                  </a>
+                </div>
+              </form>
+
+              <div className="mt-8 grid gap-3 rounded-xl bg-paper-2 p-4">
+                <p className="font-display text-xs font-bold uppercase tracking-widest text-muted flex items-center gap-2"><Sparkles size={12} className="text-ember" /> What unlocks when the key is right</p>
+                <div className="grid gap-2 text-sm">
+                  <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Sales Training Program</strong> — 6 modules, 7 pages, the exact system: research → build → call & close, commission math, Sentinel.</span></p>
+                  <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Call Scripts & Objection Cheatsheet</strong> — one page to keep open on every call.</span></p>
+                  <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Daily Checklist & Pipeline Sheet</strong> — print it, check boxes with a pen.</span></p>
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-2 text-xs">
+                <Link to="/playbook" className="btn-ghost !py-2 !text-xs"><FileText size={12} /> Read the live Playbook</Link>
+                <Link to="/sentinel" className="btn-ghost !py-2 !text-xs"><ShieldCheck size={12} /> See Sentinel</Link>
+                <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs"><Phone size={12} /> {SITE.phone}</a>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grain overflow-hidden rounded-2xl bg-ink p-6 text-white">
+                <p className="mlabel on-dark">Partner walkthrough — forge-mode-jobs</p>
+                <h3 className="font-display mt-3 text-xl font-bold">The path that brings partners here</h3>
+                <ol className="mt-4 space-y-3 text-sm text-white/80">
+                  <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">1</span><span><strong className="text-white">Application</strong> — 2 minutes. Name, email, experience, why you want it. Submit mints <code className="font-mono text-white/90">FM-APP-XXXXXX</code>.</span></li>
+                  <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold text-white">2</span><span><strong className="text-white">Thanks → “You’re in the queue”</strong> — what Forge Mode actually is and what a day looks like.</span></li>
+                  <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold text-white">3</span><span><strong className="text-white">“Who you’re partnering with”</strong> — belief, heart & soul, where we started. The human behind the shop.</span></li>
+                  <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">4</span><span><strong className="text-white">This intake</strong> — button appends <code className="font-mono text-white/90">?code=FM-APP-...</code> and lands here. Key verified → training.</span></li>
+                </ol>
+                <a href="https://dwaynebroussard67-art.github.io/forge-mode-jobs/" target="_blank" rel="noreferrer" className="btn-ember mt-6 w-full justify-center">
+                  Open the jobs application <ExternalLink size={14} />
+                </a>
+                <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-white/60">Jobs site is static — API mint lives on this site</p>
+              </div>
+
+              <div className="fm-card p-5">
+                <p className="font-display text-sm font-bold flex items-center gap-2"><Users size={14} className="text-ember" /> Need another key?</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Each application gets exactly one stamp. If you lost yours, re-apply with the same email — within 10 minutes we’ll return the same code instead of minting a duplicate. After that, a new stamp is cut and the old one remains valid.</p>
+                <div className="mt-3 flex gap-2">
+                  <a href={`mailto:${SITE.email}?subject=Lost%20intake%20key`} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Mail size={12} /> Email us</a>
+                  <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Phone size={12} /> Call {SITE.phone}</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ── UNLOCKED — training hub ── */
+          <div className="space-y-8">
+            {/* training header + bundle */}
+            <div className="fm-card overflow-hidden">
+              <div className="border-b border-line bg-paper-2/60 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="mlabel ember flex items-center gap-2"><Download size={12} /> Sales Training — stamp {state.code}</p>
+                  <h2 className="font-display mt-1 text-xl font-bold">Your private training bundle</h2>
+                  <p className="mt-1 text-xs text-muted">Verified for {state.email} — keep this link private. Re-entering with the same key works forever.</p>
+                </div>
+                <button onClick={downloadBundle} disabled={downloading === "bundle"} className="btn-ember shrink-0">
+                  {downloading === "bundle" ? <><Loader2 size={14} className="animate-spin" /> Building ZIP</> : <><Download size={14} /> Download full bundle (.zip)</>}
+                </button>
+              </div>
+
+              <div className="grid gap-4 p-6 md:grid-cols-3">
+                {[
+                  {
+                    title: "Sales Training Guide",
+                    subtitle: "6 modules · 7 pages · the system",
+                    desc: "Who you're partnering with, pricing & pay math ($500 min / 25% / $50), research → build → call & close, codes, Sentinel, next 48 hours.",
+                    href: "/training/Forge-Mode-Sales-Training-Guide.pdf",
+                    meta: "PDF · ~15 KB · prints cleanly",
+                    popular: true,
+                  },
+                  {
+                    title: "Call Scripts Cheatsheet",
+                    subtitle: "One page for every call",
+                    desc: "Opener (30s), walkthrough (60s), price ladder, 6 objections word-for-word, Won vs Lost close.",
+                    href: "/training/Sales-Scripts-Cheatsheet.pdf",
+                    meta: "PDF · 1 page · tape to wall",
+                    popular: false,
+                  },
+                  {
+                    title: "Daily Checklist",
+                    subtitle: "Print & check with a pen",
+                    desc: "Morning / midday / afternoon boxes, pipeline stages, pay math table. Target: 1 close/day.",
+                    href: "/training/Daily-Checklist.pdf",
+                    meta: "PDF · 1 page · daily driver",
+                    popular: false,
+                  },
+                ].map((card) => (
+                  <div key={card.href} className={`relative flex flex-col rounded-2xl border p-5 ${card.popular ? "border-ember bg-ember/5 ring-2 ring-ember/15" : "border-line bg-white"}`}>
+                    {card.popular && <span className="absolute -top-2 left-4 rounded-full bg-ember px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-white">Start here</span>}
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-ink text-ember">
+                      <FileText size={16} />
+                    </div>
+                    <h3 className="font-display mt-3 text-base font-bold">{card.title}</h3>
+                    <p className="font-mono text-[11px] uppercase tracking-widest text-ember">{card.subtitle}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-muted">{card.desc}</p>
+                    <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted">{card.meta}</p>
+                    <button
+                      onClick={() => downloadFile(card.href, card.title)}
+                      disabled={downloading === card.href}
+                      className={`mt-4 inline-flex items-center justify-center gap-2 rounded-full border px-4 py-2 font-display text-xs font-bold transition-colors ${card.popular ? "border-ember bg-ember text-white hover:bg-ember/90" : "border-ink bg-ink text-white hover:bg-ink/90"} disabled:opacity-50`}
+                    >
+                      {downloading === card.href ? <><Loader2 size={12} className="animate-spin" /> Preparing</> : <><Download size={12} /> Download {card.title.split(" ")[0]}</>}
+                    </button>
+                    <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-widest text-muted">Stamp {state.code} logged on download</p>
+                  </div>
+                ))}
+              </div>
+
+              {manifest && (
+                <div className="mx-6 mb-6 rounded-xl border border-go/30 bg-go/5 px-4 py-3 flex items-start gap-2.5 text-sm">
+                  <BadgeCheck size={16} className="mt-0.5 shrink-0 text-go" />
+                  <span className="text-ink/80"><strong className="text-ink">{manifest.title}</strong> v{manifest.version} · {manifest.modules} modules verified for this stamp. Bundle and individual PDFs both count as training access — the owner can see you’ve retrieved them.</span>
+                </div>
+              )}
+            </div>
+
+            {/* modules preview */}
+            <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="fm-card p-6">
+                <p className="mlabel">Inside the guide</p>
+                <h3 className="font-display mt-1 text-xl font-bold">Read once, then work it daily</h3>
+                <div className="mt-4 space-y-3">
+                  {[
+                    { n: "01", t: "Who you're partnering with", d: "Belief, heart & soul, why we concentrate on what's good — the partnering walkthrough on the jobs site is the video version of this." },
+                    { n: "02", t: "Business model in one page", d: "Templates $149-$749 by pages, custom $500 min no cap, 25% + $50 same-day, Sentinel $29/$79/$199. Price is the only paywall." },
+                    { n: "03", t: "Morning: Research", d: "The 3 boxes — privately owned, 5+ years, weak web presence. Where to hunt, how to log FM-XXXX codes." },
+                    { n: "04", t: "Midday: Build", d: "Build Studio: pick template, fill brief in their words, Forge, download to show on the call. Quality bar: would you sign it?" },
+                    { n: "05", t: "Afternoon: Call & Close", d: "30-second opener, silence, price ladder, 6 objections, Won vs Lost logging." },
+                    { n: "06", t: "Codes, money & next 48 hours", d: "Deals & pay, discount codes, how the stamp lines you up, what to do in 48 hours before your login lands." },
+                  ].map((m) => (
+                    <div key={m.n} className="flex gap-3 rounded-xl border border-line bg-white p-3">
+                      <span className="font-mono text-xs font-bold text-ember">{m.n}</span>
+                      <div>
+                        <p className="font-display text-sm font-bold">{m.t}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted">{m.d}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="fm-card p-6">
+                  <p className="mlabel flex items-center gap-2"><Clock size={12} className="text-ember" /> Your next 48 hours</p>
+                  <ol className="mt-3 space-y-2.5 text-sm">
+                    <li className="flex gap-2"><span className="font-mono text-ember font-bold">1.</span> Read the guide straight through (30 min).</li>
+                    <li className="flex gap-2"><span className="font-mono text-ember font-bold">2.</span> Pick <strong>one</strong> local business you know. Research it and build a 2-page site in <Link to="/builder" className="underline decoration-ember underline-offset-2 hover:text-ember">Build Studio</Link> with their real name + words.</li>
+                    <li className="flex gap-2"><span className="font-mono text-ember font-bold">3.</span> Text the preview to someone you trust and say the script out loud.</li>
+                    <li className="flex gap-2"><span className="font-mono text-ember font-bold">4.</span> Open <Link to="/playbook" className="underline decoration-ember underline-offset-2 hover:text-ember">/playbook</Link> — the live daily version of this guide.</li>
+                    <li className="flex gap-2"><span className="font-mono text-ember font-bold">5.</span> Check email — when D approves your app, you’ll get a staff login and your first lead code.</li>
+                  </ol>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <Link to="/builder" className="btn-ember justify-center !py-2.5 text-xs">Open Build Studio <ArrowRight size={12} /></Link>
+                    <Link to="/playbook" className="btn-ghost justify-center !py-2.5 text-xs">Read Playbook</Link>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-ember/30 bg-ember/5 p-5">
+                  <p className="font-display text-sm font-bold flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> The price — so you’re never unsure</p>
+                  <p className="mt-1 text-xs leading-relaxed text-ink/70">Starter 1-2 pages flat $149. 5 pages $399. 10 pages $749. Custom builds $500 minimum, no cap. Your cut 25% every sale + flat $50 same-day bonus. Membership $49/mo includes Sentinel Watch. What you see on /pricing is what the server enforces — numbers live in <code className="font-mono">pricing.json</code>.</p>
+                  <Link to="/pricing" className="btn-ghost mt-3 w-full justify-center !py-2 !text-xs">See full pricing <ArrowRight size={12} /></Link>
+                </div>
+
+                <div className="fm-card p-5">
+                  <p className="font-display text-sm font-bold">Keep your stamp safe</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">Your key <code className="font-mono font-bold text-ink">{state.code}</code> is private. It re-opens this intake anytime — save the link <Link to={`/intake?code=${state.code}`} className="underline decoration-ember underline-offset-2">/intake?code={state.code}</Link> and keep it out of screenshots. Different application = different stamp = different queue position.</p>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => {
+                        try { navigator.clipboard.writeText(`${window.location.origin}/intake?code=${state.code}`); } catch {}
+                      }}
+                      className="btn-ghost flex-1 justify-center !py-2 !text-xs"
+                    >
+                      Copy private link
+                    </button>
+                    <button
+                      onClick={() => { localStorage.removeItem("fm_intake_code"); setState({ status: "idle" }); setInput(""); setParams({}, { replace: true }); }}
+                      className="btn-ghost flex-1 justify-center !py-2 !text-xs"
+                    >
+                      Lock & exit
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-ember/40 bg-ember/5 px-6 py-5 text-center">
+              <p className="font-display text-sm font-bold text-ink">Questions? Need your key re-sent?</p>
+              <p className="mt-1 text-xs text-muted">Call or text {SITE.phone} — if we miss, we check messages often. If the price is right, we start tonight. And Sentinel watches it after.</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs"><Phone size={12} /> {SITE.phone}</a>
+                <a href={`mailto:${SITE.email}`} className="btn-ghost !py-2 !text-xs"><Mail size={12} /> {SITE.email}</a>
+                <Link to="/about" className="btn-ghost !py-2 !text-xs">About Forge Mode</Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* footer — only when locked, show pricing truth for SEO */}
+      {state.status !== "valid" && (
+        <section className="mx-auto max-w-7xl px-5 pb-16 md:px-8">
+          <div className="rounded-2xl border border-line bg-white px-6 py-5">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-muted">Pricing truth — single source</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              All numbers are enforced in <code className="font-mono">src/config/pricing.json</code> and read by both the site and the API server. Change there, change everywhere.
+              Custom minimum <strong className="text-ink">$500</strong>, commission <strong className="text-ink">25%</strong> ($125 minimum on a custom), same-day bonus <strong className="text-ink">$50</strong> flat. Template pages 1–2: <strong className="text-ink">$149</strong> starter flat, 10 pages <strong className="text-ink">$749</strong>, membership <strong className="text-ink">$49/mo</strong>. If a number here disagrees with pricing.json, pricing.json wins.
+            </p>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

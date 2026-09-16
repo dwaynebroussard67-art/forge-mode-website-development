@@ -182,6 +182,28 @@ export interface CodeRecord {
   createdAt: string;
 }
 
+/* ── Sales intake — stamped applications (forge-mode-jobs → /intake) ──
+ * Every partner fills the app on forge-mode-jobs and gets a stamp code
+ * like FM-APP-XXXXXX. That code is the only key that opens /intake.
+ * Verified codes unlock the Sales Training download.                  */
+export interface ApplicationRecord {
+  id: string;
+  code: string; // FM-APP-XXXXXX — the stamp/key
+  name: string;
+  email: string;
+  phone?: string;
+  salesExperience?: string;
+  selfEvaluation?: string[];
+  availability?: string;
+  why?: string;
+  createdAt: string;
+  status: "pending" | "approved" | "rejected" | "onboarded";
+  source?: string;
+  trainingAccessedAt?: string;
+  trainingAccessCount?: number;
+  notes?: string;
+}
+
 /** A closed sale logged by a rep, with the commission math baked in.
  *  Pay structure (see src/config/pricing.json):
  *    template  — any page-count price from PAGE_PRICING

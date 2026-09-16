@@ -4,6 +4,7 @@ server/data/orders.json
 server/data/leads.json
 server/data/deals.json
 server/data/codes.json
+server/data/applications.json
 image-search/
 dist-ssr/
 *.local

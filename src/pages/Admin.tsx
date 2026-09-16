@@ -5,11 +5,11 @@ import {
   COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor, SAME_DAY_BONUS,
 } from "../config/site";
 import {
-  addCode, changePassword, dealProblem, health, isAuthed, listCodes, listDeals, listLeads, listOrders, listStaff,
+  addCode, changePassword, dealProblem, health, isAuthed, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
   login, logout, newDeal, newLead, removeDeal, saveDeal, saveLead, sessionName, sessionRole, validateSession,
   type HealthStatus,
 } from "../lib/store";
-import type { CodeRecord, DealRecord, LeadRecord, OrderRecord } from "../lib/types";
+import type { ApplicationRecord, CodeRecord, DealRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -30,11 +30,12 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"pipeline" | "deals" | "orders" | "codes" | "setup">("pipeline");
+  const [tab, setTab] = useState<"pipeline" | "deals" | "orders" | "codes" | "setup" | "intake">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [codes, setCodes] = useState<CodeRecord[]>([]);
+  const [apps, setApps] = useState<ApplicationRecord[]>([]);
   const [newPct, setNewPct] = useState(10);
   const [newNote, setNewNote] = useState("");
   const [flash, setFlash] = useState("");
@@ -69,7 +70,10 @@ export default function Admin() {
     setOrders(await listOrders());
     setCodes(await listCodes());
     setStatus(await health());
-    if (sessionRole() === "owner") setStaff(await listStaff());
+    if (sessionRole() === "owner") {
+      setStaff(await listStaff());
+      try { setApps(await listApplications()); } catch {}
+    }
   }
 
   async function logDeal() {
@@ -217,6 +221,7 @@ export default function Admin() {
             ["deals", "Deals & pay", <HandCoins size={14} key="d" />],
             ["orders", "Orders", <Package size={14} key="p" />],
             ["codes", "Codes", <Tags size={14} key="t" />],
+            ["intake", "Intake", <KeyRound size={14} key="k" />],
             ["setup", "Setup", <Settings size={14} key="s" />],
           ] as const
         ).map(([id, label, icon]) => (
@@ -616,6 +621,62 @@ export default function Admin() {
             </button>
             {flash && <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-go">{flash}</p>}
           </div>
+        </div>
+      )}
+
+      {/* ── intake — sales applications (owner only) ── */}
+      {tab === "intake" && (
+        <div className="mt-8">
+          {!isOwner ? (
+            <div className="fm-card p-8 text-center">
+              <p className="mlabel ember">Owner only</p>
+              <p className="mt-2 text-sm text-muted">The intake queue is visible to the owner account.<br/>Log in as <code className="font-mono">owner / start-tonight</code> to see stamped applications.</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="mlabel ember">Gated intake</p>
+                  <h2 className="font-display text-xl font-bold">Stamped applications → intake keys</h2>
+                  <p className="mt-1 text-xs text-muted">Every forge-mode-jobs submit mints <code className="font-mono">FM-APP-XXXXXX</code>. That key opens <code className="font-mono">/intake?code=FM-APP-...</code> and unlocks the training download. Newest first — queue order is application time.</p>
+                </div>
+                <a href="/intake?code=FM-APP-DEMO01" target="_blank" className="btn-ghost !py-2 !text-xs">Open intake (demo key)</a>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full border border-line bg-white px-3 py-1 font-mono uppercase tracking-widest">Total: {apps.length}</span>
+                <span className="rounded-full border border-go/30 bg-go/10 px-3 py-1 font-mono uppercase tracking-widest text-go">Approved: {apps.filter(a=>a.status==="approved").length}</span>
+                <span className="rounded-full border border-ember/30 bg-ember/5 px-3 py-1 font-mono uppercase tracking-widest text-ember">Trained: {apps.filter(a=>a.trainingAccessedAt).length}</span>
+                <button onClick={() => refresh()} className="rounded-full border border-ink bg-ink px-3 py-1 font-mono uppercase tracking-widest text-white">Refresh</button>
+              </div>
+              <div className="fm-card mt-4 overflow-x-auto">
+                <table className="fm-table w-full min-w-[820px]">
+                  <thead><tr><th>Stamp</th><th>Applicant</th><th>Contact</th><th>Avail</th><th>Applied</th><th>Training</th><th>Status</th><th>Link</th></tr></thead>
+                  <tbody>
+                    {apps.map((a) => (
+                      <tr key={a.id || a.code}>
+                        <td className="font-mono text-xs font-bold text-ember">{a.code}</td>
+                        <td>
+                          <span className="font-display font-bold">{a.name}</span>
+                          {a.salesExperience && <span className="ml-2 rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-muted">{a.salesExperience}</span>}
+                          {a.why && <p className="mt-0.5 max-w-[280px] truncate text-[11px] text-muted" title={a.why}>{a.why}</p>}
+                        </td>
+                        <td className="text-xs"><span className="block">{a.email}</span>{a.phone && <span className="text-muted">{a.phone}</span>}</td>
+                        <td className="text-xs text-muted">{a.availability || "—"}</td>
+                        <td className="text-xs text-muted">{new Date(a.createdAt).toLocaleString()}</td>
+                        <td className="text-xs">{a.trainingAccessedAt ? <span className="rounded-full bg-go/10 px-2 py-0.5 font-mono text-[10px] text-go">{new Date(a.trainingAccessedAt).toLocaleDateString()} · {a.trainingAccessCount || 1}x</span> : <span className="text-muted">—</span>}</td>
+                        <td><span className={"rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase " + (a.status==="approved"?"border-go/30 bg-go/10 text-go":"border-line bg-paper-2 text-muted")}>{a.status}</span></td>
+                        <td><a href={`/intake?code=${encodeURIComponent(a.code)}`} target="_blank" className="font-mono text-[11px] text-ember hover:underline">/intake?code={a.code}</a></td>
+                      </tr>
+                    ))}
+                    {apps.length===0 && <tr><td colSpan={8} className="py-8 text-center text-muted">No stamped applications yet. Submit one on forge-mode-jobs or use the API <code className="font-mono">POST /api/applications</code> to mint one.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-4 rounded-xl border border-dashed border-line bg-paper-2/60 px-4 py-3 text-xs leading-relaxed text-muted">
+                <strong className="text-ink">Wiring:</strong> forge-mode-jobs form should <code className="font-mono">POST</code> to <code className="font-mono">{window.location.origin}/api/applications</code> (CORS * allowed, no auth) on submit, take the returned <code className="font-mono">code</code>, and redirect to <code className="font-mono">{window.location.origin}/intake?code=FM-APP-...</code> via the final walkthrough button. The key is the queue position — earliest <code className="font-mono">createdAt</code> is first in line.
+              </div>
+            </>
+          )}
         </div>
       )}
 

@@ -41,8 +41,28 @@ const readJson = (n, fb) => {
 };
 const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
 fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
-for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json"])
+for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
+if (Array.isArray(readJson("applications.json", [])) && readJson("applications.json", []).length === 0) {
+  try {
+    writeJson("applications.json", [
+      {
+        id: "demo-seed-1",
+        code: "FM-APP-DEMO01",
+        name: "Demo Applicant",
+        email: "demo@forge-mode.test",
+        phone: "",
+        salesExperience: "Some",
+        selfEvaluation: ["Self-motivated", "Coachable"],
+        availability: "Immediately",
+        why: "Demo seed — remove before launch or keep for testing the gated intake.",
+        createdAt: new Date().toISOString(),
+        status: "approved",
+        source: "seed",
+      },
+    ]);
+  } catch {}
+}
 
 /* ── rep pay + custom pricing — same file the site reads ─────────────
  * src/config/pricing.json is the single source of truth:
@@ -126,6 +146,78 @@ function whoWithRole(req) {
   const acct = (staff.accounts || []).find((a) => a.user === who.user);
   return { ...who, role: acct?.role || "staff" };
 }
+
+/* ── sales applications — gated intake (forge-mode-jobs → this site) ──
+ * Every application from forge-mode-jobs gets a stamp code like FM-APP-X7K9Q2.
+ * That code is the only key that opens /intake on this site.
+ * Flow:
+ *   1. Applicant fills form on forge-mode-jobs (jobs repo).
+ *      - jobs JS POSTs to POST /api/applications OR the static form
+ *        includes the stamp in the email and the redirect.
+ *   2. Thanks/walkthrough pages on jobs site link to /intake?code=FM-APP-....
+ *   3. This site verifies the code via GET /api/applications/verify?code=...
+ *      and, if valid, unlocks the Sales Training download.
+ *   No auth required to create or verify — the code itself is the key.
+ *   Listing all applications is owner-only.
+ */
+const APP_CODE_RE = /^FM-APP-[A-Z0-9]{4,10}$/i;
+const normalizeAppCode = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+function genAppCode(existing) {
+  const set = new Set((existing || []).map((a) => String(a.code || "").toUpperCase()));
+  for (let tries = 0; tries < 20; tries++) {
+    const rand = crypto.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
+    const code = `FM-APP-${rand}`;
+    if (!set.has(code)) return code;
+  }
+  return `FM-APP-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
+function normalizeApplication(rec, existing) {
+  const name = str(rec.name || rec["Full Name"] || rec.fullName, 120);
+  const email = str(rec.email || rec.Email, 200).toLowerCase();
+  const phone = str(rec.phone || rec.Phone, 40);
+  const availability = str(rec.availability || rec.Availability || rec.avail, 120);
+  const why = str(rec.why || rec["Why This Job"] || rec.whyThisJob, 2000);
+  const salesExperience = str(rec.salesExperience || rec["Sales Experience"], 40);
+  let selfEval = rec.selfEvaluation || rec["Self-Evaluation"] || rec.selfEval || [];
+  if (typeof selfEval === "string") selfEval = selfEval.split(/,\s*/);
+  if (!Array.isArray(selfEval)) selfEval = [String(selfEval)];
+  selfEval = selfEval.map((s) => str(s, 60)).filter(Boolean).slice(0, 10);
+  if (!name) return { error: "name-required" };
+  if (!email || !/[^@]+@[^@]+\.[^@]+/.test(email)) return { error: "email-required" };
+  // code: use provided if it looks like ours and isn't taken, else mint one
+  const all = existing || readJson("applications.json", []);
+  let code = normalizeAppCode(rec.code || rec.applicationCode || rec.stamp);
+  if (!APP_CODE_RE.test(code) || all.some((a) => String(a.code).toUpperCase() === code)) {
+    code = genAppCode(all);
+  }
+  const now = new Date().toISOString();
+  return {
+    app: {
+      id: str(rec.id, 64) || `APP-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+      code,
+      name,
+      email,
+      phone: phone || undefined,
+      salesExperience: salesExperience || undefined,
+      selfEvaluation: selfEval.length ? selfEval : undefined,
+      availability: availability || undefined,
+      why: why || undefined,
+      createdAt: validIso(rec.createdAt) || now,
+      status: ["pending", "approved", "rejected", "onboarded"].includes(rec.status) ? rec.status : "approved",
+      source: str(rec.source, 40) || "jobs-site",
+      ip: str(rec.ip, 60) || undefined,
+      trainingAccessedAt: validIso(rec.trainingAccessedAt) || undefined,
+      notes: str(rec.notes, 2000) || undefined,
+    },
+  };
+}
+function findApplication(code) {
+  const key = normalizeAppCode(code);
+  if (!key) return null;
+  const all = readJson("applications.json", []);
+  return (Array.isArray(all) ? all : []).find((a) => String(a.code || "").toUpperCase() === key) || null;
+}
+
 {
   const existing = fs.existsSync(dataFile("codes.json")) ? readJson("codes.json", []) : [];
   if (!Array.isArray(existing) || existing.length === 0) {
@@ -608,7 +700,7 @@ function verifyStripeSignature(raw, header) {
 }
 
 /* ── static (production) ──────────────────────────────────────────── */
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".pdf": "application/pdf", ".txt": "text/plain", ".zip": "application/zip" };
 function serveStatic(req, res, urlPath) {
   const dist = path.join(ROOT, "dist");
   let p = path.normalize(urlPath).replace(/^([/\\])+/, "");
@@ -680,6 +772,89 @@ const server = http.createServer(async (req, res) => {
 
     /* public: the pay structure, so anyone can sanity-check the numbers */
     if (p === "/api/pricing" && req.method === "GET") return send(res, 200, PRICING);
+
+    /* ── Sales applications — public create + verify, owner list ── */
+    if (p === "/api/applications" && req.method === "POST") {
+      const rec = await body(req);
+      // allow CORS from forge-mode-jobs static site; no token needed to apply
+      const existing = readJson("applications.json", []);
+      const n = normalizeApplication(rec || {}, existing);
+      if (n.error) return send(res, 400, { ok: false, error: n.error });
+      // de-dupe by email within last 10 min — return existing code instead of minting duplicates
+      const recent = (Array.isArray(existing) ? existing : []).find(
+        (a) => String(a.email || "").toLowerCase() === String(n.app.email || "").toLowerCase() && Date.now() - new Date(a.createdAt).getTime() < 10 * 60 * 1000
+      );
+      if (recent && !rec.code) {
+        return send(res, 200, { ok: true, code: recent.code, application: recent, deduped: true });
+      }
+      const all = Array.isArray(existing) ? existing : [];
+      all.unshift(n.app);
+      if (all.length > 2000) all.splice(2000);
+      writeJson("applications.json", all);
+      return send(res, 200, { ok: true, code: n.app.code, application: { code: n.app.code, name: n.app.name, email: n.app.email, createdAt: n.app.createdAt, status: n.app.status } });
+    }
+    if ((p === "/api/applications/verify" || p === "/api/intake/verify") && (req.method === "GET" || req.method === "POST")) {
+      let code = "";
+      if (req.method === "GET") code = String(url.searchParams.get("code") || url.searchParams.get("key") || url.searchParams.get("stamp") || "").trim();
+      else {
+        const b = await body(req);
+        code = String(b.code || b.key || b.stamp || "").trim();
+      }
+      if (!code) return send(res, 400, { ok: false, error: "code-required" });
+      const hit = findApplication(code);
+      if (!hit) return send(res, 200, { ok: true, valid: false, code: normalizeAppCode(code) });
+      // count as accessed for analytics, but don't change status
+      return send(res, 200, {
+        ok: true,
+        valid: true,
+        code: hit.code,
+        application: { code: hit.code, name: hit.name, email: hit.email, createdAt: hit.createdAt, status: hit.status },
+      });
+    }
+    if (p === "/api/applications" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (who.role !== "owner") return send(res, 403, { error: "owner-only" });
+      const all = readJson("applications.json", []);
+      return send(res, 200, Array.isArray(all) ? all : []);
+    }
+    if (p === "/api/training/access" && req.method === "POST") {
+      const rec = await body(req);
+      const code = normalizeAppCode(rec.code || rec.key || rec.stamp);
+      if (!code) return send(res, 400, { ok: false, error: "code-required" });
+      const hit = findApplication(code);
+      if (!hit) return send(res, 200, { ok: false, error: "invalid-code" });
+      const all = readJson("applications.json", []);
+      const idx = all.findIndex((a) => String(a.code).toUpperCase() === code);
+      if (idx >= 0) {
+        all[idx].trainingAccessedAt = new Date().toISOString();
+        all[idx].trainingAccessCount = Number(all[idx].trainingAccessCount || 0) + 1;
+        writeJson("applications.json", all);
+      }
+      return send(res, 200, { ok: true, code: hit.code });
+    }
+    if (p === "/api/training/manifest" && req.method === "GET") {
+      const code = normalizeAppCode(String(url.searchParams.get("code") || ""));
+      if (!code) return send(res, 400, { ok: false, error: "code-required" });
+      const hit = findApplication(code);
+      if (!hit) return send(res, 200, { ok: false, valid: false, error: "invalid-code" });
+      return send(res, 200, {
+        ok: true,
+        valid: true,
+        code: hit.code,
+        name: hit.name,
+        training: {
+          title: "Forge Mode Sales Training Program",
+          version: "1.0",
+          modules: 6,
+          downloads: [
+            { id: "playbook", label: "Sales Training Guide (PDF)", href: "/training/Forge-Mode-Sales-Training-Guide.pdf", kind: "pdf" },
+            { id: "cheatsheet", label: "Call Scripts & Objection Cheatsheet", href: "/training/Sales-Scripts-Cheatsheet.pdf", kind: "pdf" },
+            { id: "checklist", label: "Daily Checklist & Pipeline Sheet", href: "/training/Daily-Checklist.pdf", kind: "pdf" },
+          ],
+        },
+      });
+    }
 
     /* deals — closed sales with rep commission (token-protected) */
     if (p === "/api/deals" || p.startsWith("/api/deals/")) {
