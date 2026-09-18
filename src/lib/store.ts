@@ -275,6 +275,135 @@ export async function validateCode(code: string): Promise<CodeRecord | null> {
   return all.find((c) => c.code.toLowerCase() === q.toLowerCase() && c.kind === "discount") ?? null;
 }
 
+/* ── sales intake — stamped applications (forge-mode-jobs → /intake) ─ */
+import type { ApplicationRecord } from "./types";
+
+export type VerifyResult =
+  | { ok: true; valid: true; code: string; application: { code: string; name: string; email: string; createdAt: string; status: string } }
+  | { ok: true; valid: false; code: string }
+  | { ok: false; error: string };
+
+export async function verifyApplication(code: string): Promise<VerifyResult> {
+  const q = String(code || "").trim();
+  if (!q) return { ok: false, error: "code-required" };
+  // try server first — it's the source of truth
+  try {
+    const r = await fetch(`/api/applications/verify?code=${encodeURIComponent(q)}`, { signal: timeoutSignal(3500) });
+    if (r.ok) {
+      const j = (await r.json()) as VerifyResult & { ok: boolean };
+      if (j && typeof (j as any).valid === "boolean") return j as VerifyResult;
+    }
+  } catch {}
+  // offline / demo fallback: allow the seed demo code and any FM-APP- code cached in localStorage
+  const normalized = q.toUpperCase().trim();
+  if (normalized === "FM-APP-DEMO01") {
+    return { ok: true, valid: true, code: normalized, application: { code: normalized, name: "Demo Applicant", email: "demo@forge-mode.test", createdAt: new Date().toISOString(), status: "approved" } };
+  }
+  const cached = lsGet<ApplicationRecord[]>("fm_applications", []);
+  const hit = cached.find((a) => String(a.code || "").toUpperCase() === normalized);
+  if (hit) return { ok: true, valid: true, code: hit.code, application: { code: hit.code, name: hit.name, email: hit.email, createdAt: hit.createdAt, status: hit.status } };
+  // still not found — maybe server is offline but code looks syntactically valid? treat as invalid
+  return { ok: true, valid: false, code: normalized };
+}
+
+export async function createApplication(payload: Record<string, unknown>): Promise<{ ok: boolean; code?: string; application?: { code: string; name: string; email: string; createdAt: string; status: string }; error?: string; deduped?: boolean }> {
+  try {
+    const r = await fetch("/api/applications", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: timeoutSignal(8000),
+    });
+    const j = (await r.json()) as any;
+    if (j?.ok && j?.code) {
+      // cache locally so offline verify works
+      const rec: ApplicationRecord = {
+        id: `local-${j.code}`,
+        code: j.code,
+        name: String((payload as any).name || (payload as any)["Full Name"] || ""),
+        email: String((payload as any).email || (payload as any).Email || "").toLowerCase(),
+        createdAt: j.application?.createdAt || new Date().toISOString(),
+        status: j.application?.status || "approved",
+      };
+      const all = lsGet<ApplicationRecord[]>("fm_applications", []);
+      if (!all.some((a) => a.code === rec.code)) {
+        all.unshift(rec);
+        lsSet("fm_applications", all);
+      }
+    }
+    return j;
+  } catch {
+    // offline — mint a local demo code so the flow can still be tested
+    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const code = `FM-APP-${rand}`;
+    const rec: ApplicationRecord = {
+      id: `local-${code}`,
+      code,
+      name: String((payload as any).name || (payload as any)["Full Name"] || ""),
+      email: String((payload as any).email || (payload as any).Email || "").toLowerCase(),
+      createdAt: new Date().toISOString(),
+      status: "approved",
+    };
+    const all = lsGet<ApplicationRecord[]>("fm_applications", []);
+    all.unshift(rec);
+    lsSet("fm_applications", all);
+    return { ok: true, code, application: { code, name: rec.name, email: rec.email, createdAt: rec.createdAt, status: rec.status } };
+  }
+}
+
+export async function recordTrainingAccess(code: string): Promise<{ ok: boolean; error?: string }> {
+  const q = String(code || "").trim();
+  if (!q) return { ok: false, error: "code-required" };
+  try {
+    const r = await fetch("/api/training/access", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: q }),
+      signal: timeoutSignal(4000),
+    });
+    const j = (await r.json()) as any;
+    return { ok: !!j?.ok, error: j?.error };
+  } catch {
+    return { ok: true };
+  }
+}
+
+export async function fetchTrainingManifest(code: string): Promise<{ ok: boolean; valid?: boolean; code?: string; name?: string; training?: { title: string; version: string; modules: number; downloads: { id: string; label: string; href: string; kind: string }[] }; error?: string } | null> {
+  const q = String(code || "").trim();
+  if (!q) return null;
+  try {
+    const r = await fetch(`/api/training/manifest?code=${encodeURIComponent(q)}`, { signal: timeoutSignal(4000) });
+    if (r.ok) return (await r.json()) as any;
+  } catch {}
+  // offline fallback
+  const v = await verifyApplication(q);
+  if ((v as any)?.valid) {
+    return {
+      ok: true,
+      valid: true,
+      code: (v as any).code,
+      name: (v as any).application?.name,
+      training: {
+        title: "Forge Mode Sales Training Program",
+        version: "1.0",
+        modules: 6,
+        downloads: [
+          { id: "playbook", label: "Sales Training Guide (PDF)", href: "/training/Forge-Mode-Sales-Training-Guide.pdf", kind: "pdf" },
+          { id: "cheatsheet", label: "Call Scripts & Objection Cheatsheet", href: "/training/Sales-Scripts-Cheatsheet.pdf", kind: "pdf" },
+          { id: "checklist", label: "Daily Checklist & Pipeline Sheet", href: "/training/Daily-Checklist.pdf", kind: "pdf" },
+        ],
+      },
+    };
+  }
+  return { ok: false, valid: false, error: "invalid-code" };
+}
+
+export async function listApplications(): Promise<ApplicationRecord[]> {
+  const remote = await api<ApplicationRecord[]>("/api/applications");
+  return remote ?? lsGet<ApplicationRecord[]>("fm_applications", []);
+}
+
+
 /* ── auth ─────────────────────────────────────────────────────────── */
 
 function rememberSession(token: string, name?: string, role?: string) {

@@ -11,6 +11,7 @@ import Playbook from "./pages/Playbook";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
 import Sentinel from "./pages/Sentinel";
+import SalesIntake from "./pages/SalesIntake";
 
 class RouteError extends Component<{ children: ReactNode }, { err: Error | null }> {
   state: { err: Error | null } = { err: null };
@@ -100,6 +101,11 @@ export default function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/playbook" element={<Playbook />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/intake" element={<SalesIntake />} />
+            <Route path="/sales" element={<SalesIntake />} />
+            <Route path="/training" element={<SalesIntake />} />
+            <Route path="/join" element={<SalesIntake />} />
+            <Route path="/onboard" element={<SalesIntake />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </RouteErrorGate>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forge Mode — You're In The Queue</title>
+<style>
+  :root{
+    --ink:#1a1d1f;
+    --paper:#f6f4ef;
+    --steel:#2c3a4a;
+    --ember:#c1502e;
+    --ember-dim:#8a3a22;
+    --line:#d8d3c7;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    line-height:1.6;
+  }
+  .wrap{
+    max-width:640px;
+    margin:0 auto;
+    padding:48px 24px 100px;
+  }
+  .badge{
+    display:inline-block;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.04em;
+    color:#fff;
+    background:var(--ember);
+    padding:6px 12px;
+    border-radius:4px;
+    margin-bottom:22px;
+  }
+  h1{ font-size:32px; line-height:1.2; margin:0 0 14px; }
+  .lead{ font-size:17px; color:#4a4d4f; max-width:52ch; margin-bottom:28px; }
+  .stamp{
+    background:#1a1d1f;
+    color:#fff;
+    border-radius:10px;
+    padding:18px 18px 16px;
+    margin: 0 0 28px;
+  }
+  .stamp .k{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#ff8a6b; font-weight:700; }
+  .stamp .code{
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size:22px;
+    font-weight:800;
+    letter-spacing:.06em;
+    margin:6px 0 4px;
+  }
+  .stamp .hint{ font-size:12.5px; color:#cbd1d6; }
+  .stamp .row{ display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .stamp button{
+    appearance:none;
+    border:1px solid #ff8a6b;
+    background:#c1502e;
+    color:#fff;
+    padding:8px 14px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .stamp button.secondary{ background:transparent; color:#fff; border-color:#3a4246; }
+  section{ margin-bottom:38px; padding-top:32px; border-top:1px solid var(--line); }
+  section:first-of-type{ border-top:none; padding-top:0; }
+  h2{ font-size:22px; margin:0 0 16px; color:var(--steel); }
+  p{ margin:0 0 14px; font-size:16px; color:var(--ink); max-width:58ch; }
+  .day{ border-left:3px solid var(--ember); padding-left:18px; margin-bottom:20px; }
+  .day .time{ font-weight:600; color:var(--ember-dim); display:block; margin-bottom:4px; font-size:14px; }
+  .callout{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:22px 24px;
+    margin-top:18px;
+  }
+  .callout p:last-child{ margin-bottom:0; }
+  .next{
+    background:var(--steel);
+    color:#fff;
+    border-radius:10px;
+    padding:28px 24px;
+    margin-top:8px;
+  }
+  .next h2{ color:#fff; }
+  .next p{ color:#dfe3e6; }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:13px 18px;
+    border-radius:8px;
+    font-size:14px;
+    font-weight:700;
+    text-decoration:none;
+    cursor:pointer;
+    border:none;
+  }
+  .btn-ember{ background:var(--ember); color:#fff; }
+  .btn-steel{ background:var(--steel); color:#fff; }
+  .btn-ghost{ background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .foot{ text-align:center; font-size:13px; color:#9a9d9f; margin-top:40px; }
+  code{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="badge">APPLICATION RECEIVED</span>
+  <h1 id="headline">You're in the queue. Here's what you just applied for.</h1>
+  <p class="lead" id="sublead">We don't hand out job descriptions that could describe any company. Here's what Forge Mode actually is, and what a real day looks like.</p>
+
+  <div class="stamp" id="stampBox" style="display:none">
+    <div class="k">Your queue stamp — the only key that opens training</div>
+    <div class="code" id="stampCode">FM-APP-XXXXXX</div>
+    <div class="hint">Keep this private. The main site will only open the training for this exact code. It also lines you up — earliest stamp is first in line.</div>
+    <div class="row">
+      <button id="copyBtn" type="button">Copy stamp</button>
+      <button id="copyLinkBtn" type="button" class="secondary">Copy private link</button>
+    </div>
+    <div class="hint" id="stampMeta" style="margin-top:10px; opacity:.85"></div>
+  </div>
+
+  <section>
+    <h2>What Forge Mode is</h2>
+    <p>Forge Mode builds websites and the tools that go with them — for small businesses that already have customers but a weak online presence, and for bigger clients who need something built right the first time. We build it, and then we hand the customer the ability to change it themselves whenever they want, no developer required.</p>
+    <p>That last part is the whole pitch. Most companies build you a site and then charge you every time you want a comma moved. We build it, and hand you the keys.</p>
+    <p>On top of that, every site we sell comes with something almost nobody else offers: a built-in engine that keeps generating content and advertising for that business automatically. You're not just selling a website. You're selling a machine that keeps working after the sale is done.</p>
+  </section>
+
+  <section>
+    <h2>A day in the role</h2>
+    <div class="day">
+      <span class="time">MORNING</span>
+      <p>You're not cold-calling off a script. You show up with something built — a real site, already made for that business, so the conversation starts with "look what we already did for you" instead of "can I have ten minutes."</p>
+    </div>
+    <div class="day">
+      <span class="time">MIDDAY</span>
+      <p>You're trained on how to read a room, handle the "I already have a website guy" objection, and close on the spot when the timing's right. We've got a line for that: if the price is right, we start tonight.</p>
+    </div>
+    <div class="day">
+      <span class="time">AFTERNOON</span>
+      <p>You close deals, or you don't, and either way you know exactly why — because we review real calls and real numbers, not vibes. This isn't a job where you guess if you're doing well.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>One more thing</h2>
+    <div class="callout">
+      <p>We're hiring sales reps first. That's the job on the table right now, and it's a real one — full training, no experience required, straight commission upside.</p>
+      <p>But we're not just filling a sales floor. If you've got ideas, if you think about how things should work and not just how to sell what's in front of you, that gets noticed here. We're a small company building something real, and the people who end up mattering most to us usually didn't start out in the role they ended up in.</p>
+      <p>Come in and sell. If you've got more than that in you, there's room for it.</p>
+    </div>
+  </section>
+
+  <div class="next">
+    <h2>What happens next</h2>
+    <p>We go through applications by hand — no bots filtering you out. If it looks like a fit, you'll hear from us directly to set up a conversation. In the meantime, take the walkthrough — it tells you who you're partnering with — then unlock your training.</p>
+    <div class="actions">
+      <a id="toPartner" class="btn btn-ember" href="./partnering.html">See who you're partnering with →</a>
+      <a id="toIntake" class="btn btn-ghost" href="#" style="background:#fff;color:var(--steel)">Skip to intake →</a>
+    </div>
+    <p style="margin-top:12px;font-size:12.5px;color:#aeb4b8">Your stamp rides with you. Both buttons carry <code>?code=FM-APP-...</code> to the next page. Lose it? Check your email or this page’s dark box above.</p>
+  </div>
+
+  <div class="foot">Forge Mode Incorporated</div>
+
+</div>
+<script>
+(function(){
+  var qs = new URLSearchParams(location.search);
+  function getCode(){
+    var c = (qs.get("code") || qs.get("key") || qs.get("stamp") || "").trim().toUpperCase();
+    if(c) return c;
+    try{
+      var raw = sessionStorage.getItem("fm_last_code");
+      if(raw) return String(raw).trim().toUpperCase();
+      var j = localStorage.getItem("fm_last_application");
+      if(j){
+        var o = JSON.parse(j);
+        if(o && o.code) return String(o.code).trim().toUpperCase();
+      }
+    }catch{}
+    return "";
+  }
+  var FORGE_API = (
+    qs.get("api") ||
+    localStorage.getItem("forge_api") ||
+    (location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "http://localhost:8787" : "https://forge-mode-website-development.vercel.app")
+  ).replace(/\/$/, "");
+  var FORGE_INTAKE = FORGE_API + "/intake";
+
+  var code = getCode();
+  var name = (qs.get("name") || "").trim();
+
+  var box = document.getElementById("stampBox");
+  var codeEl = document.getElementById("stampCode");
+  var metaEl = document.getElementById("stampMeta");
+  var hl = document.getElementById("headline");
+  var sl = document.getElementById("sublead");
+
+  if(code){
+    codeEl.textContent = code;
+    box.style.display = "block";
+    metaEl.textContent = (name ? name + " • " : "") + "Stamp minted on this browser. Save it — it re-opens " + FORGE_INTAKE + "?code=" + code;
+    hl.textContent = "You're in the queue, " + (name ? name.split(" ")[0] + "." : "partner.") + " Keep this stamp.";
+    sl.innerHTML = 'Your queue position is locked to this stamp. The walkthrough tells you who you\'re partnering with — then your key opens the private training at the main site. <strong>No key, no download.</strong>';
+    try{ sessionStorage.setItem("fm_last_code", code); }catch{}
+  } else {
+    // no code — show a gentle nudge but let them continue to walkthrough (they can still enter intake and try demo)
+    hl.textContent = "You're in the queue.";
+    box.style.display = "block";
+    codeEl.textContent = "No stamp in URL — check your email";
+    codeEl.style.fontSize = "14px";
+    codeEl.style.letterSpacing = "0";
+    metaEl.textContent = "If you just applied and the redirect was blocked, your stamp is in the confirmation email. Or try the demo key on the intake: FM-APP-DEMO01";
+  }
+
+  function withCode(href){
+    try{
+      var u = new URL(href, location.href);
+      if(code) u.searchParams.set("code", code);
+      if(name) u.searchParams.set("name", name);
+      var api = qs.get("api");
+      if(api) u.searchParams.set("api", api);
+      return u.pathname + (u.search ? u.search : "") + (u.hash ? u.hash : "");
+    }catch{ return href + (code ? (href.indexOf("?")>=0?"&":"?") + "code=" + encodeURIComponent(code) : ""); }
+  }
+
+  var toPartner = document.getElementById("toPartner");
+  var toIntake = document.getElementById("toIntake");
+  // partnering walkthrough next, intake as skip
+  toPartner.href = withCode("./partnering.html");
+  // intake is absolute to the main site — keep code
+  (function(){
+    var intakeHref = FORGE_INTAKE + (code ? "?code=" + encodeURIComponent(code) : "");
+    if(name) intakeHref += (intakeHref.indexOf("?")>=0?"&":"?") + "name=" + encodeURIComponent(name);
+    var api = qs.get("api");
+    if(api) intakeHref += (intakeHref.indexOf("?")>=0?"&":"?") + "api=" + encodeURIComponent(api);
+    toIntake.href = intakeHref;
+  })();
+
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var c = code || codeEl.textContent;
+    if(!c || c.indexOf("No stamp")>=0) return;
+    navigator.clipboard.writeText(c).then(function(){
+      var b = document.getElementById("copyBtn");
+      var old = b.textContent; b.textContent = "Copied!";
+      setTimeout(function(){ b.textContent = old; }, 1600);
+    }).catch(function(){ prompt("Copy your stamp:", c); });
+  });
+  document.getElementById("copyLinkBtn").addEventListener("click", function(){
+    var c = code || "";
+    if(!c) return;
+    var link = FORGE_INTAKE + "?code=" + encodeURIComponent(c);
+    navigator.clipboard.writeText(link).then(function(){
+      var b = document.getElementById("copyLinkBtn");
+      var old = b.textContent; b.textContent = "Link copied!";
+      setTimeout(function(){ b.textContent = old; }, 1600);
+    }).catch(function(){ prompt("Copy your private intake link:", link); });
+  });
+
+  window.FORGE_API = FORGE_API;
+  window.FORGE_INTAKE = FORGE_INTAKE;
+})();
+</script>
+</body>
+</html>
