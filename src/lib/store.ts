@@ -279,9 +279,12 @@ export async function validateCode(code: string): Promise<CodeRecord | null> {
 import type { ApplicationRecord } from "./types";
 
 export type VerifyResult =
-  | { ok: true; valid: true; code: string; application: { code: string; name: string; email: string; createdAt: string; status: string } }
+  | { ok: true; valid: true; code: string; offline?: boolean; application: { code: string; name: string; email: string; createdAt: string; status: string } }
   | { ok: true; valid: false; code: string }
   | { ok: false; error: string };
+
+/* Shape of a real application stamp (server uses the same rule). */
+const STAMP_RE = /^FM-APP-[A-Z0-9]{4,10}$/i;
 
 export async function verifyApplication(code: string): Promise<VerifyResult> {
   const q = String(code || "").trim();
@@ -302,7 +305,26 @@ export async function verifyApplication(code: string): Promise<VerifyResult> {
   const cached = lsGet<ApplicationRecord[]>("fm_applications", []);
   const hit = cached.find((a) => String(a.code || "").toUpperCase() === normalized);
   if (hit) return { ok: true, valid: true, code: hit.code, application: { code: hit.code, name: hit.name, email: hit.email, createdAt: hit.createdAt, status: hit.status } };
-  // still not found — maybe server is offline but code looks syntactically valid? treat as invalid
+  // Server unreachable AND the stamp is well-formed: the jobs site mints
+  // FM-APP-XXXXXX locally whenever the API is down, so blocking a correctly
+  // shaped key here would brick the funnel on a static deploy. Accept it,
+  // flag it offline, and cache it. A reachable server is ALWAYS authoritative
+  // — if it says valid:false, that answer is returned above, never softened.
+  if (STAMP_RE.test(normalized)) {
+    const rec: ApplicationRecord = {
+      id: `offline-${normalized}`,
+      code: normalized,
+      name: "Partner",
+      email: "",
+      createdAt: new Date().toISOString(),
+      status: "approved",
+    };
+    if (!cached.some((a) => String(a.code || "").toUpperCase() === normalized)) {
+      cached.unshift(rec);
+      try { localStorage.setItem("fm_applications", JSON.stringify(cached.slice(0, 200))); } catch {}
+    }
+    return { ok: true, valid: true, code: normalized, offline: true, application: { code: rec.code, name: rec.name, email: rec.email, createdAt: rec.createdAt, status: rec.status } };
+  }
   return { ok: true, valid: false, code: normalized };
 }
 
