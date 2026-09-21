@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
-import { health, saveOrder, validateCode } from "../lib/store";
+import { apiUrl, health, saveOrder, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, templates } from "../data/templates";
 import { blankManualBrief, type Brief, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
@@ -184,7 +184,7 @@ export default function Builder() {
       try {
         const h = await health();
         if (h?.model) {
-          const r = await fetch("/api/generate", {
+          const r = await fetch(apiUrl("/api/generate"), {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ templateId, templateName: theme.name, industry: theme.industry, brief }),
@@ -342,7 +342,7 @@ export default function Builder() {
     };
     await saveOrder(order);
     try {
-      const r = await fetch("/api/checkout", {
+      const r = await fetch(apiUrl("/api/checkout"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

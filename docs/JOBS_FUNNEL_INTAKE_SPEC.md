@@ -76,6 +76,7 @@ All CORS `*`, no auth for create/verify (the stamp *is* the key). List is owner-
   * Bundle ZIP button — builds a ZIP client-side with `jszip` (falls back to opening the guide). Filename `Forge-Mode-Training-FM-APP-XXXXXX.zip`.
   * Modules preview + Next 48 hours + pricing truth footer.
 * Offline fallback: when the API is unreachable (network error or non-OK response, e.g. a static-only deploy), verifies against `localStorage["fm_applications"]`, `FM-APP-DEMO01`, and — last resort — any well-formed `FM-APP-[A-Z0-9]{4,10}` stamp (flagged `offline` in the UI). This matches the jobs site, which mints local stamps when the API is down, so a correctly shaped key never bricks the funnel. A reachable API is always authoritative: if it answers `valid:false`, that stands.
+* External API host (strict mode): the site can point at an API on another host — `?api=https://host` (remembered per browser), `localStorage["forge_api"]`, or build-time `VITE_FORGE_API`; default is same-origin. See `docs/API_HOSTING.md` for hosting the API on an always-on box (`scripts/install-service.sh` = one command).
 * Persists last valid code in `localStorage["fm_intake_code"]` so re-visit re-unlocks.
 
 ### Training bundle — `public/training/*.pdf`

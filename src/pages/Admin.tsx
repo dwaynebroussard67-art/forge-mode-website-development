@@ -5,7 +5,7 @@ import {
   COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor, SAME_DAY_BONUS,
 } from "../config/site";
 import {
-  addCode, changePassword, dealProblem, health, isAuthed, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
+  addCode, apiUrl, changePassword, dealProblem, health, isAuthed, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
   login, logout, newDeal, newLead, removeDeal, saveDeal, saveLead, sessionName, sessionRole, validateSession,
   type HealthStatus,
 } from "../lib/store";
@@ -673,7 +673,8 @@ export default function Admin() {
                 </table>
               </div>
               <div className="mt-4 rounded-xl border border-dashed border-line bg-paper-2/60 px-4 py-3 text-xs leading-relaxed text-muted">
-                <strong className="text-ink">Wiring:</strong> forge-mode-jobs form should <code className="font-mono">POST</code> to <code className="font-mono">{window.location.origin}/api/applications</code> (CORS * allowed, no auth) on submit, take the returned <code className="font-mono">code</code>, and redirect to <code className="font-mono">{window.location.origin}/intake?code=FM-APP-...</code> via the final walkthrough button. The key is the queue position — earliest <code className="font-mono">createdAt</code> is first in line.
+                <strong className="text-ink">Wiring:</strong> forge-mode-jobs form should <code className="font-mono">POST</code> to <code className="font-mono">{apiUrl("/api/applications")}</code> (CORS * allowed, no auth) on submit, take the returned <code className="font-mono">code</code>, and redirect to <code className="font-mono">{window.location.origin}/intake?code=FM-APP-...</code> via the final walkthrough button. The key is the queue position — earliest <code className="font-mono">createdAt</code> is first in line.{" "}
+                <strong className="text-ink">API host:</strong> <code className="font-mono">{apiUrl("") || window.location.origin}</code>{apiUrl("") ? "" : " (same origin — visit with ?api=https://your-api-host to point elsewhere, ?api=clear to reset)"}
               </div>
             </>
           )}

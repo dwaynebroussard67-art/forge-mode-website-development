@@ -4,6 +4,35 @@ import type { CodeRecord, DealRecord, LeadRecord, OrderRecord } from "./types";
 /* Data layer: talks to the Forge API server when it's up; falls back
  * to localStorage so the demo works anywhere.                         */
 
+/* ── Where does the API live? ─────────────────────────────────────────
+ * Default: this site's own origin (npm start / node server/index.mjs,
+ * or any host that serves both the site and the API).
+ * When the site is deployed statically (e.g. Vercel) and the API runs
+ * on its own always-on host, point the site at it — first match wins:
+ *   1. ?api=https://your-api-host   (one visit, remembered automatically)
+ *      ?api=clear                   (forgets the override)
+ *   2. localStorage.setItem("forge_api", "https://your-api-host")
+ *   3. build-time env: VITE_FORGE_API=https://your-api-host
+ * A dead or wrong override never bricks anything: every call falls back
+ * to offline behavior when the API can't be reached.                    */
+export function apiBase(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const qs = new URLSearchParams(window.location.search).get("api");
+    if (qs) {
+      if (/^(clear|same|reset)$/i.test(qs.trim())) localStorage.removeItem("forge_api");
+      else localStorage.setItem("forge_api", qs.trim());
+    }
+    const stored = localStorage.getItem("forge_api");
+    if (stored) return stored.replace(/\/+$/, "");
+  } catch {}
+  const env = (import.meta as { env?: Record<string, string> }).env?.VITE_FORGE_API;
+  if (env) return String(env).replace(/\/+$/, "");
+  return "";
+}
+/** Prefix an /api/... path with the configured API origin. */
+export const apiUrl = (path: string): string => apiBase() + path;
+
 let serverState: boolean | null = null;
 let serverCheckedAt = 0;
 const SERVER_TTL_MS = 4000;
@@ -17,7 +46,7 @@ function timeoutSignal(ms: number): AbortSignal | undefined {
 export async function serverUp(): Promise<boolean> {
   if (serverState !== null && Date.now() - serverCheckedAt < SERVER_TTL_MS) return serverState;
   try {
-    const r = await fetch("/api/health", { signal: timeoutSignal(1500) });
+    const r = await fetch(apiUrl("/api/health"), { signal: timeoutSignal(1500) });
     serverState = r.ok;
   } catch {
     serverState = false;
@@ -37,7 +66,7 @@ export interface HealthStatus {
 
 export async function health(): Promise<HealthStatus | null> {
   try {
-    const r = await fetch("/api/health", { signal: timeoutSignal(1500) });
+    const r = await fetch(apiUrl("/api/health"), { signal: timeoutSignal(1500) });
     if (!r.ok) return null;
     return (await r.json()) as HealthStatus;
   } catch {
@@ -82,11 +111,11 @@ const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 export async function saveOrder(o: OrderRecord): Promise<void> {
   const all = lsGet<OrderRecord[]>("fm_orders", []);
   lsSet("fm_orders", [o, ...all]);
-  await api("/api/orders", { method: "POST", body: JSON.stringify(o) });
+  await api(apiUrl("/api/orders"), { method: "POST", body: JSON.stringify(o) });
 }
 
 export async function listOrders(): Promise<OrderRecord[]> {
-  const remote = await api<OrderRecord[]>("/api/orders");
+  const remote = await api<OrderRecord[]>(apiUrl("/api/orders"));
   return remote ?? lsGet<OrderRecord[]>("fm_orders", []);
 }
 
@@ -98,11 +127,11 @@ export async function saveLead(l: LeadRecord): Promise<void> {
   if (i >= 0) all[i] = l;
   else all.unshift(l);
   lsSet("fm_leads", all);
-  await api("/api/leads", { method: "POST", body: JSON.stringify(l) });
+  await api(apiUrl("/api/leads"), { method: "POST", body: JSON.stringify(l) });
 }
 
 export async function listLeads(): Promise<LeadRecord[]> {
-  const remote = await api<LeadRecord[]>("/api/leads");
+  const remote = await api<LeadRecord[]>(apiUrl("/api/leads"));
   return remote ?? lsGet<LeadRecord[]>("fm_leads", []);
 }
 
@@ -126,7 +155,7 @@ export function newLead(owner: string, industry: string): LeadRecord {
 /* ── deals (closed sales + rep commission) ────────────────────────── */
 
 export async function listDeals(): Promise<DealRecord[]> {
-  const remote = await api<DealRecord[]>("/api/deals");
+  const remote = await api<DealRecord[]>(apiUrl("/api/deals"));
   return remote ?? lsGet<DealRecord[]>("fm_deals", []);
 }
 
@@ -152,7 +181,7 @@ function dealErrorText(code: string): string {
  *  as the server stored it, so the UI never shows numbers it didn't confirm. */
 export async function saveDeal(d: DealRecord): Promise<{ ok: boolean; deal?: DealRecord; error?: string }> {
   if (await serverUp()) {
-    const r = await api<{ ok: boolean; deal?: DealRecord; error?: string }>("/api/deals", {
+    const r = await api<{ ok: boolean; deal?: DealRecord; error?: string }>(apiUrl("/api/deals"), {
       method: "POST",
       body: JSON.stringify(d),
     });
@@ -229,7 +258,7 @@ export function dealProblem(input: Pick<NewDealInput, "business" | "kind" | "amo
 /* ── codes ────────────────────────────────────────────────────────── */
 
 export async function listCodes(): Promise<CodeRecord[]> {
-  const remote = await api<CodeRecord[]>("/api/codes");
+  const remote = await api<CodeRecord[]>(apiUrl("/api/codes"));
   return remote ?? lsGet<CodeRecord[]>("fm_codes", seedCodes());
 }
 
@@ -253,7 +282,7 @@ export async function addCode(kind: CodeRecord["kind"], value?: number, note?: s
   };
   const all = await listCodes();
   lsSet("fm_codes", [rec, ...all]);
-  await api("/api/codes", { method: "POST", body: JSON.stringify(rec) });
+  await api(apiUrl("/api/codes"), { method: "POST", body: JSON.stringify(rec) });
   return rec;
 }
 
@@ -262,7 +291,7 @@ export async function validateCode(code: string): Promise<CodeRecord | null> {
   if (!q) return null;
   if (await serverUp()) {
     try {
-      const r = await fetch(`/api/codes/validate?code=${encodeURIComponent(q)}`, { signal: timeoutSignal(2500) });
+      const r = await fetch(apiUrl(`/api/codes/validate?code=${encodeURIComponent(q)}`), { signal: timeoutSignal(2500) });
       if (r.ok) {
         const hit = (await r.json()) as CodeRecord | null;
         if (hit && hit.code) return hit;
@@ -291,7 +320,7 @@ export async function verifyApplication(code: string): Promise<VerifyResult> {
   if (!q) return { ok: false, error: "code-required" };
   // try server first — it's the source of truth
   try {
-    const r = await fetch(`/api/applications/verify?code=${encodeURIComponent(q)}`, { signal: timeoutSignal(3500) });
+    const r = await fetch(apiUrl(`/api/applications/verify?code=${encodeURIComponent(q)}`), { signal: timeoutSignal(3500) });
     if (r.ok) {
       const j = (await r.json()) as VerifyResult & { ok: boolean };
       if (j && typeof (j as any).valid === "boolean") return j as VerifyResult;
@@ -330,7 +359,7 @@ export async function verifyApplication(code: string): Promise<VerifyResult> {
 
 export async function createApplication(payload: Record<string, unknown>): Promise<{ ok: boolean; code?: string; application?: { code: string; name: string; email: string; createdAt: string; status: string }; error?: string; deduped?: boolean }> {
   try {
-    const r = await fetch("/api/applications", {
+    const r = await fetch(apiUrl("/api/applications"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
@@ -377,7 +406,7 @@ export async function recordTrainingAccess(code: string): Promise<{ ok: boolean;
   const q = String(code || "").trim();
   if (!q) return { ok: false, error: "code-required" };
   try {
-    const r = await fetch("/api/training/access", {
+    const r = await fetch(apiUrl("/api/training/access"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code: q }),
@@ -394,7 +423,7 @@ export async function fetchTrainingManifest(code: string): Promise<{ ok: boolean
   const q = String(code || "").trim();
   if (!q) return null;
   try {
-    const r = await fetch(`/api/training/manifest?code=${encodeURIComponent(q)}`, { signal: timeoutSignal(4000) });
+    const r = await fetch(apiUrl(`/api/training/manifest?code=${encodeURIComponent(q)}`), { signal: timeoutSignal(4000) });
     if (r.ok) return (await r.json()) as any;
   } catch {}
   // offline fallback
@@ -421,7 +450,7 @@ export async function fetchTrainingManifest(code: string): Promise<{ ok: boolean
 }
 
 export async function listApplications(): Promise<ApplicationRecord[]> {
-  const remote = await api<ApplicationRecord[]>("/api/applications");
+  const remote = await api<ApplicationRecord[]>(apiUrl("/api/applications"));
   return remote ?? lsGet<ApplicationRecord[]>("fm_applications", []);
 }
 
@@ -438,7 +467,7 @@ export async function login(
   user: string,
   pass: string
 ): Promise<{ ok: boolean; name?: string; role?: string; error?: string }> {
-  const remote = await api<{ ok: boolean; token?: string; name?: string; role?: string; error?: string }>("/api/login", {
+  const remote = await api<{ ok: boolean; token?: string; name?: string; role?: string; error?: string }>(apiUrl("/api/login"), {
     method: "POST",
     body: JSON.stringify({ user: String(user || "").trim(), pass }),
   });
@@ -467,7 +496,7 @@ export async function changePassword(
   if (!(await serverUp())) return { ok: false, error: "Staff server is offline — start it to change passwords." };
   try {
     const token = localStorage.getItem("fm_token") || "";
-    const r = await fetch("/api/change-password", {
+    const r = await fetch(apiUrl("/api/change-password"), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ current, next, user }),
@@ -480,7 +509,7 @@ export async function changePassword(
 }
 
 export async function listStaff(): Promise<{ user: string; name: string; role: string }[]> {
-  const remote = await api<{ user: string; name: string; role: string }[]>("/api/staff");
+  const remote = await api<{ user: string; name: string; role: string }[]>(apiUrl("/api/staff"));
   return remote ?? [];
 }
 
@@ -493,7 +522,7 @@ export async function validateSession(): Promise<boolean> {
   if (!token) return false;
   if (!(await serverUp())) return true;
   try {
-    const r = await fetch("/api/me", {
+    const r = await fetch(apiUrl("/api/me"), {
       headers: { authorization: `Bearer ${token}` },
       signal: timeoutSignal(2000),
     });
