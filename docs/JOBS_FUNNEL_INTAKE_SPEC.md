@@ -75,7 +75,8 @@ All CORS `*`, no auth for create/verify (the stamp *is* the key). List is owner-
     * **Daily Checklist & Pipeline Sheet** — `public/training/Daily-Checklist.pdf`
   * Bundle ZIP button — builds a ZIP client-side with `jszip` (falls back to opening the guide). Filename `Forge-Mode-Training-FM-APP-XXXXXX.zip`.
   * Modules preview + Next 48 hours + pricing truth footer.
-* Offline fallback: verifies against `localStorage["fm_applications"]` and `FM-APP-DEMO01` when the API is unreachable — so the demo never bricks.
+* Offline fallback: when the API is unreachable (network error or non-OK response, e.g. a static-only deploy), verifies against `localStorage["fm_applications"]`, `FM-APP-DEMO01`, and — last resort — any well-formed `FM-APP-[A-Z0-9]{4,10}` stamp (flagged `offline` in the UI). This matches the jobs site, which mints local stamps when the API is down, so a correctly shaped key never bricks the funnel. A reachable API is always authoritative: if it answers `valid:false`, that stands.
+* External API host (strict mode): the site can point at an API on another host — `?api=https://host` (remembered per browser), `localStorage["forge_api"]`, or build-time `VITE_FORGE_API`; default is same-origin. See `docs/API_HOSTING.md` for hosting the API on an always-on box (`scripts/install-service.sh` = one command).
 * Persists last valid code in `localStorage["fm_intake_code"]` so re-visit re-unlocks.
 
 ### Training bundle — `public/training/*.pdf`
@@ -109,7 +110,7 @@ const FORGE_API = (
   localStorage.getItem("forge_api") ||
   (location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? "http://localhost:8787"
-    : "https://forge-mode-website-development.vercel.app") // ← change if you use a custom domain
+    : "https://forge-mode-website-development-iv5rl97bb.vercel.app") // ← change if you use a custom domain
 );
 const FORGE_INTAKE = `${FORGE_API.replace(/\/$/, "")}/intake`;
 ```
@@ -127,11 +128,24 @@ If you put the main site on a custom domain (e.g. `https://forgemode.com`), chan
 
 ## 4. Operator checklist
 
-* [ ] Deploy `forge-mode-website-development` (Vercel auto-builds on push to `master` / `arena/...`). Verify `curl https://<origin>/api/applications/verify?code=FM-APP-DEMO01` → `{ valid: true }`.
-* [ ] Push the three updated HTML files to `forge-mode-jobs` `main` (or copy from `docs/jobs-patch/`). Verify `curl -X POST https://<origin>/api/applications -H content-type:application/json -d '{"name":"Test D","email":"test@forge.test"}'` then open `/intake?code=FM-APP-XXXXXX` in a private window.
-* [ ] Test demo path: `https://<origin>/intake?code=FM-APP-DEMO01` → training hub → “Download full bundle” → ZIP with 3 PDFs + README.
-* [ ] Staff Portal → log in `owner / start-tonight` → Intake tab → confirm new tester appears at top, trained count increments after downloads.
-* [ ] Update `FORGE_API` string if the main site gets a custom domain.
+Live origins (set by the Vercel GitHub integration — update here and in the three jobs-patch files if they change):
+
+* Main site: `https://forge-mode-website-development-iv5rl97bb.vercel.app`
+* Jobs site: `https://forge-mode-jobs-dfvz.vercel.app`
+
+**Heads-up — the Vercel deploy is static.** `vercel.json` builds the Vite SPA to `dist/`; `server/index.mjs` does **not** run on Vercel. Consequences, by design handled gracefully:
+
+* Jobs site `POST /api/applications` fails → it mints the stamp locally and continues (funnel never blocks). The FormSubmit email still arrives with `Application Stamp` + `Intake Link`, so the queue is visible in the inbox.
+* `/intake` can't reach the verify endpoint → accepts the demo key, cached keys, and any well-formed `FM-APP-XXXXXX` (marked *offline* in the UI). A reachable API is always authoritative — its `valid:false` is never softened.
+* For **strict** key checking and the Staff Portal → Intake tab, put the API on a public host (`node server/index.mjs` on any always-on box, or `npm start` on a machine with a public URL) and point `FORGE_API` in the three jobs files at it. One string, nothing else.
+
+Checklist:
+
+* [ ] Push the three files from `docs/jobs-patch/` to `forge-mode-jobs` (replace `index.html`, `thanks.html`, `partnering.html` verbatim) — the live jobs site still has the old pages with the placeholder `_next` URL.
+* [ ] Apply for a test: jobs form → thanks page shows a stamp → "Enter Sales Intake" lands on `/intake?code=FM-APP-...` → training hub unlocks → all three PDFs + ZIP download.
+* [ ] Test demo path: `https://forge-mode-website-development-iv5rl97bb.vercel.app/intake?code=FM-APP-DEMO01` → training hub → "Download full bundle" → ZIP with 3 PDFs + README.
+* [ ] If the API is deployed: `curl https://<api-origin>/api/applications/verify?code=FM-APP-DEMO01` → `{ valid: true }`, then Staff Portal → log in `owner / start-tonight` → Intake tab → tester appears at top, trained count increments after downloads.
+* [ ] Update `FORGE_API` string in the three jobs files if the main site gets a custom domain.
 * [ ] (Optional) Remove or keep the seed demo `FM-APP-DEMO01` in `server/data/applications.json` — it’s harmless for testing, strip before large public launch if you want zero demo codes in prod.
 
 ---

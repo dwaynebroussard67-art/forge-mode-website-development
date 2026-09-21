@@ -8,7 +8,7 @@ type VerifyState =
   | { status: "idle" }
   | { status: "verifying" }
   | { status: "invalid"; code: string }
-  | { status: "valid"; code: string; name: string; email: string; createdAt: string };
+  | { status: "valid"; code: string; name: string; email: string; createdAt: string; offline?: boolean };
 
 function normalizeCode(v: string) {
   return String(v || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -35,7 +35,7 @@ export default function SalesIntake() {
     const res = await verifyApplication(code);
     if ((res as any).valid) {
       const r = res as Extract<typeof res, { valid: true }>;
-      setState({ status: "valid", code: r.code, name: r.application.name, email: r.application.email, createdAt: r.application.createdAt });
+      setState({ status: "valid", code: r.code, name: r.application.name, email: r.application.email, createdAt: r.application.createdAt, offline: !!(r as any).offline });
       // fetch manifest and record access
       try {
         const m = await fetchTrainingManifest(r.code);
@@ -124,7 +124,7 @@ export default function SalesIntake() {
     }
   }
 
-  async function downloadFile(href: string, label: string) {
+  async function downloadFile(href: string, _label: string) {
     setDownloading(href);
     try {
       // record access first
@@ -286,7 +286,7 @@ export default function SalesIntake() {
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold text-white">3</span><span><strong className="text-white">“Who you’re partnering with”</strong> — belief, heart & soul, where we started. The human behind the shop.</span></li>
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">4</span><span><strong className="text-white">This intake</strong> — button appends <code className="font-mono text-white/90">?code=FM-APP-...</code> and lands here. Key verified → training.</span></li>
                 </ol>
-                <a href="https://dwaynebroussard67-art.github.io/forge-mode-jobs/" target="_blank" rel="noreferrer" className="btn-ember mt-6 w-full justify-center">
+                <a href="https://forge-mode-jobs-dfvz.vercel.app/" target="_blank" rel="noreferrer" className="btn-ember mt-6 w-full justify-center">
                   Open the jobs application <ExternalLink size={14} />
                 </a>
                 <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-white/60">Jobs site is static — API mint lives on this site</p>
@@ -311,7 +311,11 @@ export default function SalesIntake() {
                 <div>
                   <p className="mlabel ember flex items-center gap-2"><Download size={12} /> Sales Training — stamp {state.code}</p>
                   <h2 className="font-display mt-1 text-xl font-bold">Your private training bundle</h2>
-                  <p className="mt-1 text-xs text-muted">Verified for {state.email} — keep this link private. Re-entering with the same key works forever.</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {state.offline
+                      ? <>Stamp format verified for this browser — keep this link private. Re-entering with the same key works forever.</>
+                      : <>Verified for {state.email} — keep this link private. Re-entering with the same key works forever.</>}
+                  </p>
                 </div>
                 <button onClick={downloadBundle} disabled={downloading === "bundle"} className="btn-ember shrink-0">
                   {downloading === "bundle" ? <><Loader2 size={14} className="animate-spin" /> Building ZIP</> : <><Download size={14} /> Download full bundle (.zip)</>}

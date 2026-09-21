@@ -3,6 +3,7 @@ import { ShieldCheck, Zap, FileCheck, Activity, Download, Hammer, Sparkles, Aler
 import { runAudit, type AuditReport } from "../lib/sentinel";
 import { createManifest, embedManifestInHtml, extractManifest, type ProvenanceManifest } from "../lib/provenance";
 import { healSite } from "../lib/healer";
+import { apiUrl } from "../lib/store";
 import { getTemplate } from "../data/templates";
 import { generateContent } from "../lib/contentEngine";
 import type { Brief } from "../lib/types";
@@ -56,7 +57,7 @@ export default function Sentinel() {
       // Try server-side scan first if html present
       let serverReport: AuditReport | null = null;
       try {
-        const r = await fetch("/api/sentinel/scan", {
+        const r = await fetch(apiUrl("/api/sentinel/scan"), {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ html: htmlInput, url: urlInput || undefined }),
