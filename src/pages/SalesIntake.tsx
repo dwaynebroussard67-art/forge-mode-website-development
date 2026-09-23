@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, Download, KeyRound, Lock, ShieldCheck, Loader2, ExternalLink, FileText, Sparkles, Users, Phone, Mail, Clock, AlertCircle, BadgeCheck } from "lucide-react";
 import { SITE } from "../config/site";
 import { fetchTrainingManifest, recordTrainingAccess, verifyApplication } from "../lib/store";
+import { saveBlob } from "../lib/exporter";
 
 type VerifyState =
   | { status: "idle" }
@@ -21,6 +22,27 @@ export default function SalesIntake() {
   const [state, setState] = useState<VerifyState>({ status: "idle" });
   const [manifest, setManifest] = useState<null | { title: string; version: string; modules: number; downloads: { id: string; label: string; href: string; kind: string }[] }>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  async function runDownload(work: () => Promise<void>, candidate: string) {
+    setDownloadError(null);
+    setDownloading(candidate);
+    try {
+      await work();
+    } catch (err) {
+      setDownloadError("Download failed on this device — here’s a direct link instead (right-click / long-press → Save as).");
+      console.error("[training-download]", candidate, err);
+      // Drop back to a plain link navigation so the user still gets the file.
+      const a = document.createElement("a");
+      a.href = candidate;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setDownloading(null);
+    }
+  }
 
   const effectiveCode = useMemo(() => {
     if (state.status === "valid") return state.code;
@@ -84,12 +106,10 @@ export default function SalesIntake() {
 
   async function downloadBundle() {
     if (state.status !== "valid") return;
-    setDownloading("bundle");
-    try {
-      // Try to build a ZIP client-side with JSZip so the download works even offline
+    await runDownload(async () => {
+      // Build a ZIP client-side with JSZip so the download works even offline
       const JSZip = (await import("jszip")).default;
       const zip = new JSZip();
-      // Add a README inside the bundle that references the user's code
       zip.file("README.txt", `FORGE MODE — SALES TRAINING BUNDLE\nStamp: ${state.code}\nName: ${state.name}\n\nThis bundle was unlocked by your application stamp. Keep your code private.\n\nCONTENTS:\n- Forge-Mode-Sales-Training-Guide.pdf      (full 6-module guide)\n- Sales-Scripts-Cheatsheet.pdf              (one-page call script)\n- Daily-Checklist.pdf                       (print & check daily)\n\nIf PDFs fail to download individually, this ZIP is the canonical copy.\nOpen the guide first, then tape the cheatsheet to your wall.\n\nIf the price is right, we'll start tonight.\n— Forge Mode, Abbeville, LA | ${SITE.phone}\n`);
       // Fetch the three PDFs as blobs and add them if fetch succeeds
       const urls = [
@@ -97,59 +117,33 @@ export default function SalesIntake() {
         "/training/Sales-Scripts-Cheatsheet.pdf",
         "/training/Daily-Checklist.pdf",
       ];
-      for (const u of urls) {
-        try {
-          const r = await fetch(u);
-          if (r.ok) {
-            const buf = await r.arrayBuffer();
-            const name = u.split("/").pop() || "file.pdf";
-            zip.file(name, buf);
-          }
-        } catch {}
-      }
+      await Promise.all(urls.map(async (u) => {
+        const r = await fetch(u, { cache: "no-store" });
+        if (!r.ok) throw new Error(`failed to fetch ${u}: HTTP ${r.status}`);
+        const buf = await r.arrayBuffer();
+        if (buf.byteLength === 0) throw new Error(`empty file for ${u}`);
+        const name = u.split("/").pop() || "file.pdf";
+        zip.file(name, buf);
+      }));
       const blob = await zip.generateAsync({ type: "blob" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `Forge-Mode-Training-${state.code}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      saveBlob(blob, `Forge-Mode-Training-${state.code}.zip`);
       await recordTrainingAccess(state.code);
-    } catch {
-      // fallback: just download the guide
-      window.open("/training/Forge-Mode-Sales-Training-Guide.pdf", "_blank");
-    } finally {
-      setDownloading(null);
-    }
+    }, "/training/Forge-Mode-Sales-Training-Guide.pdf");
   }
 
   async function downloadFile(href: string, _label: string) {
-    setDownloading(href);
-    try {
+    await runDownload(async () => {
       // record access first
       if (state.status === "valid") await recordTrainingAccess(state.code);
-      // try to fetch and force download with stamp in filename
-      const r = await fetch(href);
-      if (r.ok) {
-        const blob = await r.blob();
-        const ext = href.endsWith(".pdf") ? "pdf" : href.split(".").pop() || "pdf";
-        const id = href.split("/").pop()?.replace(".pdf", "") || "training";
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `Forge-Mode-${id}-${state.status === "valid" ? state.code : "guide"}.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      } else {
-        window.open(href, "_blank");
-      }
-    } catch {
-      window.open(href, "_blank");
-    } finally {
-      setDownloading(null);
-    }
+      // fetch and force download with stamp in filename
+      const r = await fetch(href, { cache: "no-store" });
+      if (!r.ok) throw new Error(`failed to fetch ${href}: HTTP ${r.status}`);
+      const blob = await r.blob();
+      if (blob.size === 0) throw new Error(`empty file for ${href}`);
+      const ext = href.endsWith(".pdf") ? "pdf" : href.split(".").pop() || "pdf";
+      const id = href.split("/").pop()?.replace(".pdf", "") || "training";
+      saveBlob(blob, `Forge-Mode-${id}-${state.status === "valid" ? state.code : "guide"}.${ext}`);
+    }, href);
   }
 
   const demoCode = "FM-APP-DEMO01";
@@ -322,6 +316,21 @@ export default function SalesIntake() {
                 </button>
               </div>
 
+              {downloadError && (
+                <div className="border-b border-line bg-ember/10 px-6 py-4">
+                  <p className="flex items-start gap-2 text-sm text-ink">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0 text-ember" />
+                    <span>{downloadError}</span>
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a href="/training/Forge-Mode-Sales-Training-Guide.pdf" target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs">Open the Training Guide</a>
+                    <a href="/training/Sales-Scripts-Cheatsheet.pdf" target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs">Open the Cheatsheet</a>
+                    <a href="/training/Daily-Checklist.pdf" target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs">Open the Checklist</a>
+                  </div>
+                  <p className="mt-2 text-xs text-muted">Opening a PDF shows it in a new tab — use your browser's Save / Print → Save as PDF to keep a copy.</p>
+                </div>
+              )}
+
               <div className="grid gap-4 p-6 md:grid-cols-3">
                 {[
                   {
@@ -367,6 +376,18 @@ export default function SalesIntake() {
                     </button>
                     <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-widest text-muted">Stamp {state.code} logged on download</p>
                   </div>
+                ))}
+              </div>
+
+              <div className="mx-6 mb-6 grid gap-2 md:grid-cols-3">
+                {[
+                  { label: "Training Guide", href: "/training/Forge-Mode-Sales-Training-Guide.pdf" },
+                  { label: "Call Scripts Cheatsheet", href: "/training/Sales-Scripts-Cheatsheet.pdf" },
+                  { label: "Daily Checklist", href: "/training/Daily-Checklist.pdf" },
+                ].map((l) => (
+                  <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-muted no-underline transition-colors hover:border-ember hover:text-ink">
+                    Open {l.label} in a new tab <ExternalLink size={11} className="mb-0.5 inline" />
+                  </a>
                 ))}
               </div>
 

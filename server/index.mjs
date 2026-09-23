@@ -775,7 +775,14 @@ function serveStatic(req, res, urlPath) {
     res.writeHead(404);
     return res.end("not found");
   }
-  res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" });
+  // Training PDFs download instead of opening in a tab — some in-app
+  // browsers (Gmail, Instagram, …) refuse to save a PDF that renders
+  // inline, so force an attachment so the user actually gets the file.
+  let headers = { "content-type": MIME[path.extname(file)] || "application/octet-stream" };
+  if (/^\/training\/[^/]+\.pdf$/i.test(urlPath)) {
+    headers = { ...headers, "content-disposition": `attachment; filename="${path.basename(file)}"` };
+  }
+  res.writeHead(200, headers);
   res.end(fs.readFileSync(file));
 }
 

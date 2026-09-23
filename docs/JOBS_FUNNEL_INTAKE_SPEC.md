@@ -73,7 +73,10 @@ All CORS `*`, no auth for create/verify (the stamp *is* the key). List is owner-
     * **Sales Training Guide** — 6 modules, 7 pages — `public/training/Forge-Mode-Sales-Training-Guide.pdf`
     * **Call Scripts & Objection Cheatsheet** — `public/training/Sales-Scripts-Cheatsheet.pdf`
     * **Daily Checklist & Pipeline Sheet** — `public/training/Daily-Checklist.pdf`
-  * Bundle ZIP button — builds a ZIP client-side with `jszip` (falls back to opening the guide). Filename `Forge-Mode-Training-FM-APP-XXXXXX.zip`.
+  * Bundle ZIP button — builds a ZIP client-side with `jszip` containing a stamped `README.txt` + all three PDFs. All fetches are required to succeed: if any PDF can't be loaded the button shows a visible error with one-tap direct links to each PDF, so a failed download is never silent.
+* Every download path goes through `src/lib/exporter.ts` → `saveBlob`, which survives sandboxed `<iframe>` contexts (it hands blob/navigation to the top frame and delays `revokeObjectURL`), and never silently swallows a failure.
+* The training hub also always renders "Open in a new tab" links for the three PDFs, so every device — including iOS/in-app browsers that ignore the `download` attribute — can still open and save the materials.
+* `server/index.mjs` serves `/training/*.pdf` with `Content-Disposition: attachment` when the site runs behind the Node server, so direct PDF hits download instead of opening inline (which some in-app browsers refuse to save).
   * Modules preview + Next 48 hours + pricing truth footer.
 * Offline fallback: when the API is unreachable (network error or non-OK response, e.g. a static-only deploy), verifies against `localStorage["fm_applications"]`, `FM-APP-DEMO01`, and — last resort — any well-formed `FM-APP-[A-Z0-9]{4,10}` stamp (flagged `offline` in the UI). This matches the jobs site, which mints local stamps when the API is down, so a correctly shaped key never bricks the funnel. A reachable API is always authoritative: if it answers `valid:false`, that stands.
 * External API host (strict mode): the site can point at an API on another host — `?api=https://host` (remembered per browser), `localStorage["forge_api"]`, or build-time `VITE_FORGE_API`; default is same-origin. See `docs/API_HOSTING.md` for hosting the API on an always-on box (`scripts/install-service.sh` = one command).
