@@ -23,6 +23,9 @@ import {
   giftFor, saveGift, gifts, TRAINING_DAYS,
 } from "./training.mjs";
 import { buildSpecSite } from "./specSite.mjs";
+import {
+  runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView,
+} from "./pipeline.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -247,6 +250,44 @@ function findApplication(code) {
   seedOne("rep", "Demo Rep", "rep", "close-tonight", { promotedToRepAt: new Date().toISOString() });
   if (accounts.length !== before) saveUsers(accounts);
 }
+
+/* ── demo queue seed — first boot only, for the `rep` account, built
+ * through the real pipeline path (offline engine, deterministic) so
+ * the queue demos instantly in every state the rep can see.       */
+void (async () => {
+  try {
+    const existing = readJson("targets.json", []);
+    if (Array.isArray(existing) && existing.length > 0) return;
+    if (!findUser("rep")) return;
+    const mk = (entry, source) => newTarget("rep", entry, source);
+    const seeds = [
+      { t: mk({ businessName: "Coco's Barbershop", city: "Abbeville", industry: "barber", notes: "22 years in, Facebook page only, owner's son runs it", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
+      { t: mk({ businessName: "Maw Maw's Plate Lunch", city: "Abbeville", industry: "diner", notes: "Google listing with a phone number and nothing else", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
+      { t: mk({ businessName: "Boudreaux Auto Detail", city: "Kaplan", industry: "auto detail", notes: "posts before/afters in a Facebook group, books in comments", phone: "337-555-0147", owner: "Boudreaux", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "downloaded" },
+      { t: mk({ businessName: "Thibodeaux Family Dental", city: "Erath", industry: "dental", notes: "old site says under construction since 2009", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "no_contact" },
+      { t: mk({ businessName: "Guidroo's Lawn & Garden", city: "Maurice", industry: "lawn", notes: "trailer with a wrap, no web presence at all", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "queued" },
+    ];
+    const now = Date.now();
+    for (const { t, state } of seeds) {
+      if (state === "queued") continue; // stays queued so "run the pipeline" has work on first boot
+      const out = await buildTarget(t, { useModel: false });
+      Object.assign(t, out);
+      t.contactInfo = { owner: t.owner || "", phone: t.phone || "", email: t.email || "", address: t.address || "", verified: !!(t.phone || t.email) };
+      t.builtAt = new Date(now - (state === "no_contact" ? 50 : 3) * 60 * 60 * 1000).toISOString();
+      t.readyAt = t.builtAt;
+      t.status = state === "downloaded" ? "downloaded" : "ready";
+      if (state === "downloaded") t.downloadedAt = new Date(now - 2 * 60 * 60 * 1000).toISOString();
+      if (state === "no_contact") {
+        t.status = "no_contact";
+        t.rolledAt = new Date(now - 26 * 60 * 60 * 1000).toISOString();
+      }
+    }
+    writeJson("targets.json", seeds.map((s) => s.t));
+    console.log(`[pipeline] seeded ${seeds.length} demo targets for 'rep'`);
+  } catch (e) {
+    console.error("[pipeline] seed skipped:", e?.message || e);
+  }
+})();
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -1258,6 +1299,205 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, user: who.user, name: who.name, role: who.role, email: who.account?.email || "" });
     }
 
+    /* ── targets — the rep queue (dossier §4) ─────────────────────
+     * Reps see only what the dossier lets them see: ready rows show
+     * the business name + spec site and nothing else. Contact info
+     * and pitch notes leave the server only through the packet
+     * download, which is the rep's commitment moment.            */
+    if (p === "/api/targets" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const admin = isAdmin(who.role);
+      const rep = admin ? repParam || undefined : who.user; // admins can open any rep's queue
+      const list = readJson("targets.json", []);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((t) => (rep ? t.repId === rep : true))
+        .map((t) => queueView(t, { admin }))
+        .filter(Boolean)
+        .sort((a, b) => (b.readyAt || b.requestedAt || "").localeCompare(a.readyAt || a.requestedAt || ""));
+      return send(res, 200, rows);
+    }
+    if (p === "/api/targets" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const rec = await body(req);
+      const source = rec.source === "self_sourced" ? "self_sourced" : "auto";
+      const entries = Array.isArray(rec.entries) ? rec.entries.slice(0, 30) : [];
+      const clean = entries
+        .map((e) => ({ ...e, businessName: str(e?.businessName, 160) }))
+        .filter((e) => e.businessName);
+      if (!clean.length) return send(res, 400, { ok: false, error: "add-at-least-one-business" });
+      const repId = isAdmin(who.role) && rec.rep ? str(rec.rep, 60) : who.user;
+      const list = readJson("targets.json", []);
+      const out = Array.isArray(list) ? list : [];
+      const rows = clean.map((e) => newTarget(repId, e, source));
+      out.push(...rows);
+      writeJson("targets.json", out);
+      return send(res, 200, { ok: true, queued: rows.length, source });
+    }
+    if (p.startsWith("/api/targets/") && p.endsWith("/packet") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const id = decodeURIComponent(p.slice("/api/targets/".length, -"/packet".length));
+      const list = readJson("targets.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const t = arr.find((x) => x.id === id);
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (!["ready", "downloaded", "sold", "declined"].includes(t.status)) {
+        return send(res, 400, { ok: false, error: `not-ready-${t.status}` });
+      }
+      // the commitment moment — first pull writes downloaded_at and flips status
+      if (t.status === "ready") {
+        t.status = "downloaded";
+        t.downloadedAt = new Date().toISOString();
+        writeJson("targets.json", arr);
+      }
+      return send(res, 200, { ok: true, target: queueView(t, { admin: true }) });
+    }
+    if (p.startsWith("/api/targets/") && p.endsWith("/outcome") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const id = decodeURIComponent(p.slice("/api/targets/".length, -"/outcome".length));
+      const rec = await body(req);
+      const list = readJson("targets.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const t = arr.find((x) => x.id === id);
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (t.status !== "downloaded") return send(res, 400, { ok: false, error: "download-the-packet-first" });
+      if (rec.outcome !== "declined") return send(res, 400, { ok: false, error: "sold-happens-by-logging-the-sale" });
+      t.status = "declined";
+      t.outcomeLoggedAt = new Date().toISOString();
+      t.outcomeNote = str(rec.note, 500);
+      writeJson("targets.json", arr);
+      return send(res, 200, { ok: true, target: queueView(t, { admin: true }) });
+    }
+
+    /* ── the overnight pipeline ──────────────────────────────────── */
+    if (p === "/api/pipeline/run" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const run = await runPipeline({ trigger: "manual" });
+      return send(res, 200, { ok: true, ...run });
+    }
+    if (p === "/api/pipeline/status" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      return send(res, 200, pipelineStatus());
+    }
+
+    /* ── sales against targets (dossier §4: the sold outcome) ──────
+     * Creating the sale row IS the sold flag. The server recomputes
+     * the commission from pricing.json — the client's math is never
+     * trusted. Trainees may log sales too (field practice); a paid
+     * sale opens their training gate (Round 4 wires the payout).   */
+    if (p === "/api/sales" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const rep = isAdmin(who.role) ? repParam || undefined : who.user;
+      const list = readJson("sales.json", []);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((s) => (rep ? s.repId === rep : true))
+        .sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
+      return send(res, 200, rows);
+    }
+    if (p === "/api/sales" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const rec = await body(req);
+      const list = readJson("targets.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const t = arr.find((x) => x.id === str(rec.targetId, 40));
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (!["ready", "downloaded"].includes(t.status)) return send(res, 400, { ok: false, error: "target-already-" + t.status });
+      const amountRaw = Number(rec.amount);
+      const amount = Number.isFinite(amountRaw) ? round2(amountRaw) : 0;
+      const custom = rec.kind === "custom";
+      if (!(amount > 0)) return send(res, 400, { ok: false, error: "amount-required" });
+      if (amount > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "amount-unreasonable" });
+      if (custom && amount < PRICING.customBuildMinimum) return send(res, 400, { ok: false, error: `custom-minimum-${PRICING.customBuildMinimum}` });
+      const c = commissionFor(amount, truthy(rec.sameDay), custom);
+      const now = new Date().toISOString();
+      const sale = {
+        id: uid("S"),
+        repId: t.repId,
+        targetId: t.id,
+        business: t.businessName,
+        amount: c.amount,
+        kind: custom ? "custom" : "template",
+        pages: custom ? null : Math.trunc(Number(rec.pages)) || null,
+        sameDay: truthy(rec.sameDay),
+        subscriptionUpsell: truthy(rec.subscriptionUpsell),
+        commissionBase: c.base,
+        commissionBonus: c.bonus,
+        commissionTotal: c.total,
+        closedAt: now,
+        paidAt: null,
+        notes: str(rec.notes, 1000),
+      };
+      const sales = readJson("sales.json", []);
+      (Array.isArray(sales) ? sales : []).unshift(sale);
+      writeJson("sales.json", sales);
+      // the sale row flips the target — dossier §4, automatic
+      t.status = "sold";
+      t.outcomeLoggedAt = now;
+      t.outcomeNote = `sold — ${sale.id}`;
+      writeJson("targets.json", arr);
+      return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── team stats — the private capacity signal (dossier §4) ─────
+     * no_contact is D's private count of how much of a rep's daily
+     * queue actually gets worked. Not a strike, never rep-facing.  */
+    if (p === "/api/team/stats" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const targets = readJson("targets.json", []);
+      const tArr = Array.isArray(targets) ? targets : [];
+      const sales = readJson("sales.json", []);
+      const sArr = Array.isArray(sales) ? sales : [];
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const rows = users()
+        .filter((a) => a.role === "rep" || a.role === "trainee")
+        .map((a) => {
+          const mine = tArr.filter((t) => t.repId === a.user);
+          const recent = mine.filter((t) => t.readyAt && new Date(t.readyAt).getTime() >= weekAgo);
+          const sold = recent.filter((t) => t.status === "sold").length;
+          const declined = recent.filter((t) => t.status === "declined").length;
+          const noContact = recent.filter((t) => t.status === "no_contact").length;
+          const decided = sold + declined;
+          const mySales = sArr.filter((s) => s.repId === a.user);
+          return {
+            user: a.user,
+            targetsToday: mine.filter((t) => t.readyAt && new Date(t.readyAt).getTime() >= startOfDay.getTime()).length,
+            ready: mine.filter((t) => t.status === "ready").length,
+            downloaded: mine.filter((t) => t.status === "downloaded").length,
+            sold,
+            declined,
+            noContact,
+            engagement: decided + noContact > 0 ? Math.round((decided / (decided + noContact)) * 100) : null,
+            salesVolume: round2(mySales.reduce((s, x) => s + (Number(x.amount) || 0), 0)),
+            commissionTotal: round2(mySales.reduce((s, x) => s + (Number(x.commissionTotal) || 0), 0)),
+          };
+        });
+      return send(res, 200, rows);
+    }
+
     /* ── team — the key system (dossier §2, §8). Owner-only.
      * Approve-by-hand flow: D reviews the stamped application in the
      * Intake tab, creates the Trainee account here (one action), and
@@ -1417,4 +1657,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`forge api on :${PORT} — sentinel enabled`);
   startSentinelLoop();
+  startPipelineScheduler();
 });
