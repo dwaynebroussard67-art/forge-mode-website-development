@@ -14,6 +14,18 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DATA_DIR, SPEC_SITES_DIR, dataFile, readJson, writeJson, uid, validIso, str,
+  tierOf, isAdmin, isRepOrAbove, users, saveUsers, findUser, publicUser, hashPassword,
+} from "./db.mjs";
+import {
+  sortedModules, progressFor, setProgress, clearProgress, checkTrainingGate,
+  giftFor, saveGift, gifts, TRAINING_DAYS,
+} from "./training.mjs";
+import { buildSpecSite } from "./specSite.mjs";
+import {
+  runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView,
+} from "./pipeline.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -31,16 +43,6 @@ try {
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.FM_SERVER_SECRET || "forge-dev-secret-change-me";
-const dataFile = (n) => path.join(__dirname, "data", n);
-const readJson = (n, fb) => {
-  try {
-    return JSON.parse(fs.readFileSync(dataFile(n), "utf8"));
-  } catch {
-    return fb;
-  }
-};
-const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
-fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
 for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
 if (Array.isArray(readJson("applications.json", [])) && readJson("applications.json", []).length === 0) {
@@ -70,7 +72,7 @@ if (Array.isArray(readJson("applications.json", [])) && readJson("applications.j
  * The server re-runs the math on every deal it stores so a tampered
  * client can't book a $250 custom job or pay itself a bigger cut.     */
 const PRICING = (() => {
-  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, sameDayBonus: 50, traineeSiteValue: 250 };
+  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, sameDayBonus: 50, traineeSiteValue: 250, additionPagePrice: 75, additionFeaturePrice: 150 };
   try {
     return { ...fallback, ...JSON.parse(fs.readFileSync(path.join(ROOT, "src", "config", "pricing.json"), "utf8")) };
   } catch {
@@ -88,8 +90,6 @@ function commissionFor(amount, sameDay, custom) {
 /* Sanity ceiling on a single sale. Not a business cap — custom work has no
  * cap — just a guard against a typo'd extra zero or a garbage number. */
 const SALE_SANITY_MAX = 1_000_000;
-const str = (v, max) => String(v ?? "").trim().slice(0, max);
-const validIso = (v) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
 /* Boolean("false") is true in JS — only accept an actual yes. */
 const truthy = (v) => v === true || v === 1 || v === "true" || v === "1" || v === "yes";
 
@@ -142,9 +142,8 @@ function normalizeDeal(rec, who, existing) {
 function whoWithRole(req) {
   const who = checkToken(req);
   if (!who) return null;
-  const staff = readJson("staff.json", { accounts: [] });
-  const acct = (staff.accounts || []).find((a) => a.user === who.user);
-  return { ...who, role: acct?.role || "staff" };
+  const acct = findUser(who.user);
+  return { ...who, role: acct?.role || "staff", account: acct || null };
 }
 
 /* ── sales applications — gated intake (forge-mode-jobs → this site) ──
@@ -228,6 +227,67 @@ function findApplication(code) {
     ]);
   }
 }
+
+/* ── portal account seeds — the demo tier logins (dossier §2) ───────
+ * owner (D) exists already. Seed one trainee + one rep so every tier
+ * of the portal is demoable before D approves a real applicant.
+ * Fixed demo passwords, documented in README — change before launch. */
+{
+  const accounts = users();
+  const seedOne = (user, name, role, pass, extra = {}) => {
+    if (accounts.some((a) => a.user === user)) return;
+    const salt = crypto.randomBytes(16).toString("hex");
+    accounts.push({
+      user, name, role, salt, hash: hashPassword(pass, salt),
+      email: `${user}@forge-mode.test`,
+      createdAt: new Date().toISOString(),
+      approvedAt: new Date().toISOString(),
+      ...extra,
+    });
+  };
+  const before = accounts.length;
+  seedOne("trainee", "Demo Trainee", "trainee", "first-week");
+  seedOne("rep", "Demo Rep", "rep", "close-tonight", { promotedToRepAt: new Date().toISOString() });
+  if (accounts.length !== before) saveUsers(accounts);
+}
+
+/* ── demo queue seed — first boot only, for the `rep` account, built
+ * through the real pipeline path (offline engine, deterministic) so
+ * the queue demos instantly in every state the rep can see.       */
+void (async () => {
+  try {
+    const existing = readJson("targets.json", []);
+    if (Array.isArray(existing) && existing.length > 0) return;
+    if (!findUser("rep")) return;
+    const mk = (entry, source) => newTarget("rep", entry, source);
+    const seeds = [
+      { t: mk({ businessName: "Coco's Barbershop", city: "Abbeville", industry: "barber", notes: "22 years in, Facebook page only, owner's son runs it", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
+      { t: mk({ businessName: "Maw Maw's Plate Lunch", city: "Abbeville", industry: "diner", notes: "Google listing with a phone number and nothing else", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
+      { t: mk({ businessName: "Boudreaux Auto Detail", city: "Kaplan", industry: "auto detail", notes: "posts before/afters in a Facebook group, books in comments", phone: "337-555-0147", owner: "Boudreaux", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "downloaded" },
+      { t: mk({ businessName: "Thibodeaux Family Dental", city: "Erath", industry: "dental", notes: "old site says under construction since 2009", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "no_contact" },
+      { t: mk({ businessName: "Guidroo's Lawn & Garden", city: "Maurice", industry: "lawn", notes: "trailer with a wrap, no web presence at all", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "queued" },
+    ];
+    const now = Date.now();
+    for (const { t, state } of seeds) {
+      if (state === "queued") continue; // stays queued so "run the pipeline" has work on first boot
+      const out = await buildTarget(t, { useModel: false });
+      Object.assign(t, out);
+      t.contactInfo = { owner: t.owner || "", phone: t.phone || "", email: t.email || "", address: t.address || "", verified: !!(t.phone || t.email) };
+      t.builtAt = new Date(now - (state === "no_contact" ? 50 : 3) * 60 * 60 * 1000).toISOString();
+      t.readyAt = t.builtAt;
+      t.status = state === "downloaded" ? "downloaded" : "ready";
+      if (state === "downloaded") t.downloadedAt = new Date(now - 2 * 60 * 60 * 1000).toISOString();
+      if (state === "no_contact") {
+        t.status = "no_contact";
+        t.rolledAt = new Date(now - 26 * 60 * 60 * 1000).toISOString();
+      }
+    }
+    writeJson("targets.json", seeds.map((s) => s.t));
+    console.log(`[pipeline] seeded ${seeds.length} demo targets for 'rep'`);
+  } catch (e) {
+    console.error("[pipeline] seed skipped:", e?.message || e);
+  }
+})();
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -856,6 +916,214 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    /* ── training portal (dossier §5, §5a) — login-gated ───────────
+     * /api/training/* above (manifest/access) is the PUBLIC stamped
+     * intake for applicants; everything below is the 60-day portal
+     * behind a trainee/rep/admin key.                               */
+    if (p === "/api/training/state" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const acct = checkTrainingGate(who.account); // day-60 calendar trigger
+      const mods = sortedModules();
+      const progress = progressFor(who.user);
+      const done = new Set(progress.map((r) => r.moduleId));
+      return send(res, 200, {
+        modules: mods,
+        progress,
+        user: publicUser(acct),
+        counts: { total: mods.length, done: [...done].filter((id) => mods.some((m) => m.id === id)).length },
+        trainingDays: TRAINING_DAYS,
+      });
+    }
+    if (p === "/api/training/progress" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const rec = await body(req);
+      const mod = sortedModules().find((m) => m.id === String(rec.moduleId || ""));
+      if (!mod) return send(res, 404, { ok: false, error: "no-such-module" });
+      const note = str(rec.note, 2000);
+      if (mod.requiresNote && !note) return send(res, 400, { ok: false, error: "this-module-needs-a-checkin-note" });
+      setProgress(who.user, mod.id, note);
+      const acct = checkTrainingGate(who.account);
+      return send(res, 200, { ok: true, gateOpened: !!(acct && acct.trainingCompletedAt && !who.account?.trainingCompletedAt) });
+    }
+    if (p.startsWith("/api/training/progress/") && req.method === "DELETE") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const moduleId = decodeURIComponent(p.slice("/api/training/progress/".length));
+      const removed = clearProgress(who.user, moduleId);
+      return send(res, 200, { ok: removed });
+    }
+
+    /* training content — D edits the modules (dossier §2 admin powers) */
+    if (p === "/api/training/modules" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const title = str(rec.title, 160);
+      const content = str(rec.content, 20000);
+      if (!title || !content) return send(res, 400, { ok: false, error: "title-and-content-required" });
+      const rows = readJson("training_modules.json", []);
+      const list = Array.isArray(rows) ? rows : [];
+      const id = str(rec.id, 40) || `m-${crypto.randomBytes(3).toString("hex")}`;
+      const mod = {
+        id,
+        dayNumber: Math.max(1, Math.trunc(Number(rec.dayNumber)) || 1),
+        phase: ["foundation", "field", "capstone"].includes(rec.phase) ? rec.phase : "field",
+        order: Math.trunc(Number(rec.order)) || list.length + 1,
+        requiresNote: truthy(rec.requiresNote),
+        title,
+        summary: str(rec.summary, 240),
+        content,
+      };
+      const i = list.findIndex((m) => m.id === id);
+      if (i >= 0) list[i] = mod;
+      else list.push(mod);
+      writeJson("training_modules.json", list);
+      return send(res, 200, { ok: true, module: mod });
+    }
+    if (p.startsWith("/api/training/modules/") && req.method === "DELETE") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/training/modules/".length));
+      const rows = readJson("training_modules.json", []);
+      writeJson("training_modules.json", (Array.isArray(rows) ? rows : []).filter((m) => m.id !== id));
+      const prog = readJson("training_progress.json", []);
+      writeJson("training_progress.json", (Array.isArray(prog) ? prog : []).filter((r) => r.moduleId !== id));
+      return send(res, 200, { ok: true });
+    }
+
+    /* §5a — the end-of-training call + the gift site */
+    if (p === "/api/training/schedule-call" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const acct = who.account;
+      if (!acct || !acct.trainingCompletedAt) return send(res, 400, { ok: false, error: "finish-training-first" });
+      const rec = await body(req);
+      const at = validIso(rec.at);
+      if (!at) return send(res, 400, { ok: false, error: "pick-a-time" });
+      const accounts = users();
+      const hit = accounts.find((a) => a.user === acct.user);
+      hit.callScheduledAt = at;
+      hit.callNote = str(rec.note, 500);
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, user: publicUser(hit) });
+    }
+
+    /* the call decision — the actual promotion trigger (dossier §5a).
+     * D clicks Approve or Do Not Approve in the admin view. Nothing
+     * else flips role to rep.                                        */
+    if (p === "/api/team/call-decision" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const target = findUser(rec.user);
+      if (!target) return send(res, 404, { ok: false, error: "no-such-user" });
+      if (!target.trainingCompletedAt) return send(res, 400, { ok: false, error: "training-not-complete" });
+      const approve = truthy(rec.approve);
+      const accounts = users();
+      const hit = accounts.find((a) => a.user === target.user);
+      const note = str(rec.note, 1000);
+      if (approve) {
+        hit.role = "rep";
+        hit.promotedToRepAt = new Date().toISOString();
+        hit.notApprovedAt = null;
+        hit.callNote = note || hit.callNote;
+      } else {
+        hit.notApprovedAt = new Date().toISOString();
+        hit.callNote = note || hit.callNote;
+      }
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, user: publicUser(hit) });
+    }
+
+    if (p === "/api/training/gift" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      return send(res, 200, { gift: giftFor(who.user) });
+    }
+    if (p === "/api/training/gift" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const acct = who.account;
+      if (!acct || !acct.trainingCompletedAt) return send(res, 400, { ok: false, error: "finish-training-first" });
+      const rec = await body(req);
+      const name = str(rec.businessOrProjectName, 160);
+      if (!name) return send(res, 400, { ok: false, error: "name-required" });
+      const existing = giftFor(who.user);
+      if (existing && existing.builtAt) return send(res, 400, { ok: false, error: "already-built" });
+      const gift = {
+        id: existing?.id || uid("G"),
+        userId: who.user,
+        businessOrProjectName: name,
+        industry: str(rec.industry, 80),
+        notes: str(rec.notes, 2000),
+        specSiteUrl: "",
+        builtAt: null,
+        editorAccessGranted: false,
+        requestedAt: existing?.requestedAt || new Date().toISOString(),
+      };
+      // same intake as a target, minus the research step — built immediately
+      // so it exists to hand over on the call, not as a promise.
+      const built = await buildSpecSite({
+        id: `gift-${who.user}`,
+        businessName: name,
+        city: "",
+        industry: gift.industry,
+        notes: gift.notes,
+        words: gift.notes,
+      });
+      gift.specSiteUrl = built.url;
+      gift.builtAt = new Date().toISOString();
+      gift.editorAccessGranted = true;
+      saveGift(gift);
+      return send(res, 200, { ok: true, gift });
+    }
+    if (p === "/api/training/gift/rebuild" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const gift = gifts().find((g) => g.userId === str(rec.user, 60));
+      if (!gift) return send(res, 404, { ok: false, error: "no-gift-request" });
+      const built = await buildSpecSite({
+        id: `gift-${gift.userId}`,
+        businessName: gift.businessOrProjectName,
+        city: "",
+        industry: gift.industry,
+        notes: gift.notes,
+        words: gift.notes,
+      });
+      gift.specSiteUrl = built.url;
+      gift.builtAt = new Date().toISOString();
+      gift.editorAccessGranted = true;
+      saveGift(gift);
+      return send(res, 200, { ok: true, gift });
+    }
+
+    /* admin board — every trainee's progress, calls and gifts at a glance */
+    if (p === "/api/training/board" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const mods = sortedModules();
+      const sales = readJson("sales.json", []);
+      const rows = users()
+        .filter((a) => a.role === "trainee" || a.role === "rep")
+        .map((a) => ({
+          ...publicUser(a),
+          progressCount: progressFor(a.user).length,
+          moduleCount: mods.length,
+          salesCount: (Array.isArray(sales) ? sales : []).filter((s) => s.repId === a.user).length,
+          gift: giftFor(a.user),
+        }))
+        .sort((x, y) => (y.createdAt || "").localeCompare(x.createdAt || ""));
+      return send(res, 200, rows);
+    }
+
     /* deals — closed sales with rep commission (token-protected) */
     if (p === "/api/deals" || p.startsWith("/api/deals/")) {
       const who = whoWithRole(req);
@@ -1012,8 +1280,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/login" && req.method === "POST") {
       const { user, pass } = await body(req);
-      const staff = readJson("staff.json", { accounts: [] });
-      const acct = (staff.accounts || []).find((a) => a.user === String(user || "").trim().toLowerCase());
+      const acct = findUser(user);
       if (!acct) return send(res, 200, { ok: false, error: "Wrong username or password." });
       const test = crypto.pbkdf2Sync(String(pass ?? ""), acct.salt, 50000, 64, "sha512").toString("hex");
       if (!safeEqual(test, acct.hash)) return send(res, 200, { ok: false, error: "Wrong username or password." });
@@ -1027,21 +1294,463 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/me" && (req.method === "GET" || req.method === "POST")) {
-      const who = checkToken(req);
+      const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      const staff = readJson("staff.json", { accounts: [] });
-      const acct = (staff.accounts || []).find((a) => a.user === who.user);
-      return send(res, 200, { ok: true, user: who.user, name: who.name, role: acct?.role || "staff" });
+      return send(res, 200, { ok: true, user: who.user, name: who.name, role: who.role, email: who.account?.email || "" });
+    }
+
+    /* ── targets — the rep queue (dossier §4) ─────────────────────
+     * Reps see only what the dossier lets them see: ready rows show
+     * the business name + spec site and nothing else. Contact info
+     * and pitch notes leave the server only through the packet
+     * download, which is the rep's commitment moment.            */
+    if (p === "/api/targets" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const admin = isAdmin(who.role);
+      const rep = admin ? repParam || undefined : who.user; // admins can open any rep's queue; trainees see their own practice targets
+      const list = readJson("targets.json", []);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((t) => (rep ? t.repId === rep : true))
+        .map((t) => queueView(t, { admin }))
+        .filter(Boolean)
+        .sort((a, b) => (b.readyAt || b.requestedAt || "").localeCompare(a.readyAt || a.requestedAt || ""));
+      return send(res, 200, rows);
+    }
+    if (p === "/api/targets" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const rec = await body(req);
+      const source = rec.source === "self_sourced" ? "self_sourced" : "auto";
+      const entries = Array.isArray(rec.entries) ? rec.entries.slice(0, 30) : [];
+      const clean = entries
+        .map((e) => ({ ...e, businessName: str(e?.businessName, 160) }))
+        .filter((e) => e.businessName);
+      if (!clean.length) return send(res, 400, { ok: false, error: "add-at-least-one-business" });
+      const repId = isAdmin(who.role) && rec.rep ? str(rec.rep, 60) : who.user;
+      const list = readJson("targets.json", []);
+      const out = Array.isArray(list) ? list : [];
+      const rows = clean.map((e) => newTarget(repId, e, source));
+      out.push(...rows);
+      writeJson("targets.json", out);
+      return send(res, 200, { ok: true, queued: rows.length, source });
+    }
+    if (p.startsWith("/api/targets/") && p.endsWith("/packet") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
+      const id = decodeURIComponent(p.slice("/api/targets/".length, -"/packet".length));
+      const list = readJson("targets.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const t = arr.find((x) => x.id === id);
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (!["ready", "downloaded", "sold", "declined"].includes(t.status)) {
+        return send(res, 400, { ok: false, error: `not-ready-${t.status}` });
+      }
+      // the commitment moment — first pull writes downloaded_at and flips status
+      if (t.status === "ready") {
+        t.status = "downloaded";
+        t.downloadedAt = new Date().toISOString();
+        writeJson("targets.json", arr);
+      }
+      return send(res, 200, { ok: true, target: queueView(t, { admin: true }) });
+    }
+    if (p.startsWith("/api/targets/") && p.endsWith("/outcome") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
+      const id = decodeURIComponent(p.slice("/api/targets/".length, -"/outcome".length));
+      const rec = await body(req);
+      const list = readJson("targets.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const t = arr.find((x) => x.id === id);
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (t.status !== "downloaded") return send(res, 400, { ok: false, error: "download-the-packet-first" });
+      if (rec.outcome !== "declined") return send(res, 400, { ok: false, error: "sold-happens-by-logging-the-sale" });
+      t.status = "declined";
+      t.outcomeLoggedAt = new Date().toISOString();
+      t.outcomeNote = str(rec.note, 500);
+      writeJson("targets.json", arr);
+      return send(res, 200, { ok: true, target: queueView(t, { admin: true }) });
+    }
+
+    /* ── the overnight pipeline ──────────────────────────────────── */
+    if (p === "/api/pipeline/run" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const run = await runPipeline({ trigger: "manual" });
+      return send(res, 200, { ok: true, ...run });
+    }
+    if (p === "/api/pipeline/status" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      return send(res, 200, pipelineStatus());
+    }
+
+    /* ── sales against targets (dossier §4: the sold outcome) ──────
+     * Creating the sale row IS the sold flag. The server recomputes
+     * the commission from pricing.json — the client's math is never
+     * trusted. Trainees may log sales too (field practice); a paid
+     * sale opens their training gate (Round 4 wires the payout).   */
+    if (p === "/api/sales" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const rep = isAdmin(who.role) ? repParam || undefined : who.user;
+      const list = readJson("sales.json", []);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((s) => (rep ? s.repId === rep : true))
+        .sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
+      return send(res, 200, rows);
+    }
+    if (p === "/api/sales" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
+      const rec = await body(req);
+      const list = readJson("targets.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const t = arr.find((x) => x.id === str(rec.targetId, 40));
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      // trainees may only close their own field-practice targets (dossier §5);
+      // reps close their own; admins close for anyone
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (!["ready", "downloaded"].includes(t.status)) return send(res, 400, { ok: false, error: "target-already-" + t.status });
+      const amountRaw = Number(rec.amount);
+      const amount = Number.isFinite(amountRaw) ? round2(amountRaw) : 0;
+      const custom = rec.kind === "custom";
+      if (!(amount > 0)) return send(res, 400, { ok: false, error: "amount-required" });
+      if (amount > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "amount-unreasonable" });
+      if (custom && amount < PRICING.customBuildMinimum) return send(res, 400, { ok: false, error: `custom-minimum-${PRICING.customBuildMinimum}` });
+      const c = commissionFor(amount, truthy(rec.sameDay), custom);
+      const now = new Date().toISOString();
+      const sale = {
+        id: uid("S"),
+        repId: t.repId,
+        targetId: t.id,
+        business: t.businessName,
+        amount: c.amount,
+        kind: custom ? "custom" : "template",
+        pages: custom ? null : Math.trunc(Number(rec.pages)) || null,
+        sameDay: truthy(rec.sameDay),
+        subscriptionUpsell: truthy(rec.subscriptionUpsell),
+        commissionBase: c.base,
+        commissionBonus: c.bonus,
+        commissionTotal: c.total,
+        closedAt: now,
+        paidAt: null,
+        notes: str(rec.notes, 1000),
+      };
+      const sales = readJson("sales.json", []);
+      (Array.isArray(sales) ? sales : []).unshift(sale);
+      writeJson("sales.json", sales);
+      // the sale row flips the target — dossier §4, automatic
+      t.status = "sold";
+      t.outcomeLoggedAt = now;
+      t.outcomeNote = `sold — ${sale.id}`;
+      writeJson("targets.json", arr);
+      return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── sales payout wiring (dossier §10 Round 4) ──────────────────
+     * D flips a sale to paid when the money lands. A paid sale is
+     * also the "first verified sale" that opens a trainee's gate.  */
+    if (p.startsWith("/api/sales/") && p.endsWith("/paid") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/sales/".length, -"/paid".length));
+      const sales = readJson("sales.json", []);
+      const arr = Array.isArray(sales) ? sales : [];
+      const sale = arr.find((s) => s.id === id);
+      if (!sale) return send(res, 404, { ok: false, error: "no-such-sale" });
+      if (!sale.paidAt) {
+        sale.paidAt = new Date().toISOString();
+        writeJson("sales.json", arr);
+      }
+      checkTrainingGate(sale.repId); // first verified sale opens the gate
+      return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── additions — the upsell pipeline (dossier §6) ───────────────
+     * Same engine as the base sale: catalog prices auto-fill
+     * (page $75 / feature $150, 25% to the rep), custom goes to
+     * `quoted` until D or the rep prices it — no floor, no cap.
+     * Payment collects before building starts (payment_status=paid
+     * gates build_status=building), and shipping triggers the
+     * commission payout the same day.                            */
+    const ADDITION_TYPES = ["page", "feature", "custom"];
+    const additionCommission = (price) => round2(Math.max(0, Number(price) || 0) * PRICING.commissionRate);
+    const catalogPriceFor = (type) =>
+      type === "page" ? PRICING.additionPagePrice : type === "feature" ? PRICING.additionFeaturePrice : null;
+
+    if (p === "/api/additions" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const rep = isAdmin(who.role) ? repParam || undefined : who.user;
+      const list = readJson("additions.json", []);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((a) => (rep ? a.repId === rep : true))
+        .sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
+      return send(res, 200, rows);
+    }
+    if (p === "/api/additions" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const rec = await body(req);
+      const type = ADDITION_TYPES.includes(rec.type) ? rec.type : null;
+      const description = str(rec.description, 2000);
+      if (!type) return send(res, 400, { ok: false, error: "pick-a-type" });
+      if (!description) return send(res, 400, { ok: false, error: "describe-the-work" });
+      const sales = readJson("sales.json", []);
+      const sale = Array.isArray(sales) ? sales.find((s) => s.id === str(rec.saleId, 40)) : null;
+      if (rec.saleId && !sale) return send(res, 404, { ok: false, error: "no-such-sale" });
+      if (sale && !isAdmin(who.role) && sale.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-sale" });
+      const now = new Date().toISOString();
+      const price = catalogPriceFor(type); // custom → null until quoted
+      const addition = {
+        id: uid("A"),
+        repId: sale?.repId || who.user,
+        saleId: sale?.id || null,
+        business: sale?.business || str(rec.business, 160) || "—",
+        type,
+        description,
+        price,
+        commission: price == null ? null : additionCommission(price),
+        paymentStatus: "pending",
+        buildStatus: "quoted",
+        requestedAt: now,
+        paidAt: null,
+        shippedAt: null,
+        notes: str(rec.notes, 1000),
+      };
+      const list = readJson("additions.json", []);
+      (Array.isArray(list) ? list : []).unshift(addition);
+      writeJson("additions.json", list);
+      return send(res, 200, { ok: true, addition });
+    }
+    if (p.startsWith("/api/additions/") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/additions/".length));
+      const rec = await body(req);
+      const list = readJson("additions.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const a = arr.find((x) => x.id === id);
+      if (!a) return send(res, 404, { ok: false, error: "no-such-request" });
+      // pricing override — D's call on custom quotes (no floor, no cap)
+      if (rec.price != null) {
+        const price = round2(Number(rec.price));
+        if (!(price > 0) || price > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "price-unreasonable" });
+        a.price = price;
+        a.commission = additionCommission(price);
+      }
+      if (rec.paymentStatus === "paid" && a.paymentStatus !== "paid") {
+        a.paymentStatus = "paid";
+        a.paidAt = new Date().toISOString();
+      } else if (rec.paymentStatus === "pending") {
+        a.paymentStatus = "pending";
+        a.paidAt = null;
+      }
+      if (rec.buildStatus) {
+        if (!["quoted", "building", "shipped"].includes(rec.buildStatus)) return send(res, 400, { ok: false, error: "bad-build-status" });
+        // payment gates the build — no pay, no build (dossier §6)
+        if (rec.buildStatus === "building" && a.paymentStatus !== "paid") return send(res, 400, { ok: false, error: "collect-payment-first" });
+        if (rec.buildStatus === "shipped" && a.paymentStatus !== "paid") return send(res, 400, { ok: false, error: "collect-payment-first" });
+        a.buildStatus = rec.buildStatus;
+        if (rec.buildStatus === "shipped") a.shippedAt = new Date().toISOString(); // payout triggers same day
+      }
+      if (rec.notes != null) a.notes = str(rec.notes, 1000);
+      writeJson("additions.json", arr);
+      return send(res, 200, { ok: true, addition: a });
+    }
+    if (p.startsWith("/api/additions/") && req.method === "DELETE") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const id = decodeURIComponent(p.slice("/api/additions/".length));
+      const list = readJson("additions.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const a = arr.find((x) => x.id === id);
+      if (!a) return send(res, 404, { ok: false, error: "no-such-request" });
+      if (!isAdmin(who.role) && a.repId !== who.user) return send(res, 403, { ok: false, error: "not-yours" });
+      if (a.paymentStatus === "paid" || a.buildStatus !== "quoted") return send(res, 400, { ok: false, error: "already-in-motion" });
+      writeJson("additions.json", arr.filter((x) => x.id !== id));
+      return send(res, 200, { ok: true });
+    }
+
+    /* ── commissions — one ledger per rep (dossier §2, §7) ──────────
+     * Base sales + paid additions, pending vs paid, computed from the
+     * same pricing.json the whole shop runs on.                   */
+    if (p === "/api/commissions" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const sales = Array.isArray(readJson("sales.json", [])) ? readJson("sales.json", []) : [];
+      const additions = Array.isArray(readJson("additions.json", [])) ? readJson("additions.json", []) : [];
+      const reps = isAdmin(who.role)
+        ? (repParam ? [repParam] : [...new Set([...sales.map((s) => s.repId), ...additions.map((a) => a.repId)])].filter(Boolean))
+        : [who.user];
+      const out = reps.map((rep) => {
+        const mySales = sales.filter((s) => s.repId === rep).sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
+        const myAdditions = additions.filter((a) => a.repId === rep).sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
+        const sum = (xs, k) => round2(xs.reduce((s, x) => s + (Number(x[k]) || 0), 0));
+        const shippedAdditions = myAdditions.filter((a) => a.buildStatus === "shipped");
+        return {
+          rep,
+          sales: mySales,
+          additions: myAdditions,
+          totals: {
+            salesVolume: sum(mySales, "amount"),
+            salesCommission: sum(mySales, "commissionTotal"),
+            paidCommission: round2(
+              sum(mySales.filter((s) => s.paidAt), "commissionTotal") +
+                sum(shippedAdditions, "commission")
+            ),
+            pendingCommission: round2(
+              sum(mySales.filter((s) => !s.paidAt), "commissionTotal") +
+                sum(myAdditions.filter((a) => a.buildStatus !== "shipped" && a.commission != null), "commission")
+            ),
+            additionsCommission: sum(myAdditions.filter((a) => a.commission != null), "commission"),
+          },
+        };
+      });
+      return send(res, 200, out);
+    }
+
+    /* ── team stats — the private capacity signal (dossier §4) ─────
+     * no_contact is D's private count of how much of a rep's daily
+     * queue actually gets worked. Not a strike, never rep-facing.  */
+    if (p === "/api/team/stats" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const targets = readJson("targets.json", []);
+      const tArr = Array.isArray(targets) ? targets : [];
+      const sales = readJson("sales.json", []);
+      const sArr = Array.isArray(sales) ? sales : [];
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const rows = users()
+        .filter((a) => a.role === "rep" || a.role === "trainee")
+        .map((a) => {
+          const mine = tArr.filter((t) => t.repId === a.user);
+          const recent = mine.filter((t) => t.readyAt && new Date(t.readyAt).getTime() >= weekAgo);
+          const sold = recent.filter((t) => t.status === "sold").length;
+          const declined = recent.filter((t) => t.status === "declined").length;
+          const noContact = recent.filter((t) => t.status === "no_contact").length;
+          const decided = sold + declined;
+          const mySales = sArr.filter((s) => s.repId === a.user);
+          return {
+            user: a.user,
+            targetsToday: mine.filter((t) => t.readyAt && new Date(t.readyAt).getTime() >= startOfDay.getTime()).length,
+            ready: mine.filter((t) => t.status === "ready").length,
+            downloaded: mine.filter((t) => t.status === "downloaded").length,
+            sold,
+            declined,
+            noContact,
+            engagement: decided + noContact > 0 ? Math.round((decided / (decided + noContact)) * 100) : null,
+            salesVolume: round2(mySales.reduce((s, x) => s + (Number(x.amount) || 0), 0)),
+            commissionTotal: round2(mySales.reduce((s, x) => s + (Number(x.commissionTotal) || 0), 0)),
+          };
+        });
+      return send(res, 200, rows);
+    }
+
+    /* ── team — the key system (dossier §2, §8). Owner-only.
+     * Approve-by-hand flow: D reviews the stamped application in the
+     * Intake tab, creates the Trainee account here (one action), and
+     * sends the credentials himself — no email service is wired, the
+     * UI shows them once for copy/paste. No account exists for anyone
+     * D doesn't approve.                                               */
+    if (p === "/api/team" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const accounts = users()
+        .filter((a) => ["trainee", "rep", "owner", "staff"].includes(a.role))
+        .map((a) => publicUser(a))
+        .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+      return send(res, 200, accounts);
+    }
+    if (p === "/api/team" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const user = str(rec.user, 40).toLowerCase().replace(/[^a-z0-9._-]/g, "");
+      const name = str(rec.name, 120);
+      const role = ["trainee", "rep", "owner", "staff"].includes(rec.role) ? rec.role : "trainee";
+      const email = str(rec.email, 200).toLowerCase();
+      const pass = String(rec.pass || "");
+      if (!user || user.length < 3) return send(res, 400, { ok: false, error: "username-3-plus-chars" });
+      if (!name) return send(res, 400, { ok: false, error: "name-required" });
+      if (pass.length < 8) return send(res, 400, { ok: false, error: "password-8-plus-chars" });
+      const accounts = users();
+      if (accounts.some((a) => a.user === user)) return send(res, 400, { ok: false, error: "username-taken" });
+      const applicationCode = str(rec.applicationCode, 32).toUpperCase() || null;
+      const salt = crypto.randomBytes(16).toString("hex");
+      const now = new Date().toISOString();
+      accounts.push({
+        user, name, role, email, salt, hash: hashPassword(pass, salt),
+        createdAt: now,
+        approvedAt: now,
+        promotedToRepAt: role === "rep" ? now : null,
+        applicationCode,
+      });
+      saveUsers(accounts);
+      // link back to the stamped application, if it exists
+      if (applicationCode) {
+        const all = readJson("applications.json", []);
+        const idx = Array.isArray(all) ? all.findIndex((a) => String(a.code).toUpperCase() === applicationCode) : -1;
+        if (idx >= 0) {
+          all[idx].status = "onboarded";
+          all[idx].accountUser = user;
+          writeJson("applications.json", all);
+        }
+      }
+      return send(res, 200, { ok: true, account: publicUser(findUser(user)), credentials: { user, pass } });
+    }
+    if (p === "/api/team/role" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const target = findUser(rec.user);
+      if (!target) return send(res, 404, { ok: false, error: "no-such-user" });
+      const role = ["trainee", "rep", "owner", "staff"].includes(rec.role) ? rec.role : null;
+      if (!role) return send(res, 400, { ok: false, error: "bad-role" });
+      if (target.user === who.user && role !== "owner") return send(res, 400, { ok: false, error: "cannot-demote-self" });
+      const accounts = users();
+      const acct = accounts.find((a) => a.user === target.user);
+      acct.role = role;
+      if (role === "rep" && !acct.promotedToRepAt) acct.promotedToRepAt = new Date().toISOString();
+      if (role !== "rep") acct.promotedToRepAt = null;
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, account: publicUser(acct) });
     }
 
     /* owner-only: list staff accounts (no password hashes, ever) */
     if (p === "/api/staff" && req.method === "GET") {
       const who = checkToken(req);
       if (!who) return send(res, 401, { error: "auth" });
-      const staff = readJson("staff.json", { accounts: [] });
-      const me = (staff.accounts || []).find((a) => a.user === who.user);
-      if (!me || me.role !== "owner") return send(res, 403, { error: "owner-only" });
-      return send(res, 200, (staff.accounts || []).map((a) => ({ user: a.user, name: a.name, role: a.role || "staff" })));
+      const me = findUser(who.user);
+      if (!me || !isAdmin(me.role)) return send(res, 403, { error: "owner-only" });
+      return send(res, 200, users().map((a) => ({ user: a.user, name: a.name, role: a.role || "staff" })));
     }
 
     /* change password: anyone for themselves (current required),
@@ -1052,24 +1761,23 @@ const server = http.createServer(async (req, res) => {
       const rec = await body(req);
       const next = String(rec.next || "");
       if (next.length < 8) return send(res, 200, { ok: false, error: "New password needs at least 8 characters." });
-      const staff = readJson("staff.json", { accounts: [] });
-      const accounts = staff.accounts || [];
+      const accounts = users();
       const me = accounts.find((a) => a.user === who.user);
       if (!me) return send(res, 200, { ok: false, error: "Account not found." });
       let target = me;
       const otherUser = String(rec.user || "").trim().toLowerCase();
       if (otherUser && otherUser !== who.user) {
-        if (me.role !== "owner") return send(res, 200, { ok: false, error: "Only the owner can reset other accounts." });
+        if (!isAdmin(me.role)) return send(res, 200, { ok: false, error: "Only the owner can reset other accounts." });
         const found = accounts.find((a) => a.user === otherUser);
         if (!found) return send(res, 200, { ok: false, error: `No account named “${otherUser}”.` });
         target = found;
       } else {
-        const test = crypto.pbkdf2Sync(String(rec.current ?? ""), me.salt, 50000, 64, "sha512").toString("hex");
+        const test = hashPassword(rec.current ?? "", me.salt);
         if (!safeEqual(test, me.hash)) return send(res, 200, { ok: false, error: "Current password didn't match." });
       }
       target.salt = crypto.randomBytes(16).toString("hex");
-      target.hash = crypto.pbkdf2Sync(next, target.salt, 50000, 64, "sha512").toString("hex");
-      writeJson("staff.json", staff);
+      target.hash = hashPassword(next, target.salt);
+      saveUsers(accounts);
       return send(res, 200, { ok: true });
     }
 
@@ -1098,6 +1806,20 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    /* spec sites — public, self-contained files. A rep texts this link
+     * to the business owner on the call; the prospect sees the site,
+     * never the portal.                                               */
+    if (p.startsWith("/specs/") && req.method === "GET") {
+      const file = path.normalize(decodeURIComponent(p.slice("/specs/".length))).replace(/^([/\\])+/, "");
+      const full = path.join(SPEC_SITES_DIR, file);
+      if (full.startsWith(SPEC_SITES_DIR) && fs.existsSync(full) && fs.statSync(full).isFile()) {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        return res.end(fs.readFileSync(full));
+      }
+      res.writeHead(404, { "content-type": "text/html; charset=utf-8" });
+      return res.end("<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;text-align:center;padding:4rem'><h1>404 — no such spec site</h1><p>If the price is right, we start tonight.</p>");
+    }
+
     if (p.startsWith("/api/")) return send(res, 404, { error: "nope" });
     return serveStatic(req, res, url.pathname);
   } catch (e) {
@@ -1108,4 +1830,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`forge api on :${PORT} — sentinel enabled`);
   startSentinelLoop();
+  startPipelineScheduler();
 });

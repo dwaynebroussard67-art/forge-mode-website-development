@@ -52,7 +52,10 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | Offline population engine (fallback when no local model) | `src/lib/contentEngine.ts` |
 | Forge Mode DOM editor (click-to-edit anything in the preview, edits bake into export) | `Builder.tsx` + bridge in `renderSite.ts` |
 | Staff portal — pipeline, deals & pay, orders, codes | `src/pages/Admin.tsx` |
-| Pay structure + custom minimum (single source of truth) | `src/config/pricing.json` |
+| **Sales portal** — four-tier keys, 60-day training, rep queue, additions, commissions (see `docs/SALES_PIPELINE.md`) | `src/pages/Training.tsx`, `Queue.tsx`, `AddTarget.tsx`, `BuildRequest.tsx`, `Commissions.tsx` |
+| Overnight target pipeline — research → spec site → pitch notes, nightly | `server/pipeline.mjs`, `server/specSite.mjs` |
+| Training modules (60-day program, seeded from the playbook, D-editable) | `server/seed/trainingModules.mjs` |
+| Pay structure + custom minimum + addition catalog (single source of truth) | `src/config/pricing.json` |
 | Staff playbook (morning research / build / call & close) | `docs/ASSISTANT_PLAYBOOK.md`, rendered at `/playbook` |
 | API server — local model proxy, Stripe, staff auth, data | `server/index.mjs` |
 | One-command boot (site + API) | `scripts/dev.mjs` (`npm start`) |
@@ -80,8 +83,26 @@ Everything degrades gracefully without them (offline content engine, demo orders
 
 ## Staff logins (demo)
 
-`owner / start-tonight` · `assistant / research-call-close` — change before launch
+`owner / start-tonight` (admin) · `assistant / research-call-close` (admin-tier, legacy) ·
+`trainee / first-week` · `rep / close-tonight` — change before launch
 (see `server/README.md`).
+
+The **sales portal** (what an approved applicant's key opens):
+
+- `/training` — the 60-day program. Finishing it doesn't make a rep: it opens
+  the call with D, where the only Approve happens. Either way the trainee
+  keeps the $250+ gift site the engine builds for them.
+- `/queue` — the rep's daily call queue. Overnight the pipeline researched
+  and spec-built every business the rep queued; contact info stays hidden
+  until the rep pulls the packet (the commitment moment). Every pulled
+  target needs an outcome — sold (log the sale) or declined. Unworked
+  targets roll off quietly the next morning (a private capacity signal for
+  the owner, never a strike).
+- `/build-request` — paid additions on sold sites ($75 page / $150 feature /
+  custom quoted, 25% to the rep, payment before build, ship = payout).
+- `/commissions` — the rep's ledger; the owner flips lines to paid here.
+
+Full build note, defaults and env knobs: `docs/SALES_PIPELINE.md`.
 
 ## Imagery
 

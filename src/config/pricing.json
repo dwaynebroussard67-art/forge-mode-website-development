@@ -3,5 +3,7 @@
   "customBuildMinimum": 500,
   "commissionRate": 0.25,
   "sameDayBonus": 50,
-  "traineeSiteValue": 250
+  "traineeSiteValue": 250,
+  "additionPagePrice": 75,
+  "additionFeaturePrice": 150
 }

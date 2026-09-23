@@ -1,0 +1,447 @@
+/* ── Portal data layer — the sales pipeline + training portal client ──
+ * Talks to the same Forge API server as the staff portal (token in
+ * localStorage["fm_token"], base from store.ts). Every call returns
+ * parsed JSON or an { ok:false, error } shape — pages decide what to
+ * show. 401s throw Unauthorized so gates can bounce to the login.     */
+
+import { apiUrl } from "./store";
+
+/* ── types (mirror server shapes) ─────────────────────────────────── */
+
+export type Role = "trainee" | "rep" | "owner" | "staff";
+export const TIER: Record<string, number> = { trainee: 1, rep: 2, owner: 3, staff: 3 };
+export const tierOf = (role: string | undefined | null): number => TIER[role || ""] || 0;
+export const isAdmin = (role: string | undefined | null): boolean => tierOf(role) >= 3;
+
+export interface PortalUser {
+  user: string;
+  name: string;
+  role: Role;
+  email: string;
+  createdAt: string | null;
+  approvedAt: string | null;
+  trainingCompletedAt: string | null;
+  callScheduledAt: string | null;
+  callNote: string;
+  promotedToRepAt: string | null;
+  notApprovedAt: string | null;
+  applicationCode: string | null;
+}
+
+export interface TrainingModule {
+  id: string;
+  dayNumber: number;
+  phase: "foundation" | "field" | "capstone";
+  title: string;
+  summary: string;
+  content: string; // markdown
+  requiresNote: boolean;
+  order: number;
+}
+
+export interface ProgressRow {
+  userId: string;
+  moduleId: string;
+  completedAt: string;
+  note: string;
+}
+
+export interface GiftRecord {
+  id: string;
+  userId: string;
+  businessOrProjectName: string;
+  industry: string;
+  notes: string;
+  specSiteUrl: string;
+  builtAt: string | null;
+  editorAccessGranted: boolean;
+  requestedAt: string;
+}
+
+export type TargetStatus =
+  | "queued"
+  | "building"
+  | "ready"
+  | "downloaded"
+  | "sold"
+  | "declined"
+  | "no_contact";
+
+export interface TargetRecord {
+  id: string;
+  repId: string;
+  businessName: string;
+  city: string;
+  industry: string;
+  notes: string;
+  contactInfo: { owner: string; phone: string; email: string; address: string; verified: boolean } | null;
+  research: {
+    summary: string;
+    privatelyOwned: boolean;
+    established: boolean;
+    weakWebPresence: boolean;
+    webPresenceNotes: string;
+  } | null;
+  specSiteUrl: string;
+  pitchNotes: string;
+  source: "auto" | "self_sourced";
+  status: TargetStatus;
+  requestedAt: string;
+  builtAt: string | null;
+  readyAt: string | null;
+  downloadedAt: string | null;
+  outcomeLoggedAt: string | null;
+  /** admin-view fields — only present in admin queue responses */
+  rolledAt?: string | null;
+  outcomeNote?: string;
+  lastBuildError?: string | null;
+}
+
+export interface SaleRecord {
+  id: string;
+  repId: string;
+  targetId: string | null;
+  business: string;
+  amount: number;
+  kind: "template" | "custom";
+  pages: number | null;
+  sameDay: boolean;
+  subscriptionUpsell: boolean;
+  commissionBase: number;
+  commissionBonus: number;
+  commissionTotal: number;
+  closedAt: string;
+  paidAt: string | null;
+  notes: string;
+}
+
+export type AdditionType = "page" | "feature" | "custom";
+
+export interface AdditionRecord {
+  id: string;
+  repId: string;
+  saleId: string | null;
+  business: string;
+  type: AdditionType;
+  description: string;
+  price: number | null;
+  commission: number | null;
+  paymentStatus: "pending" | "paid";
+  buildStatus: "quoted" | "building" | "shipped";
+  requestedAt: string;
+  paidAt: string | null;
+  shippedAt: string | null;
+  notes: string;
+}
+
+export interface CommissionSummary {
+  rep: string;
+  sales: SaleRecord[];
+  additions: AdditionRecord[];
+  totals: {
+    salesVolume: number;
+    salesCommission: number;
+    paidCommission: number;
+    pendingCommission: number;
+    additionsCommission: number;
+  };
+}
+
+export interface TeamStats {
+  user: string;
+  targetsToday: number;
+  ready: number;
+  downloaded: number;
+  sold: number;
+  declined: number;
+  noContact: number;
+  engagement: number | null; // % of ready targets that got an outcome, private to D
+  salesVolume: number;
+  commissionTotal: number;
+}
+
+/* ── fetch wrapper ────────────────────────────────────────────────── */
+
+export class Unauthorized extends Error {
+  constructor() {
+    super("unauthorized");
+  }
+}
+
+async function portalFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = localStorage.getItem("fm_token") || "";
+  let r: Response;
+  try {
+    r = await fetch(apiUrl(path), {
+      ...init,
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(init?.headers || {}),
+      },
+      signal: init?.signal ?? AbortSignal.timeout(15000),
+    });
+  } catch {
+    throw new Error("offline");
+  }
+  if (r.status === 401) throw new Unauthorized();
+  try {
+    return (await r.json()) as T;
+  } catch {
+    throw new Error("bad-response");
+  }
+}
+
+const post = <T>(path: string, payload: unknown) =>
+  portalFetch<T>(path, { method: "POST", body: JSON.stringify(payload) });
+const del = <T>(path: string) => portalFetch<T>(path, { method: "DELETE" });
+
+/* ── session / me ─────────────────────────────────────────────────── */
+
+export async function portalMe(): Promise<PortalUser | null> {
+  try {
+    const j = await portalFetch<{ ok: boolean } & PortalUser>("/api/me");
+    return j?.ok ? j : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ── team (admin) ─────────────────────────────────────────────────── */
+
+export async function listTeam(): Promise<PortalUser[]> {
+  return portalFetch<PortalUser[]>("/api/team");
+}
+
+export interface CreateAccountInput {
+  user: string;
+  name: string;
+  role: Role;
+  email?: string;
+  pass: string;
+  applicationCode?: string;
+}
+
+export async function createAccount(
+  input: CreateAccountInput
+): Promise<{ ok: boolean; account?: PortalUser; credentials?: { user: string; pass: string }; error?: string }> {
+  return post("/api/team", input);
+}
+
+export async function setRole(user: string, role: Role): Promise<{ ok: boolean; error?: string }> {
+  return post("/api/team/role", { user, role });
+}
+
+export async function callDecision(
+  user: string,
+  approve: boolean,
+  note: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post("/api/team/call-decision", { user, approve, note });
+}
+
+export async function teamStats(): Promise<TeamStats[]> {
+  return portalFetch<TeamStats[]>("/api/team/stats");
+}
+
+/* ── training ─────────────────────────────────────────────────────── */
+
+export interface TrainingState {
+  modules: TrainingModule[];
+  progress: ProgressRow[];
+  user: PortalUser;
+  counts: { total: number; done: number };
+}
+
+export async function trainingState(): Promise<TrainingState> {
+  return portalFetch<TrainingState>("/api/training/state");
+}
+
+export async function completeModule(
+  moduleId: string,
+  note: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post("/api/training/progress", { moduleId, note });
+}
+
+export async function uncompleteModule(moduleId: string): Promise<{ ok: boolean; error?: string }> {
+  return del(`/api/training/progress/${encodeURIComponent(moduleId)}`);
+}
+
+export async function saveModule(
+  m: Partial<TrainingModule> & { id?: string }
+): Promise<{ ok: boolean; module?: TrainingModule; error?: string }> {
+  return post("/api/training/modules", m);
+}
+
+export async function deleteModule(id: string): Promise<{ ok: boolean; error?: string }> {
+  return del(`/api/training/modules/${encodeURIComponent(id)}`);
+}
+
+export async function scheduleCall(at: string, note: string): Promise<{ ok: boolean; error?: string }> {
+  return post("/api/training/schedule-call", { at, note });
+}
+
+export async function getGift(): Promise<{ gift: GiftRecord | null }> {
+  return portalFetch<{ gift: GiftRecord | null }>("/api/training/gift");
+}
+
+export async function requestGift(input: {
+  businessOrProjectName: string;
+  industry: string;
+  notes: string;
+}): Promise<{ ok: boolean; gift?: GiftRecord; error?: string }> {
+  return post("/api/training/gift", input);
+}
+
+export async function rebuildGift(user: string): Promise<{ ok: boolean; gift?: GiftRecord; error?: string }> {
+  return post("/api/training/gift/rebuild", { user });
+}
+
+export interface TraineeBoardRow extends PortalUser {
+  progressCount: number;
+  moduleCount: number;
+  salesCount: number;
+  gift: GiftRecord | null;
+}
+
+export async function trainingBoard(): Promise<TraineeBoardRow[]> {
+  return portalFetch<TraineeBoardRow[]>("/api/training/board");
+}
+
+/* ── targets ──────────────────────────────────────────────────────── */
+
+/** Reps see only what the dossier lets them see (ready + their own
+ *  outcomes); admins can pass ?rep= for anyone's full queue. */
+export async function listTargets(rep?: string): Promise<TargetRecord[]> {
+  const q = rep ? `?rep=${encodeURIComponent(rep)}` : "";
+  return portalFetch<TargetRecord[]>(`/api/targets${q}`);
+}
+
+export interface TargetEntryInput {
+  businessName: string;
+  city: string;
+  industry: string;
+  notes: string;
+  owner: string;
+  phone: string;
+  email: string;
+  privatelyOwned: boolean;
+  established: boolean;
+  weakWebPresence: boolean;
+}
+
+export async function queueTargets(
+  entries: TargetEntryInput[],
+  source: "auto" | "self_sourced"
+): Promise<{ ok: boolean; queued?: number; error?: string }> {
+  return post("/api/targets", { entries, source });
+}
+
+/** The commitment moment — pulls contact info + pitch notes, flips the
+ *  target to downloaded. Proof the rep engaged the target. */
+export async function downloadPacket(id: string): Promise<{ ok: boolean; target?: TargetRecord; error?: string }> {
+  return post(`/api/targets/${encodeURIComponent(id)}/packet`, {});
+}
+
+export async function logTargetOutcome(
+  id: string,
+  outcome: "declined",
+  note: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post(`/api/targets/${encodeURIComponent(id)}/outcome`, { outcome, note });
+}
+
+export async function runPipeline(): Promise<{
+  ok: boolean;
+  built?: number;
+  rolled?: number;
+  error?: string;
+}> {
+  return post("/api/pipeline/run", {});
+}
+
+export interface PipelineStatus {
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastRun: { at: string; trigger?: string; built: number; rolled: number; recovered?: number } | null;
+  queued: number;
+}
+
+export async function pipelineStatus(): Promise<PipelineStatus> {
+  return portalFetch<PipelineStatus>("/api/pipeline/status");
+}
+
+/* ── sales ────────────────────────────────────────────────────────── */
+
+export async function listSales(rep?: string): Promise<SaleRecord[]> {
+  const q = rep ? `?rep=${encodeURIComponent(rep)}` : "";
+  return portalFetch<SaleRecord[]>(`/api/sales${q}`);
+}
+
+export interface LogSaleInput {
+  targetId: string;
+  amount: number;
+  kind: "template" | "custom";
+  pages?: number;
+  sameDay: boolean;
+  subscriptionUpsell: boolean;
+  notes: string;
+}
+
+export async function logSale(
+  input: LogSaleInput
+): Promise<{ ok: boolean; sale?: SaleRecord; error?: string }> {
+  return post("/api/sales", input);
+}
+
+export async function markSalePaid(id: string): Promise<{ ok: boolean; error?: string }> {
+  return post(`/api/sales/${encodeURIComponent(id)}/paid`, {});
+}
+
+/* ── additions ────────────────────────────────────────────────────── */
+
+export async function listAdditions(rep?: string): Promise<AdditionRecord[]> {
+  const q = rep ? `?rep=${encodeURIComponent(rep)}` : "";
+  return portalFetch<AdditionRecord[]>(`/api/additions${q}`);
+}
+
+export interface CreateAdditionInput {
+  saleId?: string;
+  business: string;
+  type: AdditionType;
+  description: string;
+  suggestedPrice?: number;
+  notes?: string;
+}
+
+export async function createAddition(
+  input: CreateAdditionInput
+): Promise<{ ok: boolean; addition?: AdditionRecord; error?: string }> {
+  return post("/api/additions", input);
+}
+
+export interface AdditionPatch {
+  price?: number;
+  paymentStatus?: "pending" | "paid";
+  buildStatus?: "quoted" | "building" | "shipped";
+  notes?: string;
+}
+
+export async function updateAddition(
+  id: string,
+  patch: AdditionPatch
+): Promise<{ ok: boolean; addition?: AdditionRecord; error?: string }> {
+  return post(`/api/additions/${encodeURIComponent(id)}`, patch);
+}
+
+export async function cancelAddition(id: string): Promise<{ ok: boolean; error?: string }> {
+  return del(`/api/additions/${encodeURIComponent(id)}`);
+}
+
+/* ── commissions ──────────────────────────────────────────────────── */
+
+export async function commissions(rep?: string): Promise<CommissionSummary[]> {
+  const q = rep ? `?rep=${encodeURIComponent(rep)}` : "";
+  return portalFetch<CommissionSummary[]>(`/api/commissions${q}`);
+}

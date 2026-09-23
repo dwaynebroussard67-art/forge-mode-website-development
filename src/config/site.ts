@@ -90,3 +90,14 @@ export function commissionFor(amount: number, sameDay: boolean, custom = false):
 
 /** Minimum rep take-home on a custom sale: 25% of $500 = $125. */
 export const CUSTOM_MIN_COMMISSION = commissionFor(CUSTOM_MIN, false, true).base;
+
+/* ── Additions — the upsell catalog (dossier §6) ─────────────────────
+ * Fixed prices auto-fill; the rep's cut is the same 25% (page $18.75,
+ * feature $37.50). Custom work is quoted by D like a new project —
+ * no floor, no cap, same 25%.                                       */
+export const ADDITION_PAGE_PRICE = pricing.additionPagePrice;
+export const ADDITION_FEATURE_PRICE = pricing.additionFeaturePrice;
+export const ADDITION_CATALOG: { id: "page" | "feature"; label: string; price: number; blurb: string }[] = [
+  { id: "page", label: "New page", price: ADDITION_PAGE_PRICE, blurb: "A single new page on an existing site — gallery, menu, about the crew." },
+  { id: "feature", label: "New feature", price: ADDITION_FEATURE_PRICE, blurb: "Booking flow, contact forms, a second location section." },
+];

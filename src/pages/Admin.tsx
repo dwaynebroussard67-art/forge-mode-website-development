@@ -9,6 +9,9 @@ import {
   login, logout, newDeal, newLead, removeDeal, saveDeal, saveLead, sessionName, sessionRole, validateSession,
   type HealthStatus,
 } from "../lib/store";
+import { isAdmin } from "../lib/portal";
+import TeamTab from "./admin/TeamTab";
+import TrainingTab from "./admin/TrainingTab";
 import type { ApplicationRecord, CodeRecord, DealRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
 
@@ -30,7 +33,7 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"pipeline" | "deals" | "orders" | "codes" | "setup" | "intake">("pipeline");
+  const [tab, setTab] = useState<"pipeline" | "team" | "training" | "deals" | "orders" | "codes" | "setup" | "intake">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -198,6 +201,23 @@ export default function Admin() {
     );
   }
 
+  /* Route map (dossier §7): /admin is admin-tier only. Trainees and reps
+   * get a plain "not yours" screen instead of the staff portal.        */
+  if (!isAdmin(sessionRole())) {
+    return (
+      <div className="mx-auto max-w-lg px-5 pt-40 pb-24 text-center">
+        <p className="mlabel ember">Admin only</p>
+        <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight">This door is D's.</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          The staff portal is the admin tier. Your key opens training, the queue and commissions — not this.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <a href="/training" className="btn-ember">Back to your portal</a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-36">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -218,6 +238,8 @@ export default function Admin() {
         {(
           [
             ["pipeline", "Pipeline", <Users size={14} key="u" />],
+            ["team", "Team & keys", <KeyRound size={14} key="k2" />],
+            ["training", "Training", <Users size={14} key="u2" />],
             ["deals", "Deals & pay", <HandCoins size={14} key="d" />],
             ["orders", "Orders", <Package size={14} key="p" />],
             ["codes", "Codes", <Tags size={14} key="t" />],
@@ -237,6 +259,12 @@ export default function Admin() {
           </button>
         ))}
       </div>
+
+      {/* ── team & keys (dossier §2) ── */}
+      {tab === "team" && <TeamTab />}
+
+      {/* ── training content (dossier §2, §5) ── */}
+      {tab === "training" && <TrainingTab />}
 
       {/* ── pipeline ── */}
       {tab === "pipeline" && (
