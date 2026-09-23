@@ -22,7 +22,12 @@
       "hash": "b77f608b9a46665c75a4e1d8c343bc8c7e7d582c9d9fe4678fc225267fc3aec1403575623bbb6d36b8dd985bd79ed2ded01c690ed9a3b4b0b8cae78035584425",
       "email": "trainee@forge-mode.test",
       "createdAt": "2026-09-23T14:42:45.562Z",
-      "approvedAt": "2026-09-23T14:42:45.562Z"
+      "approvedAt": "2026-09-23T14:42:45.562Z",
+      "trainingCompletedAt": null,
+      "callScheduledAt": null,
+      "callNote": "",
+      "promotedToRepAt": null,
+      "notApprovedAt": null
     },
     {
       "user": "rep",

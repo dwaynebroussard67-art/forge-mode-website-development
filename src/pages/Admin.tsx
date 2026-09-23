@@ -11,6 +11,7 @@ import {
 } from "../lib/store";
 import { isAdmin } from "../lib/portal";
 import TeamTab from "./admin/TeamTab";
+import TrainingTab from "./admin/TrainingTab";
 import type { ApplicationRecord, CodeRecord, DealRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
 
@@ -32,7 +33,7 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"pipeline" | "team" | "deals" | "orders" | "codes" | "setup" | "intake">("pipeline");
+  const [tab, setTab] = useState<"pipeline" | "team" | "training" | "deals" | "orders" | "codes" | "setup" | "intake">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -238,6 +239,7 @@ export default function Admin() {
           [
             ["pipeline", "Pipeline", <Users size={14} key="u" />],
             ["team", "Team & keys", <KeyRound size={14} key="k2" />],
+            ["training", "Training", <Users size={14} key="u2" />],
             ["deals", "Deals & pay", <HandCoins size={14} key="d" />],
             ["orders", "Orders", <Package size={14} key="p" />],
             ["codes", "Codes", <Tags size={14} key="t" />],
@@ -260,6 +262,9 @@ export default function Admin() {
 
       {/* ── team & keys (dossier §2) ── */}
       {tab === "team" && <TeamTab />}
+
+      {/* ── training content (dossier §2, §5) ── */}
+      {tab === "training" && <TrainingTab />}
 
       {/* ── pipeline ── */}
       {tab === "pipeline" && (

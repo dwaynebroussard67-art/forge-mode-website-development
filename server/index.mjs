@@ -18,6 +18,11 @@ import {
   DATA_DIR, SPEC_SITES_DIR, dataFile, readJson, writeJson, uid, validIso, str,
   tierOf, isAdmin, isRepOrAbove, users, saveUsers, findUser, publicUser, hashPassword,
 } from "./db.mjs";
+import {
+  sortedModules, progressFor, setProgress, clearProgress, checkTrainingGate,
+  giftFor, saveGift, gifts, TRAINING_DAYS,
+} from "./training.mjs";
+import { buildSpecSite } from "./specSite.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -870,6 +875,214 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    /* ── training portal (dossier §5, §5a) — login-gated ───────────
+     * /api/training/* above (manifest/access) is the PUBLIC stamped
+     * intake for applicants; everything below is the 60-day portal
+     * behind a trainee/rep/admin key.                               */
+    if (p === "/api/training/state" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const acct = checkTrainingGate(who.account); // day-60 calendar trigger
+      const mods = sortedModules();
+      const progress = progressFor(who.user);
+      const done = new Set(progress.map((r) => r.moduleId));
+      return send(res, 200, {
+        modules: mods,
+        progress,
+        user: publicUser(acct),
+        counts: { total: mods.length, done: [...done].filter((id) => mods.some((m) => m.id === id)).length },
+        trainingDays: TRAINING_DAYS,
+      });
+    }
+    if (p === "/api/training/progress" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const rec = await body(req);
+      const mod = sortedModules().find((m) => m.id === String(rec.moduleId || ""));
+      if (!mod) return send(res, 404, { ok: false, error: "no-such-module" });
+      const note = str(rec.note, 2000);
+      if (mod.requiresNote && !note) return send(res, 400, { ok: false, error: "this-module-needs-a-checkin-note" });
+      setProgress(who.user, mod.id, note);
+      const acct = checkTrainingGate(who.account);
+      return send(res, 200, { ok: true, gateOpened: !!(acct && acct.trainingCompletedAt && !who.account?.trainingCompletedAt) });
+    }
+    if (p.startsWith("/api/training/progress/") && req.method === "DELETE") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const moduleId = decodeURIComponent(p.slice("/api/training/progress/".length));
+      const removed = clearProgress(who.user, moduleId);
+      return send(res, 200, { ok: removed });
+    }
+
+    /* training content — D edits the modules (dossier §2 admin powers) */
+    if (p === "/api/training/modules" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const title = str(rec.title, 160);
+      const content = str(rec.content, 20000);
+      if (!title || !content) return send(res, 400, { ok: false, error: "title-and-content-required" });
+      const rows = readJson("training_modules.json", []);
+      const list = Array.isArray(rows) ? rows : [];
+      const id = str(rec.id, 40) || `m-${crypto.randomBytes(3).toString("hex")}`;
+      const mod = {
+        id,
+        dayNumber: Math.max(1, Math.trunc(Number(rec.dayNumber)) || 1),
+        phase: ["foundation", "field", "capstone"].includes(rec.phase) ? rec.phase : "field",
+        order: Math.trunc(Number(rec.order)) || list.length + 1,
+        requiresNote: truthy(rec.requiresNote),
+        title,
+        summary: str(rec.summary, 240),
+        content,
+      };
+      const i = list.findIndex((m) => m.id === id);
+      if (i >= 0) list[i] = mod;
+      else list.push(mod);
+      writeJson("training_modules.json", list);
+      return send(res, 200, { ok: true, module: mod });
+    }
+    if (p.startsWith("/api/training/modules/") && req.method === "DELETE") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/training/modules/".length));
+      const rows = readJson("training_modules.json", []);
+      writeJson("training_modules.json", (Array.isArray(rows) ? rows : []).filter((m) => m.id !== id));
+      const prog = readJson("training_progress.json", []);
+      writeJson("training_progress.json", (Array.isArray(prog) ? prog : []).filter((r) => r.moduleId !== id));
+      return send(res, 200, { ok: true });
+    }
+
+    /* §5a — the end-of-training call + the gift site */
+    if (p === "/api/training/schedule-call" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const acct = who.account;
+      if (!acct || !acct.trainingCompletedAt) return send(res, 400, { ok: false, error: "finish-training-first" });
+      const rec = await body(req);
+      const at = validIso(rec.at);
+      if (!at) return send(res, 400, { ok: false, error: "pick-a-time" });
+      const accounts = users();
+      const hit = accounts.find((a) => a.user === acct.user);
+      hit.callScheduledAt = at;
+      hit.callNote = str(rec.note, 500);
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, user: publicUser(hit) });
+    }
+
+    /* the call decision — the actual promotion trigger (dossier §5a).
+     * D clicks Approve or Do Not Approve in the admin view. Nothing
+     * else flips role to rep.                                        */
+    if (p === "/api/team/call-decision" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const target = findUser(rec.user);
+      if (!target) return send(res, 404, { ok: false, error: "no-such-user" });
+      if (!target.trainingCompletedAt) return send(res, 400, { ok: false, error: "training-not-complete" });
+      const approve = truthy(rec.approve);
+      const accounts = users();
+      const hit = accounts.find((a) => a.user === target.user);
+      const note = str(rec.note, 1000);
+      if (approve) {
+        hit.role = "rep";
+        hit.promotedToRepAt = new Date().toISOString();
+        hit.notApprovedAt = null;
+        hit.callNote = note || hit.callNote;
+      } else {
+        hit.notApprovedAt = new Date().toISOString();
+        hit.callNote = note || hit.callNote;
+      }
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, user: publicUser(hit) });
+    }
+
+    if (p === "/api/training/gift" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      return send(res, 200, { gift: giftFor(who.user) });
+    }
+    if (p === "/api/training/gift" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      const acct = who.account;
+      if (!acct || !acct.trainingCompletedAt) return send(res, 400, { ok: false, error: "finish-training-first" });
+      const rec = await body(req);
+      const name = str(rec.businessOrProjectName, 160);
+      if (!name) return send(res, 400, { ok: false, error: "name-required" });
+      const existing = giftFor(who.user);
+      if (existing && existing.builtAt) return send(res, 400, { ok: false, error: "already-built" });
+      const gift = {
+        id: existing?.id || uid("G"),
+        userId: who.user,
+        businessOrProjectName: name,
+        industry: str(rec.industry, 80),
+        notes: str(rec.notes, 2000),
+        specSiteUrl: "",
+        builtAt: null,
+        editorAccessGranted: false,
+        requestedAt: existing?.requestedAt || new Date().toISOString(),
+      };
+      // same intake as a target, minus the research step — built immediately
+      // so it exists to hand over on the call, not as a promise.
+      const built = await buildSpecSite({
+        id: `gift-${who.user}`,
+        businessName: name,
+        city: "",
+        industry: gift.industry,
+        notes: gift.notes,
+        words: gift.notes,
+      });
+      gift.specSiteUrl = built.url;
+      gift.builtAt = new Date().toISOString();
+      gift.editorAccessGranted = true;
+      saveGift(gift);
+      return send(res, 200, { ok: true, gift });
+    }
+    if (p === "/api/training/gift/rebuild" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const gift = gifts().find((g) => g.userId === str(rec.user, 60));
+      if (!gift) return send(res, 404, { ok: false, error: "no-gift-request" });
+      const built = await buildSpecSite({
+        id: `gift-${gift.userId}`,
+        businessName: gift.businessOrProjectName,
+        city: "",
+        industry: gift.industry,
+        notes: gift.notes,
+        words: gift.notes,
+      });
+      gift.specSiteUrl = built.url;
+      gift.builtAt = new Date().toISOString();
+      gift.editorAccessGranted = true;
+      saveGift(gift);
+      return send(res, 200, { ok: true, gift });
+    }
+
+    /* admin board — every trainee's progress, calls and gifts at a glance */
+    if (p === "/api/training/board" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const mods = sortedModules();
+      const sales = readJson("sales.json", []);
+      const rows = users()
+        .filter((a) => a.role === "trainee" || a.role === "rep")
+        .map((a) => ({
+          ...publicUser(a),
+          progressCount: progressFor(a.user).length,
+          moduleCount: mods.length,
+          salesCount: (Array.isArray(sales) ? sales : []).filter((s) => s.repId === a.user).length,
+          gift: giftFor(a.user),
+        }))
+        .sort((x, y) => (y.createdAt || "").localeCompare(x.createdAt || ""));
+      return send(res, 200, rows);
+    }
+
     /* deals — closed sales with rep commission (token-protected) */
     if (p === "/api/deals" || p.startsWith("/api/deals/")) {
       const who = whoWithRole(req);
@@ -1178,6 +1391,20 @@ const server = http.createServer(async (req, res) => {
         writeJson(coll, all);
         return send(res, 200, { ok: true });
       }
+    }
+
+    /* spec sites — public, self-contained files. A rep texts this link
+     * to the business owner on the call; the prospect sees the site,
+     * never the portal.                                               */
+    if (p.startsWith("/specs/") && req.method === "GET") {
+      const file = path.normalize(decodeURIComponent(p.slice("/specs/".length))).replace(/^([/\\])+/, "");
+      const full = path.join(SPEC_SITES_DIR, file);
+      if (full.startsWith(SPEC_SITES_DIR) && fs.existsSync(full) && fs.statSync(full).isFile()) {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        return res.end(fs.readFileSync(full));
+      }
+      res.writeHead(404, { "content-type": "text/html; charset=utf-8" });
+      return res.end("<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;text-align:center;padding:4rem'><h1>404 — no such spec site</h1><p>If the price is right, we start tonight.</p>");
     }
 
     if (p.startsWith("/api/")) return send(res, 404, { error: "nope" });

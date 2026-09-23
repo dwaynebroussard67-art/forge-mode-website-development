@@ -17,3 +17,11 @@ dist-ssr/
 *.log
 npm-debug.log*
 
+server/data/targets.json
+server/data/sales.json
+server/data/additions.json
+server/data/training_modules.json
+server/data/training_progress.json
+server/data/gifts.json
+server/data/pipeline_runs.json
+server/data/spec-sites/

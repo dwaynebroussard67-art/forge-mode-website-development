@@ -28,6 +28,11 @@ export default defineConfig({
           });
         },
       },
+      // spec sites built by the overnight pipeline + gift builds are served by the API server
+      "/specs": {
+        target: "http://127.0.0.1:8787",
+        changeOrigin: true,
+      },
     },
   },
   preview: {

@@ -1,0 +1,679 @@
+/* Forge Mode spec-site engine (server side).
+ *
+ * One generator, two doors (dossier §4 + §5a):
+ *   - the overnight target pipeline builds a spec site per queued target
+ *   - the end-of-training gift site for a trainee
+ * Both render a single self-contained HTML file into
+ * server/data/spec-sites/, served publicly at /specs/<file> so a rep
+ * can text the link straight to the business owner.
+ *
+ * Population: the local model (FM_MODEL_URL) when configured, the
+ * deterministic offline engine otherwise — same contract as the Build
+ * Studio: the flow never blocks.                                       */
+import fs from "node:fs";
+import path from "node:path";
+import { SPEC_SITES_DIR } from "./db.mjs";
+
+/* ── industry themes (mirrors src/data/templates.ts) ──────────────── */
+const INDUSTRIES = {
+  barber: {
+    name: "Barbershop", image: "/images/ind-barber.jpg",
+    palette: { bg: "#101012", surface: "#1a1a1e", text: "#f4f1ea", muted: "#9a958a", accent: "#d8a24a", onAccent: "#141210", dark: "#0a0a0b", onDark: "#f4f1ea" },
+    fonts: ["Oswald", "Work Sans"],
+  },
+  diner: {
+    name: "Restaurant & Diner", image: "/images/ind-diner.jpg",
+    palette: { bg: "#fdf8f0", surface: "#ffffff", text: "#2b2118", muted: "#7a6a58", accent: "#c2451e", onAccent: "#fff8f0", dark: "#241a12", onDark: "#f8ead8" },
+    fonts: ["Alfa Slab One", "Nunito Sans"],
+  },
+  salon: {
+    name: "Salon & Beauty", image: "/images/ind-salon.jpg",
+    palette: { bg: "#faf6f2", surface: "#ffffff", text: "#332622", muted: "#8d7a72", accent: "#b76e79", onAccent: "#fff7f5", dark: "#241a18", onDark: "#f6ece8" },
+    fonts: ["Cormorant Garamond", "Jost"],
+  },
+  trades: {
+    name: "Contractors & Trades", image: "/images/ind-trades.jpg",
+    palette: { bg: "#f4f4f2", surface: "#ffffff", text: "#1c2026", muted: "#5c6470", accent: "#e8730c", onAccent: "#16130d", dark: "#161a20", onDark: "#eef1f5" },
+    fonts: ["Barlow Condensed", "Barlow"],
+  },
+  auto: {
+    name: "Auto Detail & Repair", image: "/images/ind-auto.jpg",
+    palette: { bg: "#0d0f12", surface: "#161a20", text: "#eef1f5", muted: "#8b94a1", accent: "#3aa6ff", onAccent: "#081018", dark: "#08090b", onDark: "#eef1f5" },
+    fonts: ["Rajdhani", "Inter"],
+  },
+  dental: {
+    name: "Dental & Medical", image: "/images/real/dentist-clinic.jpg",
+    palette: { bg: "#f6fafc", surface: "#ffffff", text: "#16303c", muted: "#5d7684", accent: "#0f8ba0", onAccent: "#f2fbfd", dark: "#0d2530", onDark: "#e6f4f8" },
+    fonts: ["Manrope", "Manrope"],
+  },
+  law: {
+    name: "Law Office", image: "/images/brand-craft.jpg",
+    palette: { bg: "#f7f4ee", surface: "#fffdf8", text: "#22201a", muted: "#6d675a", accent: "#7a5c2e", onAccent: "#fbf7ee", dark: "#191712", onDark: "#efe9dc" },
+    fonts: ["Playfair Display", "Source Sans 3"],
+  },
+  fitness: {
+    name: "Gym & Fitness", image: "/images/brand-studio.jpg",
+    palette: { bg: "#0e0e10", surface: "#18181c", text: "#f2f2f0", muted: "#96968f", accent: "#c8f31d", onAccent: "#151802", dark: "#09090a", onDark: "#f2f2f0" },
+    fonts: ["Anton", "Inter"],
+  },
+  bakery: {
+    name: "Bakery & Café", image: "/images/real/owners-at-counter.jpg",
+    palette: { bg: "#fbf5ec", surface: "#fffcf6", text: "#3c2a1a", muted: "#8a7360", accent: "#b3552e", onAccent: "#fff6ec", dark: "#2a1c10", onDark: "#f8ecd9" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  landscape: {
+    name: "Lawn & Landscaping", image: "/images/brand-ember.jpg",
+    palette: { bg: "#f4f7f0", surface: "#ffffff", text: "#1d2a1a", muted: "#5e6e58", accent: "#3e7d35", onAccent: "#f4faf0", dark: "#15200f", onDark: "#e9f2e2" },
+    fonts: ["Bitter", "Karla"],
+  },
+  church: {
+    name: "Church & Ministry", image: "/images/brand-editor.jpg",
+    palette: { bg: "#f8f6f1", surface: "#ffffff", text: "#2a2620", muted: "#776f60", accent: "#8a6d3b", onAccent: "#faf6ec", dark: "#1e1a14", onDark: "#efe9dc" },
+    fonts: ["Cormorant Garamond", "Karla"],
+  },
+  boutique: {
+    name: "Boutique & Retail", image: "/images/brand-studio.jpg",
+    palette: { bg: "#f9f6f4", surface: "#ffffff", text: "#26221f", muted: "#7c736c", accent: "#a04a3a", onAccent: "#fdf5f2", dark: "#1c1815", onDark: "#f2eae4" },
+    fonts: ["DM Serif Display", "Karla"],
+  },
+  generic: {
+    name: "Local Business", image: "/images/brand-craft.jpg",
+    palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
+    fonts: ["Sora", "Inter"],
+  },
+};
+
+const INDUSTRY_KEYWORDS = [
+  ["barber", ["barber", "fade", "groom", "shave"]],
+  ["diner", ["diner", "restaurant", "cafe", "café", "grill", "kitchen", "eat", "food", "plate", "bbq", "po boy", "poboy", "sandwich", "pizza", "taco"]],
+  ["salon", ["salon", "hair", "nail", "beauty", "lash", "stylist", "spa", "barber beauty", "wax"]],
+  ["trades", ["plumb", "electric", "roof", "hvac", "ac repair", "contractor", "construction", "build", "handyman", "paint", "weld", "fence", "concrete", "remodel"]],
+  ["auto", ["auto", "tire", "mechanic", "detail", "car", "body shop", "oil change", "tint", "muffler", "transmission"]],
+  ["dental", ["dental", "dentist", "orthodont", "tooth", "chiropract", "clinic", "medical", "physician", "family medicine", "pediatric", "optometr", "eye"]],
+  ["law", ["law", "attorney", "legal", "notary", "counsel", "justice", "paralegal"]],
+  ["fitness", ["gym", "fitness", "crossfit", "yoga", "pilates", "martial", "boxing", "training", "strength"]],
+  ["bakery", ["bakery", "bake", "donut", "doughnut", "cake", "pastry", "coffee", "brew", "creamery", "sno ball", "snoball"]],
+  ["landscape", ["lawn", "landscape", "landscaping", "mow", "tree", "garden", "nursery", "yard", "sod", "sprinkler", "outdoor"]],
+  ["church", ["church", "ministry", "chapel", "faith", "baptist", "catholic", "assembly", "gospel", "temple"]],
+  ["boutique", ["boutique", "thrift", "consign", "gift", "shop", "store", "clothing", "apparel", "furniture", "antique", "florist", "flower"]],
+];
+
+export function detectIndustry(businessName, hint) {
+  const hay = `${businessName || ""} ${hint || ""}`.toLowerCase();
+  for (const [id, words] of INDUSTRY_KEYWORDS) {
+    if (words.some((w) => hay.includes(w))) return id;
+  }
+  const named = Object.keys(INDUSTRIES).find((k) => hint && k === hint.toLowerCase().trim());
+  return named || "generic";
+}
+
+/* ── offline copy library (same voice as src/lib/contentEngine.ts) ── */
+const HOURS = [
+  { days: "Monday – Friday", time: "8:00 AM – 6:00 PM" },
+  { days: "Saturday", time: "8:00 AM – 2:00 PM" },
+  { days: "Sunday", time: "Closed" },
+];
+
+const COPY = {
+  barber: {
+    taglines: ["Walk in a stranger. Walk out family.", "Sharp lines. Clean fades. No appointments needed.", "The chair you can trust."],
+    services: [
+      { name: "Classic Cut", desc: "Scissor-and-clipper cut, hot-lather neckline and a style you can recreate at home.", price: "$25" },
+      { name: "Skin Fade", desc: "Tight, blended fade finished with a straight razor and cold towel.", price: "$30" },
+      { name: "Beard Sculpt", desc: "Line-up, shape and hot-towel finish with beard oil rubbed in.", price: "$18" },
+      { name: "Cut + Beard Combo", desc: "The full service — cut, beard sculpt, hot towel and a drink on us.", price: "$40" },
+      { name: "Kids Cut (12 & under)", desc: "Patient, careful cuts for the young ones.", price: "$20" },
+    ],
+    faqs: [
+      { q: "Do I need an appointment?", a: "Walk-ins are always welcome. If the chairs are busy, grab a number — we move fast." },
+      { q: "Do you cut kids' hair?", a: "Yes — ages 12 and under get a discounted cut and a lot of patience." },
+      { q: "Cash or card?", a: "Both, plus every major mobile wallet. Tips go straight to your barber." },
+    ],
+    testimonials: [
+      { name: "Marcus T.", text: "Same cut for twelve years. They know my head better than I do.", stars: 5 },
+      { name: "Dwayne L.", text: "Brought my son for his first real cut. They took their time and made it a moment.", stars: 5 },
+    ],
+    about: (n) => `${n} is a neighborhood barbershop in the old-school sense: good music, honest conversation and cuts done right the first time. Privately owned, locally rooted and built on repeat customers — most of the chairs have clients who've followed them for years.`,
+  },
+  diner: {
+    taglines: ["Cooked like we mean it.", "Your table's waiting.", "Real food, real early, real good."],
+    services: [
+      { name: "Breakfast All Day", desc: "Eggs, biscuits, grits and griddle favorites from open to close." },
+      { name: "Plate Lunches", desc: "Two sides, cornbread and a drink. On the table in ten minutes.", price: "from $9" },
+      { name: "Sunday Specials", desc: "Slow-cooked family plates that sell out by 1 PM. Come early." },
+      { name: "Pies & Desserts", desc: "Baked in-house every morning. Whole pies to-go for the holidays." },
+      { name: "Catering & Family Trays", desc: "Feed the crew, the church or the ball team. 24-hour notice." },
+    ],
+    faqs: [
+      { q: "Do you take orders to-go?", a: "Call it in and it'll be hot and bagged when you pull up." },
+      { q: "Can you feed a crowd?", a: "Family trays and full catering menus — call a day ahead and we'll sort portions together." },
+      { q: "Is there parking?", a: "Plenty, right out front — and the lot is lit for the early shift." },
+    ],
+    testimonials: [
+      { name: "Rhonda P.", text: "The plate lunch tastes like Sunday at grandma's, every single day.", stars: 5 },
+      { name: "Carl J.", text: "Coffee's hot, biscuits are taller than the cup, and they remember your order.", stars: 5 },
+    ],
+    about: (n) => `${n} is a family-owned kitchen that never learned to cut corners. We buy local when we can, bake every morning, and cook the recipes our regulars grew up on. If it's not good enough for our own table, it doesn't leave the pass.`,
+  },
+  salon: {
+    taglines: ["Leave looking like the plan.", "Booked, blessed & blow-dried.", "Your best-hair day, on purpose."],
+    services: [
+      { name: "Cut & Style", desc: "Consultation, precision cut and a finish you can recreate at home.", price: "$55+" },
+      { name: "Color & Gloss", desc: "Dimensional color, root melt or gloss with a bond-building treatment.", price: "$95+" },
+      { name: "Highlights / Balayage", desc: "Hand-painted or foiled, toned and finished with a style.", price: "$140+" },
+      { name: "Blowout Bar", desc: "Wash, blowout and hot-tool finish. In and out in 45 minutes.", price: "$45" },
+      { name: "Bridal & Event Updos", desc: "Trial included. We come early, you stay calm.", price: "$120+" },
+    ],
+    faqs: [
+      { q: "How do I book?", a: "Call or text the shop line and we'll match you with the right stylist for your hair and your budget." },
+      { q: "Do you take walk-ins?", a: "When a chair is open, yes — but appointments always come first." },
+      { q: "What products do you use?", a: "Professional lines only, and we'll tell you honestly what your hair needs (and doesn't)." },
+    ],
+    testimonials: [
+      { name: "Amber S.", text: "First color in years that I didn't 'fix' when I got home. They listen.", stars: 5 },
+      { name: "Kim R.", text: "The blowout survived a full week of Louisiana humidity. Sorcery.", stars: 5 },
+    ],
+    about: (n) => `${n} is a small, deliberate salon: a handful of chairs, stylists who keep educating, and a booking book that stays full because the work speaks. We don't rush hair, and we don't upsell — we just do the version of you that gets photographed.`,
+  },
+  trades: {
+    taglines: ["Done right. On time. In writing.", "The crew your neighbors recommend.", "Licensed, insured, and proud of it."],
+    services: [
+      { name: "Free On-Site Estimate", desc: "We walk the job, measure twice and put a straight number in your hand." },
+      { name: "Full Replacements", desc: "Tear-off to final walkthrough, with the site cleaner than we found it." },
+      { name: "Repairs & Leak Calls", desc: "Fast response for the stuff that can't wait until next month." },
+      { name: "Maintenance Plans", desc: "Seasonal checkups that catch small problems before they're invoices." },
+      { name: "Insurance & Storm Work", desc: "We document everything and meet your adjuster on-site." },
+    ],
+    faqs: [
+      { q: "Are you licensed and insured?", a: "Fully — and we'll hand you the paperwork before you sign anything. Verify us, we insist." },
+      { q: "Do you give written estimates?", a: "Always. The number we quote is the number in writing, with the scope attached." },
+      { q: "Do you clean up after the job?", a: "Magnets in the grass, brooms in the garage. You shouldn't be able to tell we were there — except for the work." },
+    ],
+    testimonials: [
+      { name: "Troy B.", text: "Quoted it Tuesday, done Thursday, and the yard was cleaner than when they pulled in.", stars: 5 },
+      { name: "Ms. Eleanor", text: "They climbed up, photographed everything, and sat with me through the insurance call. Class.", stars: 5 },
+    ],
+    about: (n) => `${n} is a privately owned, local crew — not a franchise, not a storm-chaser with a PO box. We've built this company on referrals, which means every job site is an advertisement. Licensed, insured, and accountable to a phone number that answers.`,
+  },
+  auto: {
+    taglines: ["Fixed right. Priced straight.", "Your car, better than you left it.", "The shop that tells you the truth."],
+    services: [
+      { name: "Full Detail", desc: "Inside, outside, engine bay — the car looks like the day you bought it.", price: "from $149" },
+      { name: "Oil Change & Service", desc: "Full-synthetic options, fluid top-off and a 21-point look-over.", price: "from $49" },
+      { name: "Diagnostics", desc: "Check-engine light on? We read it, explain it, and quote it in plain words.", price: "$40" },
+      { name: "Brakes & Tires", desc: "Pads, rotors, mount and balance — brands you've actually heard of." },
+      { name: "Paint Correction", desc: "Swirls, scratches and headlights brought back to showroom.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Do I need an appointment?", a: "Drop-ins work for most services; details book out about a week ahead." },
+      { q: "Can you give me a straight answer on what's wrong?", a: "That's the whole business model. We show you the part, explain the fix, and you decide." },
+      { q: "Do you warranty the work?", a: "Yes — in writing, and we honor it without a fight." },
+    ],
+    testimonials: [
+      { name: "Derrick W.", text: "They could have sold me a full brake job. They showed me the 40% pads left instead. Customer for life.", stars: 5 },
+      { name: "Angela M.", text: "My 10-year-old truck looks new inside. I keep opening the door just to look.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned shop where the owner's name is on the invoice and the warranty. No commission games, no mystery fees — just diagnosis, honest options and work that passes inspection the first time.`,
+  },
+  dental: {
+    taglines: ["Gentle. Honest. On time.", "New patients always welcome.", "The calm chair in town."],
+    services: [
+      { name: "Cleanings & Exams", desc: "Thorough, unhurried, and scheduled so you're seen on time.", price: "from $99" },
+      { name: "Fillings & Restorations", desc: "Tooth-colored work that matches — you'll forget which tooth it was." },
+      { name: "Whitening", desc: "Professional-strength brightening, supervised, sensitivity-safe.", price: "from $250" },
+      { name: "Crowns & Bridges", desc: "Digital scans where possible — less goop, better fit." },
+      { name: "Emergency Visits", desc: "In pain today? Call before noon and we'll work you in." },
+    ],
+    faqs: [
+      { q: "Are you taking new patients?", a: "Yes — families especially. First visits run long on purpose: we look at everything, together." },
+      { q: "Do you take my insurance?", a: "We work with most major plans and file for you. No insurance? Ask about the in-house plan." },
+      { q: "What if I'm nervous?", a: "Say so. We go slower, explain more, and never judge a gap in care." },
+    ],
+    testimonials: [
+      { name: "Patricia G.", text: "First dental visit in nine years. No lecture, no shame — just a plan and a clean bill.", stars: 5 },
+      { name: "Jordan F.", text: "In and out for a crown in one visit. The front desk even fought my insurance for me.", stars: 5 },
+    ],
+    about: (n) => `${n} is an independent, patient-first practice — the kind where the dentist remembers your kids' names and the front desk explains costs before anything happens. Modern equipment, old-fashioned bedside manner.`,
+  },
+  law: {
+    taglines: ["Counsel you can spell out loud.", "Straight answers, billed fairly.", "The handshake still means something."],
+    services: [
+      { name: "Consultations", desc: "A real conversation about your situation — you'll leave knowing your options.", price: "free / 30 min" },
+      { name: "Estate Planning", desc: "Wills, powers of attorney and successions, drafted in plain English." },
+      { name: "Family Law", desc: "Divorce, custody and support handled with discretion and steadiness." },
+      { name: "Property & Contracts", desc: "Closings, leases and agreements read line-by-line before you sign." },
+      { name: "Small Business Counsel", desc: "Local businesses get a lawyer who answers the phone." },
+    ],
+    faqs: [
+      { q: "What does a first meeting cost?", a: "The first thirty minutes are on us. You'll know exactly what representation would cost before you commit." },
+      { q: "Will I talk to the attorney or a case manager?", a: "The attorney. That's why the office is sized the way it is." },
+      { q: "How do you bill?", a: "Flat fees where the work is predictable, clear hourly rates where it isn't — always in writing, no surprises." },
+    ],
+    testimonials: [
+      { name: "R. Thibodeaux", text: "Explained my succession in ten minutes what two other offices couldn't in an hour.", stars: 5 },
+      { name: "Client of 15 years", text: "He's drafted every contract my business has ever signed. Picks up on the second ring.", stars: 5 },
+    ],
+    about: (n) => `${n} is an independent law office built on referrals and repeat clients. Straight talk, careful paperwork, and the conviction that a client who understands their options makes the best decisions.`,
+  },
+  fitness: {
+    taglines: ["Show up. We'll handle the rest.", "Strong is a habit.", "No mirrors-for-show. Just work."],
+    services: [
+      { name: "Monthly Membership", desc: "Full gym access, open 5 AM – 10 PM, no long-term contract.", price: "$35/mo" },
+      { name: "Personal Training", desc: "One-on-one programming that actually fits your schedule.", price: "$40/session" },
+      { name: "Group Classes", desc: "Strength, conditioning and mobility — capped so everyone gets coached.", price: "incl." },
+      { name: "Student / Senior Rates", desc: "The same iron, friendlier math.", price: "$25/mo" },
+      { name: "Day Pass", desc: "In town for work? Come lift.", price: "$10" },
+    ],
+    faqs: [
+      { q: "I've never lifted before — is this for me?", a: "Especially. Every membership starts with a walkthrough so you're never guessing at a rack." },
+      { q: "Is it crowded at 5 PM?", a: "It moves. And we cap classes so coaching stays coaching." },
+      { q: "Can I freeze my membership?", a: "Yes — hunting season, surgery, deployments. Tell us, we'll hold it." },
+    ],
+    testimonials: [
+      { name: "Blake D.", text: "Down 40 pounds and finally deadlifting my bodyweight. The 5 AM crew keeps you honest.", stars: 5 },
+      { name: "Susan H.", text: "62 and stronger than I was at 40. The coaches adapt everything to my knees.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned gym where the owner trains beside you. Real equipment, coaches who correct your form, and a membership that shows up for each other — inside the gym and out.`,
+  },
+  bakery: {
+    taglines: ["Baked this morning. Gone by noon.", "Butter first.", "The early line knows."],
+    services: [
+      { name: "Daily Breads", desc: "Sandwich loaves, French bread and rolls — out of the oven at 6 AM." },
+      { name: "Dozen Sweet", desc: "Glazed, cake, filled and the maple bacon ones that sell out first.", price: "$12/doz" },
+      { name: "Custom Cakes", desc: "Birthdays, weddings, graduations — order a week ahead, bring a photo.", price: "from $35" },
+      { name: "King Cakes", desc: "Season-worked dough, hand-braided, baby baked in (or boxed, your call)." },
+      { name: "Coffee & Café", desc: "Fresh pots all morning plus the good milk for the kids.", price: "$2" },
+    ],
+    faqs: [
+      { q: "What time do you sell out?", a: "Weekends by 11, weekdays by noon-ish. The early line knows what it knows." },
+      { q: "Do you take special orders?", a: "Yes — cakes, trays, and large bread orders with a few days' notice." },
+      { q: "Anything for the gluten-free?", a: "A rotating shelf, honestly labeled. Ask what came out today." },
+    ],
+    testimonials: [
+      { name: "Maw-maw Dot", text: "Their king cake is the one my family fights over every January.", stars: 5 },
+      { name: "Pastor Bill", text: "I order two dozen glazed every Sunday at 5:30 AM. They've never once missed.", stars: 5 },
+    ],
+    about: (n) => `${n} is a from-scratch bakery where the ovens start before the streetlights go off. Family recipes, real butter, and whatever the season demands — all sold the same day it's baked, because tomorrow there's more.`,
+  },
+  landscape: {
+    taglines: ["Yards people slow down for.", "Cut clean. Hauled off. Done.", "Your lawn, on a schedule you can set your watch to."],
+    services: [
+      { name: "Weekly Mowing", desc: "Cut, string-trim, blow, gone — same day every week.", price: "from $45/cut" },
+      { name: "Landscaping & Beds", desc: "Design, install and mulch that makes the front door proud." },
+      { name: "Tree & Shrub Work", desc: "Trimming, shaping and removals — insured and done right." },
+      { name: "Sod & Drainage", desc: "Bare spots and standing water, fixed at the root cause." },
+      { name: "Pressure Washing", desc: "Driveways, walks and siding back to their original color." },
+    ],
+    faqs: [
+      { q: "Do I need to be home?", a: "Nope. Gate unlocked, pets in, and we text a photo when we're done." },
+      { q: "What if it rains on my day?", a: "We slide you to the next dry day and tell you — you're never guessing." },
+      { q: "Can you do one-time cleanups?", a: "Yes — overgrown lots, move-outs, storm debris. Quote first, work after." },
+    ],
+    testimonials: [
+      { name: "Nathan C.", text: "Same crew, same day, every week for three years. My yard's the best on the street because of it.", stars: 5 },
+      { name: "The Broussards", text: "They re-did our beds and it looks like a magazine. Neighbors keep asking who did it.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned crew that treats every yard like it's the one across from the shop. Scheduled, insured, and careful with your gates, pets and flower beds — and gone before you get home from work.`,
+  },
+  church: {
+    taglines: ["Come as you are. Leave a little lighter.", "Small church. Loud hearts.", "Everybody's pew is here somewhere."],
+    services: [
+      { name: "Sunday Service", desc: "Every Sunday — coffee early, worship at the top, the Word after." },
+      { name: "Wednesday Bible Study", desc: "Smaller circle, deeper questions, nobody's rushing out." },
+      { name: "Youth & Children", desc: "Nursery through teens — background-checked, loved-on, safe." },
+      { name: "Community Meals", desc: "First Friday of the month. Free, open, seconds encouraged." },
+      { name: "Prayer & Care", desc: "Sick, grieving, or just heavy? Call the office — that's what it's for." },
+    ],
+    faqs: [
+      { q: "What should I wear?", a: "Whatever's clean. Seriously — jeans are the median around here." },
+      { q: "Will I be singled out as a visitor?", a: "You'll be welcomed, not spotlighted. No standing, no roll call." },
+      { q: "Is the building accessible?", a: "Yes — ramp entrance, accessible restrooms, and up-front seating for walkers and wheelchairs." },
+    ],
+    testimonials: [
+      { name: "A member", text: "We came for a funeral and stayed for everything else. This place carried us.", stars: 5 },
+      { name: "Young family", text: "Our kids run to the children's wing. That says more than any review could.", stars: 5 },
+    ],
+    about: (n) => `${n} is a congregation that leads with the welcome and follows with the work — meals, visits, and help that doesn't ask for a membership card first. Come once; you'll know by the parking lot whether it's home.`,
+  },
+  boutique: {
+    taglines: ["Found it here first.", "Small shop, sharp eye.", "The gift that looks like you thought longer."],
+    services: [
+      { name: "Curated Apparel", desc: "A rack, not a warehouse — every piece earned its hanger." },
+      { name: "Gifts & Home", desc: "Cards, candles and the kind of things people ask about at your house." },
+      { name: "Special Orders", desc: "Looking for a size, a monogram, a color? We'll hunt it down." },
+      { name: "Layaway", desc: "Hold it with a deposit, take it home paid-off. No fees, no fuss." },
+      { name: "Local Makers Wall", desc: "Stocked by neighbors — soaps, jellies, jewelry, woodwork." },
+    ],
+    faqs: [
+      { q: "What are your hours?", a: "Weekdays till 5, Saturdays till 2 — and we open the door early if you knock and we're there." },
+      { q: "Do you gift-wrap?", a: "Free, and we're actually good at it." },
+      { q: "Can I return it?", a: "14 days with tags, cash-back or exchange, your choice." },
+    ],
+    testimonials: [
+      { name: "Lynn D.", text: "I've bought four birthday gifts here this year and every one got a 'where did you FIND this.'", stars: 5 },
+      { name: "Amy T.", text: "They special-ordered my daughter's homecoming dress in three days. Three.", stars: 5 },
+    ],
+    about: (n) => `${n} is an independent shop run by someone who genuinely loves the merchandise. Carefully bought, kindly priced, and wrapped like it matters — because it does.`,
+  },
+  generic: {
+    taglines: ["Local. Owned. Good at it.", "The number to call first.", "Where the town goes."],
+    services: [
+      { name: "What We Do Best", desc: "The thing regulars drive past three competitors for." },
+      { name: "Consultations", desc: "Sit down with us first — the work is better when the plan is shared." },
+      { name: "Local Delivery", desc: "If you're inside the parish line, ask — we probably can." },
+      { name: "Group & Event Rates", desc: "Churches, teams and family reunions get honest math." },
+      { name: "Gift Cards", desc: "The easiest yes in town." },
+    ],
+    faqs: [
+      { q: "What are your hours?", a: "Weekdays 8–6, Saturdays 8–2. Special hours around the holidays — call ahead." },
+      { q: "Do you take cards?", a: "All major cards, mobile wallets, and checks from locals with ID." },
+      { q: "Can I get a quote first?", a: "Always — and it's the number you'll actually pay." },
+    ],
+    testimonials: [
+      { name: "A regular", text: "I keep coming back because they answer the phone, show up, and stand behind it.", stars: 5 },
+      { name: "New in town", text: "Asked a neighbor who to use. They said this place before I finished the question.", stars: 5 },
+    ],
+    about: (n) => `${n} is privately owned and proud of it — the kind of business where the person who answers the phone can actually make a decision. Honest work, fair prices, and a stake in the town it serves.`,
+  },
+};
+
+/* ── population ───────────────────────────────────────────────────── */
+function offlineContent(input) {
+  const key = detectIndustry(input.businessName, input.industry);
+  const copy = COPY[key] || COPY.generic;
+  const name = input.businessName;
+  const city = (input.city || "").trim();
+  const pick = (arr, i) => arr[i % arr.length];
+  const seed = name.length + key.length;
+  const about = copy.about(name);
+  const words = (input.words || "").trim();
+  return {
+    businessName: name,
+    industry: (INDUSTRIES[key] || INDUSTRIES.generic).name,
+    industryKey: key,
+    tagline: words ? words.slice(0, 80) : pick(copy.taglines, seed),
+    intro: words ? `${words}` : `${pick(copy.taglines, seed + 1).replace(/\.$/, "")} — that's ${name}${city ? `, ${city}` : ""}.`,
+    about: `${about} ${city ? `You'll find us in ${city} — walk in, call, or text; somebody answers.` : "Walk in, call, or text — somebody answers."}`.trim(),
+    address: input.address || "",
+    phone: input.phone || "",
+    email: input.email || "",
+    hours: HOURS,
+    services: copy.services.slice(0, 5),
+    testimonials: copy.testimonials,
+    faqs: copy.faqs,
+    city,
+    vibe: input.notes || "",
+    engine: "offline",
+  };
+}
+
+async function populateWithModel(prompt) {
+  const url = process.env.FM_MODEL_URL;
+  if (!url) return null;
+  const model = process.env.FM_MODEL_NAME || "local";
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0.8 }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const text = j?.choices?.[0]?.message?.content || "";
+    return JSON.parse(text.replace(/```json|```/g, "").trim());
+  } catch {
+    return null;
+  }
+}
+
+/** Build the populated content for a site. Model first, offline always. */
+export async function buildContent(input) {
+  const base = offlineContent(input);
+  if (!process.env.FM_MODEL_URL) return base;
+  const brief = {
+    businessName: input.businessName,
+    city: input.city,
+    industry: base.industry,
+    address: input.address,
+    phone: input.phone,
+    email: input.email,
+    ownerWords: input.words || "",
+    notes: input.notes || "",
+  };
+  const prompt = `You are the copy engine inside Forge Mode, a website builder for small local businesses.
+Given a short brief, return ONLY valid JSON matching this exact shape (no markdown, no commentary):
+{"businessName":"","tagline":"","intro":"","about":"","hours":[{"days":"","time":""}],"services":[{"name":"","desc":"","price":""}],"testimonials":[{"name":"","text":"","stars":5}],"faqs":[{"q":"","a":""}]}
+Rules: use the brief's own words wherever given; keep the voice human, local and warm — never corporate; 5 services, 2 testimonials, 3 faqs; never invent a specific year founded, award, or license number; prices optional, "quote" is a fine price.
+BRIEF: ${JSON.stringify(brief)}`;
+  const enriched = await populateWithModel(prompt);
+  if (!enriched || !enriched.businessName) return base;
+  return {
+    ...base,
+    businessName: String(enriched.businessName).slice(0, 80) || base.businessName,
+    tagline: String(enriched.tagline || base.tagline).slice(0, 120),
+    intro: String(enriched.intro || base.intro).slice(0, 400),
+    about: String(enriched.about || base.about).slice(0, 1200),
+    hours: Array.isArray(enriched.hours) && enriched.hours.length ? enriched.hours.slice(0, 5) : base.hours,
+    services: Array.isArray(enriched.services) && enriched.services.length
+      ? enriched.services.slice(0, 6).map((s) => ({ name: String(s.name || "").slice(0, 60), desc: String(s.desc || "").slice(0, 240), price: s.price ? String(s.price).slice(0, 20) : "" }))
+      : base.services,
+    testimonials: Array.isArray(enriched.testimonials) && enriched.testimonials.length
+      ? enriched.testimonials.slice(0, 3).map((t) => ({ name: String(t.name || "A local customer").slice(0, 60), text: String(t.text || "").slice(0, 400), stars: Number(t.stars) || 5 }))
+      : base.testimonials,
+    faqs: Array.isArray(enriched.faqs) && enriched.faqs.length
+      ? enriched.faqs.slice(0, 4).map((f) => ({ q: String(f.q || "").slice(0, 160), a: String(f.a || "").slice(0, 500) }))
+      : base.faqs,
+    engine: `local-model:${process.env.FM_MODEL_NAME || "local"}`,
+  };
+}
+
+/* ── the single-file spec site ────────────────────────────────────── */
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function renderSpecSite(content, industryKey) {
+  const theme = INDUSTRIES[industryKey] || INDUSTRIES.generic;
+  const p = theme.palette;
+  const [displayFont, bodyFont] = theme.fonts;
+  const stars = (n) => "★".repeat(Math.max(1, Math.min(5, Number(n) || 5)));
+  const services = content.services.map(
+    (s) => `<article class="card">
+      <h3>${esc(s.name)}</h3>
+      <p>${esc(s.desc)}</p>
+      ${s.price ? `<p class="price">${esc(s.price)}</p>` : ""}
+    </article>`
+  ).join("\n");
+  const faqs = content.faqs.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n");
+  const quotes = content.testimonials.map(
+    (t) => `<figure class="quote"><blockquote>“${esc(t.text)}”</blockquote><figcaption>${stars(t.stars)} — ${esc(t.name)}</figcaption></figure>`
+  ).join("\n");
+  const hours = (content.hours || []).map((h) => `<tr><td>${esc(h.days)}</td><td>${esc(h.time)}</td></tr>`).join("\n");
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(content.businessName)} — ${esc(content.industry)}${content.city ? ` in ${esc(content.city)}` : ""}</title>
+<meta name="description" content="${esc(content.tagline)}">
+<meta property="og:title" content="${esc(content.businessName)}">
+<meta property="og:description" content="${esc(content.tagline)}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=${encodeURIComponent(displayFont).replace(/%20/g, "+")}:wght@500;700;900&family=${encodeURIComponent(bodyFont).replace(/%20/g, "+")}:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:${p.bg};--surface:${p.surface};--text:${p.text};--muted:${p.muted};--accent:${p.accent};--on-accent:${p.onAccent};--dark:${p.dark};--on-dark:${p.onDark}}
+*{margin:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:"${bodyFont}",system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"${displayFont}",Georgia,serif;line-height:1.1}
+a{color:var(--accent)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid color-mix(in srgb,var(--muted) 30%,transparent)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;padding-top:14px;padding-bottom:14px}
+.brand{font-family:"${displayFont}",serif;font-weight:900;font-size:1.25rem;letter-spacing:.02em;text-decoration:none;color:var(--text)}
+.brand span{color:var(--accent)}
+nav{display:flex;gap:22px}
+nav a{font-size:.85rem;text-decoration:none;color:var(--muted);font-weight:600}
+nav a:hover{color:var(--accent)}
+.hero{background:linear-gradient(160deg,var(--dark),color-mix(in srgb,var(--dark) 55%,var(--accent)) 190%);color:var(--on-dark);padding:96px 0 88px;text-align:center}
+.hero .kicker{font-size:.75rem;letter-spacing:.28em;text-transform:uppercase;color:color-mix(in srgb,var(--on-dark) 65%,var(--accent));font-weight:700}
+.hero h1{font-size:clamp(2.4rem,6vw,4.2rem);margin:18px 0 14px;max-width:18ch;margin-inline:auto}
+.hero p{max-width:52ch;margin:0 auto;color:color-mix(in srgb,var(--on-dark) 80%,transparent)}
+.hero .cta{display:inline-block;margin-top:30px;background:var(--accent);color:var(--on-accent);padding:14px 30px;border-radius:999px;font-weight:700;text-decoration:none;font-size:.95rem}
+section{padding:72px 0}
+section.alt{background:var(--surface)}
+.kicker{font-size:.72rem;letter-spacing:.26em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:10px}
+h2{font-size:clamp(1.6rem,3.5vw,2.4rem);margin-bottom:28px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--surface);border:1px solid color-mix(in srgb,var(--muted) 25%,transparent);border-radius:14px;padding:26px}
+.alt .card{background:var(--bg)}
+.card h3{font-size:1.15rem;margin-bottom:8px}
+.card p{color:var(--muted);font-size:.95rem}
+.card .price{color:var(--accent);font-weight:700;margin-top:10px}
+.about-copy{columns:2 340px;gap:40px;color:var(--muted);font-size:1.02rem}
+.quotes{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.quote blockquote{font-family:"${displayFont}",serif;font-size:1.15rem;font-style:italic;margin-bottom:10px}
+.quote figcaption{color:var(--accent);font-size:.85rem;font-weight:600}
+details{border-bottom:1px solid color-mix(in srgb,var(--muted) 25%,transparent);padding:16px 0}
+details summary{cursor:pointer;font-weight:700;font-size:1rem}
+details p{color:var(--muted);margin-top:8px;padding-left:2px}
+.split{display:grid;gap:36px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+table{width:100%;border-collapse:collapse}
+td{padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--muted) 20%,transparent)}
+td:last-child{text-align:right;color:var(--muted)}
+.contact-box{background:var(--surface);border:1px solid color-mix(in srgb,var(--muted) 25%,transparent);border-radius:18px;padding:32px}
+.contact-box p{margin:6px 0;color:var(--muted)}
+.contact-box .big{color:var(--text);font-family:"${displayFont}",serif;font-size:1.3rem;font-weight:700}
+footer{background:var(--dark);color:var(--on-dark);padding:44px 0;text-align:center}
+footer p{opacity:.75;font-size:.9rem}
+footer .credit{opacity:.55;font-size:.75rem;margin-top:14px}
+@media(max-width:640px){nav{display:none}section{padding:52px 0}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="#top">${esc(content.businessName.split(" ")[0])}<span> ${esc(content.businessName.split(" ").slice(1).join(" "))}</span></a>
+  <nav><a href="#services">Services</a><a href="#about">About</a><a href="#hours">Hours</a><a href="#contact">Contact</a></nav>
+</div></header>
+
+<section class="hero" id="top"><div class="wrap">
+  <p class="kicker">${esc(content.industry)}${content.city ? ` · ${esc(content.city)}` : ""}</p>
+  <h1>${esc(content.businessName)}</h1>
+  <p>${esc(content.tagline)}</p>
+  ${content.phone ? `<a class="cta" href="tel:${esc(content.phone.replace(/[^0-9+]/g, ""))}">Call ${esc(content.phone)}</a>` : `<a class="cta" href="#contact">Get in touch</a>`}
+</div></section>
+
+<section id="services"><div class="wrap">
+  <p class="kicker">What we do</p>
+  <h2>Services</h2>
+  <div class="grid">${services}</div>
+</div></section>
+
+<section class="alt" id="about"><div class="wrap">
+  <p class="kicker">Who we are</p>
+  <h2>About ${esc(content.businessName)}</h2>
+  <p class="about-copy">${esc(content.intro)} ${esc(content.about)}</p>
+</div></section>
+
+<section id="reviews"><div class="wrap">
+  <p class="kicker">Word of mouth</p>
+  <h2>What folks say</h2>
+  <div class="quotes">${quotes}</div>
+</div></section>
+
+<section class="alt" id="hours"><div class="wrap">
+  <p class="kicker">Good to know</p>
+  <h2>Hours & questions</h2>
+  <div class="split">
+    <div><table>${hours}</table></div>
+    <div>${faqs}</div>
+  </div>
+</div></section>
+
+<section id="contact"><div class="wrap">
+  <div class="contact-box">
+    <p class="kicker">Come see us</p>
+    <p class="big">${esc(content.businessName)}</p>
+    ${content.address ? `<p>${esc(content.address)}</p>` : ""}
+    ${content.phone ? `<p><a href="tel:${esc(content.phone.replace(/[^0-9+]/g, ""))}">${esc(content.phone)}</a></p>` : ""}
+    ${content.email ? `<p><a href="mailto:${esc(content.email)}">${esc(content.email)}</a></p>` : ""}
+    <p style="margin-top:14px">Walk-ins welcome. If we're with a customer, leave your name and number — we call back the same day.</p>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>${esc(content.businessName)}${content.city ? ` · ${esc(content.city)}, Louisiana` : ""}</p>
+  <p class="credit">Site by <strong>Forge Mode Incorporated</strong> — custom sites for local businesses, built in 24 hours. (337) 296-4793</p>
+</div></footer>
+</body>
+</html>`;
+}
+
+export function saveSpecSite(id, html) {
+  const file = `${id}.html`;
+  fs.writeFileSync(path.join(SPEC_SITES_DIR, file), html);
+  return `/specs/${file}`;
+}
+
+/** Full build: input → populated content → rendered file → public URL. */
+export async function buildSpecSite(input) {
+  const industryKey = detectIndustry(input.businessName, input.industry);
+  const content = await buildContent(input);
+  const html = renderSpecSite(content, industryKey);
+  const url = saveSpecSite(input.id, html);
+  return { url, industryKey, content, engine: content.engine };
+}
+
+/* ── pitch notes (dossier §4 step 3) ────────────────────────────────
+ * Built on the operator playbook's script structure, personalized to
+ * the target. Model-enhanced angles when configured, deterministic
+ * otherwise.                                                          */
+export async function buildPitchNotes(t) {
+  const owner = t.contactInfo?.owner || "the owner";
+  const name = t.businessName;
+  const city = t.city || "your area";
+  const research = t.research || {};
+  const boxes = [
+    research.privatelyOwned ? "privately owned ✓" : "privately owned — confirm on the call",
+    research.established ? "established (5+ years) ✓" : "established — confirm on the call",
+    research.weakWebPresence ? "weak/no web presence ✓" : "web presence — confirm on the call",
+  ].join(" · ");
+
+  let angle = "";
+  if (process.env.FM_MODEL_URL) {
+    angle = await populateWithModel(
+      `You write call-prep notes for Forge Mode sales reps. Given a business profile, return ONLY a plain-text paragraph (max 60 words) with the single best opening angle for this specific business — something concrete from their situation, not generic praise. No greeting, no signature.\nBUSINESS: ${JSON.stringify({ name: t.businessName, city: t.city, industry: t.industry, notes: t.notes, research: t.research })}`
+    );
+  }
+
+  return `## Pitch notes — ${name}
+
+**Research:** ${research.summary || t.notes || "Queued by you — run the three-box check yourself before dialing."}
+**Three boxes:** ${boxes}
+**Source:** ${t.source === "self_sourced" ? "self-sourced (you know them)" : "auto-researched overnight"}
+
+${angle ? `**Your angle:** ${String(angle).trim()}\n` : ""}
+### The opener (say it word for word)
+
+> "Hey, is this ${owner === "the owner" ? "the owner" : owner}? My name's {you} with Forge Mode out of Abbeville. I'll keep this short — we build websites for local businesses, and I already built one for ${name}. Can I text you the link? I'd rather show you than describe it."
+
+### Walkthrough (their site, their words)
+
+1. Text the spec site link, stay on the phone while they open it.
+2. Point at **their name, their address, their words** — let the silence work. Don't fill it.
+3. ${research.webPresenceNotes ? `Their web presence: ${research.webPresenceNotes} — if they mention it, that's your opening.` : "If they say 'I have a Facebook page' — rented land. This one's theirs, and it's what Google reads."}
+
+### The price (plain, no rush)
+
+> "This is a 3-page site, built from our template, live inside 24 hours. One-time price is ${t.recommendedPrice ? `$${t.recommendedPrice}` : "$149–$749 by size"} — you own the files, no hostage fees. Or it's $49 a month and you can edit anything yourself forever with Forge Mode. If the price is right, we start tonight."
+
+- Too expensive → size **down** the site, never the price-per-page: "Then let's do the 1-pager tonight and grow it when it pays for itself."
+- Past the templates (booking, daily menu, 200 photos, second location) → **custom build, $500 minimum, no cap.** Quote what it's worth.
+- "Need to think about it" → "The site's yours to keep looking at either way. Can I call you Thursday?" — then call Thursday.
+
+### Close & log
+
+- Won → take payment through Stripe, log the sale against this target (it flips to **sold** automatically).
+- Lost → flag this target **declined** with one line why. Every downloaded target needs an outcome today.`;
+}
