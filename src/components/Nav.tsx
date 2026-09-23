@@ -2,6 +2,7 @@ import { Menu, X, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { SITE } from "../config/site";
+import { tierOf } from "../lib/portal";
 import { cn } from "../utils/cn";
 
 const links = [
@@ -13,11 +14,29 @@ const links = [
   { to: "/playbook", label: "Playbook" },
 ];
 
+/* Portal links by tier (dossier §7) — trainees see training, reps and
+ * admins see the working routes. Rendered only when signed in.        */
+function portalLinks(role: string | null): { to: string; label: string }[] {
+  const tier = tierOf(role);
+  if (tier <= 0) return [];
+  const out = [{ to: "/training", label: "Training" }];
+  if (tier >= 2) {
+    out.push({ to: "/queue", label: "Queue" }, { to: "/build-request", label: "Build request" }, { to: "/commissions", label: "Commissions" });
+  }
+  return out;
+}
+
 export default function Nav() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
   const dark = pathname === "/";
+
+  // re-read the session role on navigation so tier changes show up without a hard reload
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => {
+    setRole(localStorage.getItem("fm_role"));
+  }, [pathname, open]);
 
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
@@ -27,6 +46,7 @@ export default function Nav() {
   }, []);
 
   useEffect(() => setOpen(false), [pathname]);
+  const portal = portalLinks(role);
 
   return (
     <header
@@ -73,6 +93,25 @@ export default function Nav() {
         </nav>
 
         <div className="hidden items-center gap-4 lg:flex">
+          {portal.length > 0 && (
+            <span className={cn("flex items-center gap-4 border-l pl-4", dark ? "border-line-dark" : "border-line")}>
+              {portal.map((l) => (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  className={({ isActive }) =>
+                    cn(
+                      "font-mono text-[11px] uppercase tracking-widest transition-colors hover:text-ember",
+                      dark ? "text-white/80" : "text-muted",
+                      isActive && "text-ember"
+                    )
+                  }
+                >
+                  {l.label}
+                </NavLink>
+              ))}
+            </span>
+          )}
           <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
             <Phone size={14} /> {SITE.phone}
           </a>
@@ -100,6 +139,24 @@ export default function Nav() {
               {l.label}
             </NavLink>
           ))}
+          {portal.length > 0 && (
+            <div className="flex flex-wrap gap-2 border-t border-line/40 pt-3">
+              {portal.map((l) => (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  className={({ isActive }) =>
+                    cn(
+                      "rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-widest",
+                      isActive ? "border-ember text-ember" : "border-line text-muted"
+                    )
+                  }
+                >
+                  {l.label}
+                </NavLink>
+              ))}
+            </div>
+          )}
           <Link to="/builder" className="btn-ember w-full justify-center">
             Start a build
           </Link>

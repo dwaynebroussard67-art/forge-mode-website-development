@@ -14,6 +14,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DATA_DIR, SPEC_SITES_DIR, dataFile, readJson, writeJson, uid, validIso, str,
+  tierOf, isAdmin, isRepOrAbove, users, saveUsers, findUser, publicUser, hashPassword,
+} from "./db.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -31,16 +35,6 @@ try {
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.FM_SERVER_SECRET || "forge-dev-secret-change-me";
-const dataFile = (n) => path.join(__dirname, "data", n);
-const readJson = (n, fb) => {
-  try {
-    return JSON.parse(fs.readFileSync(dataFile(n), "utf8"));
-  } catch {
-    return fb;
-  }
-};
-const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
-fs.mkdirSync(path.join(__dirname, "data"), { recursive: true });
 for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
 if (Array.isArray(readJson("applications.json", [])) && readJson("applications.json", []).length === 0) {
@@ -88,8 +82,6 @@ function commissionFor(amount, sameDay, custom) {
 /* Sanity ceiling on a single sale. Not a business cap — custom work has no
  * cap — just a guard against a typo'd extra zero or a garbage number. */
 const SALE_SANITY_MAX = 1_000_000;
-const str = (v, max) => String(v ?? "").trim().slice(0, max);
-const validIso = (v) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
 /* Boolean("false") is true in JS — only accept an actual yes. */
 const truthy = (v) => v === true || v === 1 || v === "true" || v === "1" || v === "yes";
 
@@ -142,9 +134,8 @@ function normalizeDeal(rec, who, existing) {
 function whoWithRole(req) {
   const who = checkToken(req);
   if (!who) return null;
-  const staff = readJson("staff.json", { accounts: [] });
-  const acct = (staff.accounts || []).find((a) => a.user === who.user);
-  return { ...who, role: acct?.role || "staff" };
+  const acct = findUser(who.user);
+  return { ...who, role: acct?.role || "staff", account: acct || null };
 }
 
 /* ── sales applications — gated intake (forge-mode-jobs → this site) ──
@@ -227,6 +218,29 @@ function findApplication(code) {
       { code: "SENTINEL20", kind: "discount", value: 20, note: "Sentinel launch", createdAt: new Date().toISOString() },
     ]);
   }
+}
+
+/* ── portal account seeds — the demo tier logins (dossier §2) ───────
+ * owner (D) exists already. Seed one trainee + one rep so every tier
+ * of the portal is demoable before D approves a real applicant.
+ * Fixed demo passwords, documented in README — change before launch. */
+{
+  const accounts = users();
+  const seedOne = (user, name, role, pass, extra = {}) => {
+    if (accounts.some((a) => a.user === user)) return;
+    const salt = crypto.randomBytes(16).toString("hex");
+    accounts.push({
+      user, name, role, salt, hash: hashPassword(pass, salt),
+      email: `${user}@forge-mode.test`,
+      createdAt: new Date().toISOString(),
+      approvedAt: new Date().toISOString(),
+      ...extra,
+    });
+  };
+  const before = accounts.length;
+  seedOne("trainee", "Demo Trainee", "trainee", "first-week");
+  seedOne("rep", "Demo Rep", "rep", "close-tonight", { promotedToRepAt: new Date().toISOString() });
+  if (accounts.length !== before) saveUsers(accounts);
 }
 
 const CORS = {
@@ -1012,8 +1026,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/login" && req.method === "POST") {
       const { user, pass } = await body(req);
-      const staff = readJson("staff.json", { accounts: [] });
-      const acct = (staff.accounts || []).find((a) => a.user === String(user || "").trim().toLowerCase());
+      const acct = findUser(user);
       if (!acct) return send(res, 200, { ok: false, error: "Wrong username or password." });
       const test = crypto.pbkdf2Sync(String(pass ?? ""), acct.salt, 50000, 64, "sha512").toString("hex");
       if (!safeEqual(test, acct.hash)) return send(res, 200, { ok: false, error: "Wrong username or password." });
@@ -1027,21 +1040,91 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/me" && (req.method === "GET" || req.method === "POST")) {
-      const who = checkToken(req);
+      const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      const staff = readJson("staff.json", { accounts: [] });
-      const acct = (staff.accounts || []).find((a) => a.user === who.user);
-      return send(res, 200, { ok: true, user: who.user, name: who.name, role: acct?.role || "staff" });
+      return send(res, 200, { ok: true, user: who.user, name: who.name, role: who.role, email: who.account?.email || "" });
+    }
+
+    /* ── team — the key system (dossier §2, §8). Owner-only.
+     * Approve-by-hand flow: D reviews the stamped application in the
+     * Intake tab, creates the Trainee account here (one action), and
+     * sends the credentials himself — no email service is wired, the
+     * UI shows them once for copy/paste. No account exists for anyone
+     * D doesn't approve.                                               */
+    if (p === "/api/team" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const accounts = users()
+        .filter((a) => ["trainee", "rep", "owner", "staff"].includes(a.role))
+        .map((a) => publicUser(a))
+        .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+      return send(res, 200, accounts);
+    }
+    if (p === "/api/team" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const user = str(rec.user, 40).toLowerCase().replace(/[^a-z0-9._-]/g, "");
+      const name = str(rec.name, 120);
+      const role = ["trainee", "rep", "owner", "staff"].includes(rec.role) ? rec.role : "trainee";
+      const email = str(rec.email, 200).toLowerCase();
+      const pass = String(rec.pass || "");
+      if (!user || user.length < 3) return send(res, 400, { ok: false, error: "username-3-plus-chars" });
+      if (!name) return send(res, 400, { ok: false, error: "name-required" });
+      if (pass.length < 8) return send(res, 400, { ok: false, error: "password-8-plus-chars" });
+      const accounts = users();
+      if (accounts.some((a) => a.user === user)) return send(res, 400, { ok: false, error: "username-taken" });
+      const applicationCode = str(rec.applicationCode, 32).toUpperCase() || null;
+      const salt = crypto.randomBytes(16).toString("hex");
+      const now = new Date().toISOString();
+      accounts.push({
+        user, name, role, email, salt, hash: hashPassword(pass, salt),
+        createdAt: now,
+        approvedAt: now,
+        promotedToRepAt: role === "rep" ? now : null,
+        applicationCode,
+      });
+      saveUsers(accounts);
+      // link back to the stamped application, if it exists
+      if (applicationCode) {
+        const all = readJson("applications.json", []);
+        const idx = Array.isArray(all) ? all.findIndex((a) => String(a.code).toUpperCase() === applicationCode) : -1;
+        if (idx >= 0) {
+          all[idx].status = "onboarded";
+          all[idx].accountUser = user;
+          writeJson("applications.json", all);
+        }
+      }
+      return send(res, 200, { ok: true, account: publicUser(findUser(user)), credentials: { user, pass } });
+    }
+    if (p === "/api/team/role" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const target = findUser(rec.user);
+      if (!target) return send(res, 404, { ok: false, error: "no-such-user" });
+      const role = ["trainee", "rep", "owner", "staff"].includes(rec.role) ? rec.role : null;
+      if (!role) return send(res, 400, { ok: false, error: "bad-role" });
+      if (target.user === who.user && role !== "owner") return send(res, 400, { ok: false, error: "cannot-demote-self" });
+      const accounts = users();
+      const acct = accounts.find((a) => a.user === target.user);
+      acct.role = role;
+      if (role === "rep" && !acct.promotedToRepAt) acct.promotedToRepAt = new Date().toISOString();
+      if (role !== "rep") acct.promotedToRepAt = null;
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, account: publicUser(acct) });
     }
 
     /* owner-only: list staff accounts (no password hashes, ever) */
     if (p === "/api/staff" && req.method === "GET") {
       const who = checkToken(req);
       if (!who) return send(res, 401, { error: "auth" });
-      const staff = readJson("staff.json", { accounts: [] });
-      const me = (staff.accounts || []).find((a) => a.user === who.user);
-      if (!me || me.role !== "owner") return send(res, 403, { error: "owner-only" });
-      return send(res, 200, (staff.accounts || []).map((a) => ({ user: a.user, name: a.name, role: a.role || "staff" })));
+      const me = findUser(who.user);
+      if (!me || !isAdmin(me.role)) return send(res, 403, { error: "owner-only" });
+      return send(res, 200, users().map((a) => ({ user: a.user, name: a.name, role: a.role || "staff" })));
     }
 
     /* change password: anyone for themselves (current required),
@@ -1052,24 +1135,23 @@ const server = http.createServer(async (req, res) => {
       const rec = await body(req);
       const next = String(rec.next || "");
       if (next.length < 8) return send(res, 200, { ok: false, error: "New password needs at least 8 characters." });
-      const staff = readJson("staff.json", { accounts: [] });
-      const accounts = staff.accounts || [];
+      const accounts = users();
       const me = accounts.find((a) => a.user === who.user);
       if (!me) return send(res, 200, { ok: false, error: "Account not found." });
       let target = me;
       const otherUser = String(rec.user || "").trim().toLowerCase();
       if (otherUser && otherUser !== who.user) {
-        if (me.role !== "owner") return send(res, 200, { ok: false, error: "Only the owner can reset other accounts." });
+        if (!isAdmin(me.role)) return send(res, 200, { ok: false, error: "Only the owner can reset other accounts." });
         const found = accounts.find((a) => a.user === otherUser);
         if (!found) return send(res, 200, { ok: false, error: `No account named “${otherUser}”.` });
         target = found;
       } else {
-        const test = crypto.pbkdf2Sync(String(rec.current ?? ""), me.salt, 50000, 64, "sha512").toString("hex");
+        const test = hashPassword(rec.current ?? "", me.salt);
         if (!safeEqual(test, me.hash)) return send(res, 200, { ok: false, error: "Current password didn't match." });
       }
       target.salt = crypto.randomBytes(16).toString("hex");
-      target.hash = crypto.pbkdf2Sync(next, target.salt, 50000, 64, "sha512").toString("hex");
-      writeJson("staff.json", staff);
+      target.hash = hashPassword(next, target.salt);
+      saveUsers(accounts);
       return send(res, 200, { ok: true });
     }
 
