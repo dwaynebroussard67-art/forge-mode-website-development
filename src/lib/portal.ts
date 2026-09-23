@@ -91,6 +91,10 @@ export interface TargetRecord {
   readyAt: string | null;
   downloadedAt: string | null;
   outcomeLoggedAt: string | null;
+  /** admin-view fields — only present in admin queue responses */
+  rolledAt?: string | null;
+  outcomeNote?: string;
+  lastBuildError?: string | null;
 }
 
 export interface SaleRecord {
@@ -360,7 +364,7 @@ export async function runPipeline(): Promise<{
 export interface PipelineStatus {
   nextRunAt: string | null;
   lastRunAt: string | null;
-  lastRun: { at: string; built: number; rolled: number } | null;
+  lastRun: { at: string; trigger?: string; built: number; rolled: number; recovered?: number } | null;
   queued: number;
 }
 

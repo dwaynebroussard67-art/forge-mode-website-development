@@ -46,8 +46,9 @@ function ContactRow({ label, value, tel }: { label: string; value: string; tel?:
 }
 
 /** The sale form shown on a downloaded target — logging the sale IS
- *  the sold outcome (dossier §4). Commission previewed, server-recomputed. */
-function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () => void }) {
+ *  the sold outcome (dossier §4). Commission previewed, server-recomputed.
+ *  Shared with the training portal's field-practice panel. */
+export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () => void }) {
   const [kind, setKind] = useState<"template" | "custom">("template");
   const [pages, setPages] = useState(3);
   const [amount, setAmount] = useState<string>(String(CUSTOM_MIN));

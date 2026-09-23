@@ -15,6 +15,8 @@ import SalesIntake from "./pages/SalesIntake";
 import Training from "./pages/Training";
 import Queue from "./pages/Queue";
 import AddTarget from "./pages/AddTarget";
+import BuildRequest from "./pages/BuildRequest";
+import Commissions from "./pages/Commissions";
 
 class RouteError extends Component<{ children: ReactNode }, { err: Error | null }> {
   state: { err: Error | null } = { err: null };
@@ -109,6 +111,8 @@ export default function App() {
             <Route path="/training" element={<Training />} />
             <Route path="/queue" element={<Queue />} />
             <Route path="/queue/add-target" element={<AddTarget />} />
+            <Route path="/build-request" element={<BuildRequest />} />
+            <Route path="/commissions" element={<Commissions />} />
             <Route path="/join" element={<SalesIntake />} />
             <Route path="/onboard" element={<SalesIntake />} />
             <Route path="*" element={<NotFound />} />

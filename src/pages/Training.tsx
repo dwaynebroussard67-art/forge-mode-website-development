@@ -1,6 +1,6 @@
 import {
   CalendarCheck, Check, ChevronDown, ExternalLink, Gift, GraduationCap, Hammer,
-  Loader2, Lock, RotateCcw, Video, X,
+  Loader2, Lock, RotateCcw, Target as TargetIcon, ThumbsDown, Video, X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,10 +9,13 @@ import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
 import { TRAINEE_SITE_VALUE } from "../config/site";
 import {
-  callDecision, completeModule, getGift, isAdmin, requestGift, rebuildGift, scheduleCall,
+  callDecision, completeModule, downloadPacket, getGift, isAdmin, listTargets,
+  logTargetOutcome, requestGift, rebuildGift, scheduleCall,
   trainingBoard, trainingState, uncompleteModule,
-  type GiftRecord, type ProgressRow, type TraineeBoardRow, type TrainingModule, type PortalUser,
+  type GiftRecord, type ProgressRow, type TargetRecord, type TraineeBoardRow,
+  type TrainingModule, type PortalUser,
 } from "../lib/portal";
+import { SaleForm } from "./Queue";
 import { cn } from "../utils/cn";
 
 /* ── /training — the 60-day portal (dossier §5, §5a) ──────────────────
@@ -286,6 +289,83 @@ function SchedulePanel({ user, gift, reload }: { user: PortalUser; gift: GiftRec
   );
 }
 
+/* Field practice (§5, days 8–59): trainees work real targets D queued
+ * for them — same queue system, same packet rules, same outcomes —
+ * without opening the rep's /queue. A paid field-practice close is
+ * the "first verified sale" gate trigger.                        */
+function FieldPractice() {
+  const [targets, setTargets] = useState<TargetRecord[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [saleOpen, setSaleOpen] = useState<string | null>(null);
+
+  async function refresh() {
+    try {
+      setTargets(await listTargets());
+    } catch {
+      setTargets([]);
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  if (!targets) return null;
+  const live = targets.filter((t) => ["ready", "downloaded", "sold", "declined"].includes(t.status));
+  if (live.length === 0) return null;
+
+  return (
+    <section className="mt-12 rounded-2xl border border-dashed border-ember/40 bg-ember/5 p-6">
+      <p className="mlabel ember flex items-center gap-2"><TargetIcon size={12} /> Field practice — real targets D queued for you</p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
+        Work them like a rep: pull the packet when you're about to call, log every outcome. A close that D marks paid
+        counts as your <strong className="text-ink">first verified sale</strong> — it opens your end-of-training call early.
+      </p>
+      <div className="mt-4 space-y-3">
+        {live.map((t) => (
+          <div key={t.id} className="rounded-xl border border-line bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-display text-sm font-bold">{t.businessName}</p>
+                <p className="text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")} · {t.status.replace("_", " ")}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {t.specSiteUrl && <a href={t.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ghost !px-3 !py-1.5 !text-[11px]"><ExternalLink size={11} /> Spec site</a>}
+                {t.status === "ready" && (
+                  <button
+                    onClick={async () => { setBusy(t.id); await downloadPacket(t.id); setBusy(null); await refresh(); }}
+                    disabled={busy === t.id}
+                    className="btn-ember !px-3 !py-1.5 !text-[11px] disabled:opacity-60"
+                  >
+                    {busy === t.id ? <Loader2 size={11} className="animate-spin" /> : null} Pull packet
+                  </button>
+                )}
+                {t.status === "downloaded" && (
+                  <>
+                    <button onClick={() => setSaleOpen(saleOpen === t.id ? null : t.id)} className="btn-ember !px-3 !py-1.5 !text-[11px]">I closed it</button>
+                    <button
+                      onClick={async () => { setBusy(t.id); await logTargetOutcome(t.id, "declined", "field practice"); setBusy(null); await refresh(); }}
+                      disabled={busy === t.id}
+                      className="btn-ghost !px-3 !py-1.5 !text-[11px]"
+                    >
+                      <ThumbsDown size={11} /> Declined
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            {t.status === "downloaded" && t.contactInfo && (
+              <p className="mt-2 text-xs text-muted">
+                Contact: {[t.contactInfo.owner, t.contactInfo.phone, t.contactInfo.email].filter(Boolean).join(" · ") || "none on file — check their Google listing"}
+              </p>
+            )}
+            {saleOpen === t.id && <SaleForm target={t} onDone={() => { setSaleOpen(null); void refresh(); }} />}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => void }) {
   const [state, setState] = useState<{ modules: TrainingModule[]; progress: ProgressRow[]; counts: { total: number; done: number } } | null>(null);
   const [gift, setGift] = useState<GiftRecord | null>(null);
@@ -422,6 +502,8 @@ function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => vo
           busyId={busyId}
         />
       </div>
+
+      {user.role === "trainee" && <FieldPractice />}
     </div>
   );
 }

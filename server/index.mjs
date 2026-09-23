@@ -72,7 +72,7 @@ if (Array.isArray(readJson("applications.json", [])) && readJson("applications.j
  * The server re-runs the math on every deal it stores so a tampered
  * client can't book a $250 custom job or pay itself a bigger cut.     */
 const PRICING = (() => {
-  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, sameDayBonus: 50, traineeSiteValue: 250 };
+  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, sameDayBonus: 50, traineeSiteValue: 250, additionPagePrice: 75, additionFeaturePrice: 150 };
   try {
     return { ...fallback, ...JSON.parse(fs.readFileSync(path.join(ROOT, "src", "config", "pricing.json"), "utf8")) };
   } catch {
@@ -1307,10 +1307,10 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/targets" && req.method === "GET") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
       const repParam = str(url.searchParams.get("rep"), 60);
       const admin = isAdmin(who.role);
-      const rep = admin ? repParam || undefined : who.user; // admins can open any rep's queue
+      const rep = admin ? repParam || undefined : who.user; // admins can open any rep's queue; trainees see their own practice targets
       const list = readJson("targets.json", []);
       const rows = (Array.isArray(list) ? list : [])
         .filter((t) => (rep ? t.repId === rep : true))
@@ -1341,7 +1341,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/targets/") && p.endsWith("/packet") && req.method === "POST") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
       const id = decodeURIComponent(p.slice("/api/targets/".length, -"/packet".length));
       const list = readJson("targets.json", []);
       const arr = Array.isArray(list) ? list : [];
@@ -1362,7 +1362,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/targets/") && p.endsWith("/outcome") && req.method === "POST") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
       const id = decodeURIComponent(p.slice("/api/targets/".length, -"/outcome".length));
       const rec = await body(req);
       const list = readJson("targets.json", []);
@@ -1402,7 +1402,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/sales" && req.method === "GET") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
       const repParam = str(url.searchParams.get("rep"), 60);
       const rep = isAdmin(who.role) ? repParam || undefined : who.user;
       const list = readJson("sales.json", []);
@@ -1414,12 +1414,14 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/sales" && req.method === "POST") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (tierOf(who.role) < 1) return send(res, 403, { error: "login-required" });
       const rec = await body(req);
       const list = readJson("targets.json", []);
       const arr = Array.isArray(list) ? list : [];
       const t = arr.find((x) => x.id === str(rec.targetId, 40));
       if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      // trainees may only close their own field-practice targets (dossier §5);
+      // reps close their own; admins close for anyone
       if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
       if (!["ready", "downloaded"].includes(t.status)) return send(res, 400, { ok: false, error: "target-already-" + t.status });
       const amountRaw = Number(rec.amount);
@@ -1456,6 +1458,177 @@ const server = http.createServer(async (req, res) => {
       t.outcomeNote = `sold — ${sale.id}`;
       writeJson("targets.json", arr);
       return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── sales payout wiring (dossier §10 Round 4) ──────────────────
+     * D flips a sale to paid when the money lands. A paid sale is
+     * also the "first verified sale" that opens a trainee's gate.  */
+    if (p.startsWith("/api/sales/") && p.endsWith("/paid") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/sales/".length, -"/paid".length));
+      const sales = readJson("sales.json", []);
+      const arr = Array.isArray(sales) ? sales : [];
+      const sale = arr.find((s) => s.id === id);
+      if (!sale) return send(res, 404, { ok: false, error: "no-such-sale" });
+      if (!sale.paidAt) {
+        sale.paidAt = new Date().toISOString();
+        writeJson("sales.json", arr);
+      }
+      checkTrainingGate(sale.repId); // first verified sale opens the gate
+      return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── additions — the upsell pipeline (dossier §6) ───────────────
+     * Same engine as the base sale: catalog prices auto-fill
+     * (page $75 / feature $150, 25% to the rep), custom goes to
+     * `quoted` until D or the rep prices it — no floor, no cap.
+     * Payment collects before building starts (payment_status=paid
+     * gates build_status=building), and shipping triggers the
+     * commission payout the same day.                            */
+    const ADDITION_TYPES = ["page", "feature", "custom"];
+    const additionCommission = (price) => round2(Math.max(0, Number(price) || 0) * PRICING.commissionRate);
+    const catalogPriceFor = (type) =>
+      type === "page" ? PRICING.additionPagePrice : type === "feature" ? PRICING.additionFeaturePrice : null;
+
+    if (p === "/api/additions" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const rep = isAdmin(who.role) ? repParam || undefined : who.user;
+      const list = readJson("additions.json", []);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((a) => (rep ? a.repId === rep : true))
+        .sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
+      return send(res, 200, rows);
+    }
+    if (p === "/api/additions" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const rec = await body(req);
+      const type = ADDITION_TYPES.includes(rec.type) ? rec.type : null;
+      const description = str(rec.description, 2000);
+      if (!type) return send(res, 400, { ok: false, error: "pick-a-type" });
+      if (!description) return send(res, 400, { ok: false, error: "describe-the-work" });
+      const sales = readJson("sales.json", []);
+      const sale = Array.isArray(sales) ? sales.find((s) => s.id === str(rec.saleId, 40)) : null;
+      if (rec.saleId && !sale) return send(res, 404, { ok: false, error: "no-such-sale" });
+      if (sale && !isAdmin(who.role) && sale.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-sale" });
+      const now = new Date().toISOString();
+      const price = catalogPriceFor(type); // custom → null until quoted
+      const addition = {
+        id: uid("A"),
+        repId: sale?.repId || who.user,
+        saleId: sale?.id || null,
+        business: sale?.business || str(rec.business, 160) || "—",
+        type,
+        description,
+        price,
+        commission: price == null ? null : additionCommission(price),
+        paymentStatus: "pending",
+        buildStatus: "quoted",
+        requestedAt: now,
+        paidAt: null,
+        shippedAt: null,
+        notes: str(rec.notes, 1000),
+      };
+      const list = readJson("additions.json", []);
+      (Array.isArray(list) ? list : []).unshift(addition);
+      writeJson("additions.json", list);
+      return send(res, 200, { ok: true, addition });
+    }
+    if (p.startsWith("/api/additions/") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/additions/".length));
+      const rec = await body(req);
+      const list = readJson("additions.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const a = arr.find((x) => x.id === id);
+      if (!a) return send(res, 404, { ok: false, error: "no-such-request" });
+      // pricing override — D's call on custom quotes (no floor, no cap)
+      if (rec.price != null) {
+        const price = round2(Number(rec.price));
+        if (!(price > 0) || price > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "price-unreasonable" });
+        a.price = price;
+        a.commission = additionCommission(price);
+      }
+      if (rec.paymentStatus === "paid" && a.paymentStatus !== "paid") {
+        a.paymentStatus = "paid";
+        a.paidAt = new Date().toISOString();
+      } else if (rec.paymentStatus === "pending") {
+        a.paymentStatus = "pending";
+        a.paidAt = null;
+      }
+      if (rec.buildStatus) {
+        if (!["quoted", "building", "shipped"].includes(rec.buildStatus)) return send(res, 400, { ok: false, error: "bad-build-status" });
+        // payment gates the build — no pay, no build (dossier §6)
+        if (rec.buildStatus === "building" && a.paymentStatus !== "paid") return send(res, 400, { ok: false, error: "collect-payment-first" });
+        if (rec.buildStatus === "shipped" && a.paymentStatus !== "paid") return send(res, 400, { ok: false, error: "collect-payment-first" });
+        a.buildStatus = rec.buildStatus;
+        if (rec.buildStatus === "shipped") a.shippedAt = new Date().toISOString(); // payout triggers same day
+      }
+      if (rec.notes != null) a.notes = str(rec.notes, 1000);
+      writeJson("additions.json", arr);
+      return send(res, 200, { ok: true, addition: a });
+    }
+    if (p.startsWith("/api/additions/") && req.method === "DELETE") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const id = decodeURIComponent(p.slice("/api/additions/".length));
+      const list = readJson("additions.json", []);
+      const arr = Array.isArray(list) ? list : [];
+      const a = arr.find((x) => x.id === id);
+      if (!a) return send(res, 404, { ok: false, error: "no-such-request" });
+      if (!isAdmin(who.role) && a.repId !== who.user) return send(res, 403, { ok: false, error: "not-yours" });
+      if (a.paymentStatus === "paid" || a.buildStatus !== "quoted") return send(res, 400, { ok: false, error: "already-in-motion" });
+      writeJson("additions.json", arr.filter((x) => x.id !== id));
+      return send(res, 200, { ok: true });
+    }
+
+    /* ── commissions — one ledger per rep (dossier §2, §7) ──────────
+     * Base sales + paid additions, pending vs paid, computed from the
+     * same pricing.json the whole shop runs on.                   */
+    if (p === "/api/commissions" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const repParam = str(url.searchParams.get("rep"), 60);
+      const sales = Array.isArray(readJson("sales.json", [])) ? readJson("sales.json", []) : [];
+      const additions = Array.isArray(readJson("additions.json", [])) ? readJson("additions.json", []) : [];
+      const reps = isAdmin(who.role)
+        ? (repParam ? [repParam] : [...new Set([...sales.map((s) => s.repId), ...additions.map((a) => a.repId)])].filter(Boolean))
+        : [who.user];
+      const out = reps.map((rep) => {
+        const mySales = sales.filter((s) => s.repId === rep).sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
+        const myAdditions = additions.filter((a) => a.repId === rep).sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
+        const sum = (xs, k) => round2(xs.reduce((s, x) => s + (Number(x[k]) || 0), 0));
+        const shippedAdditions = myAdditions.filter((a) => a.buildStatus === "shipped");
+        return {
+          rep,
+          sales: mySales,
+          additions: myAdditions,
+          totals: {
+            salesVolume: sum(mySales, "amount"),
+            salesCommission: sum(mySales, "commissionTotal"),
+            paidCommission: round2(
+              sum(mySales.filter((s) => s.paidAt), "commissionTotal") +
+                sum(shippedAdditions, "commission")
+            ),
+            pendingCommission: round2(
+              sum(mySales.filter((s) => !s.paidAt), "commissionTotal") +
+                sum(myAdditions.filter((a) => a.buildStatus !== "shipped" && a.commission != null), "commission")
+            ),
+            additionsCommission: sum(myAdditions.filter((a) => a.commission != null), "commission"),
+          },
+        };
+      });
+      return send(res, 200, out);
     }
 
     /* ── team stats — the private capacity signal (dossier §4) ─────

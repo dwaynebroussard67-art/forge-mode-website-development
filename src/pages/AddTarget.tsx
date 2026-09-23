@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
 import { queueTargets, type TargetEntryInput } from "../lib/portal";
-import { cn } from "../utils/cn";
 
 /* ── /queue/add-target — "tonight's targets" (dossier §4) ─────────────
  * The rep types business names/info in before clocking off. Rows land
