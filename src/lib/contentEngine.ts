@@ -153,7 +153,7 @@ const COPY: Record<string, IndustryCopy> = {
     ],
     captions: ["Tear-off day, crew on site", "Final walkthrough, clean site", "The before shot", "The after shot", "Materials staged, morning start", "Passed inspection, first visit"],
   },
-  "Auto Detail & Repair": {
+  "Auto Detail": {
     taglines: ["Showroom shine, driveway prices.", "Your paint, protected.", "Driven daily. Detailed like a show car."],
     services: [
       { name: "Express Wash & Shine", desc: "Hand wash, wheels, windows and a spray sealant.", price: "$45" },
@@ -423,7 +423,282 @@ const COPY: Record<string, IndustryCopy> = {
     ],
     captions: ["This week's drop", "The makers shelf", "Styled three ways", "Gift bar, wrapped", "New denim wall", "After-hours party night"],
   },
+  "Auto Repair": {
+    taglines: ["Fixed right. Priced straight.", "We show you the part before we quote it.", "The shop that tells you the truth."],
+    services: [
+      { name: "Diagnostics & Check-Engine", desc: "We read the codes, verify by hand, and explain it in plain words before a wrench turns.", price: "$45" },
+      { name: "Brakes", desc: "Pads, rotors and calipers — brands you've heard of, bedded in right.", price: "from $129" },
+      { name: "Oil Change & Maintenance", desc: "Full-synthetic options, filters, fluids topped and a 21-point look-over.", price: "from $49" },
+      { name: "Tires & Alignment", desc: "Mount, balance, rotate and a laser alignment that drives straight.", price: "from $89" },
+      { name: "A/C & Heating", desc: "Cold air by Friday. Leak-tested, recharged, and blowing hard.", price: "quote" },
+      { name: "Transmission & Major Repair", desc: "The big jobs, done in-house with a written warranty you can hold.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Can you give me a straight answer on what's wrong?", a: "That's the whole business model. We show you the part, explain the fix, and you decide." },
+      { q: "Do I need an appointment?", a: "Drop-ins work for most services. Bigger jobs book out a few days — call and we'll slot you." },
+      { q: "Do you warranty the work?", a: "Yes — parts and labor, in writing, honored without a fight." },
+      { q: "Can I wait while you work?", a: "Most services, yes. Coffee's on, the waiting room's clean, and we'll text photo updates." },
+    ],
+    specials: [
+      { title: "Free Brake Inspection", desc: "We'll pull the wheels, measure everything, and show you the numbers." },
+      { title: "Oil Change + Tire Rotation", desc: "Full-synthetic change with rotation and the 21-point check.", price: "$69" },
+      { title: "Referral Reward", desc: "Send a neighbor — you both get $20 off the next visit." },
+    ],
+    about: (n) => `${n} is a locally owned repair shop where the owner's name is on the invoice and the warranty. No commission games, no mystery fees — just diagnosis, honest options and work that passes inspection the first time.`,
+    intro: (n) => `Honest diagnostics, straight quotes and repairs that hold. ${n} treats your daily driver like the shop truck.`,
+    team: [
+      { name: "Lead Technician", role: "Owner & Diagnostics" },
+      { name: "Service Writer", role: "Quotes & Updates" },
+      { name: "The Bay Crew", role: "Maintenance & Tires" },
+    ],
+    news: [
+      { title: "Free brake-check month is here", excerpt: "Pull in any weekday — we'll measure everything and show you the numbers, free." },
+      { title: "Now offering Saturday drop-offs", excerpt: "Leave the keys Friday, pick up a fixed car Monday. The night box is by the door." },
+    ],
+    captions: ["On the lift, mid-diagnosis", "The old part, in your hand", "Brake job, torqued to spec", "Alignment rack, laser-straight", "The bay at 7 AM", "Passed inspection, first visit"],
+  },
+  "Meat Market & Butchery": {
+    taglines: ["Cut thick. Wrapped white.", "Fresh, never frozen — cut while you watch.", "The case is full by 8 AM."],
+    services: [
+      { name: "Fresh Cuts Daily", desc: "Ribeyes, T-bones, roasts and round — cut this morning, never frozen." },
+      { name: "Smoked Sausage & Boudin", desc: "Our own recipe, stuffed and smoked in-house. By the link or the party tray." },
+      { name: "Specialty & Seasoned Meats", desc: "Stuffed chickens, deboned roasters, marinated fajitas — ready for the pit." },
+      { name: "Bulk & Freezer Orders", desc: "Quarters, halves and whole cases, cut and wrapped to your spec.", price: "call for price" },
+      { name: "Party Trays & Cracklins", desc: "Hot cracklins on the weekends. Trays for the ball game, the boucherie, the wedding." },
+      { name: "Custom Cutting", desc: "Bring your deer or hog — we'll process it clean, label it clear, and freeze it right.", price: "in season" },
+    ],
+    faqs: [
+      { q: "Is the meat really fresh, not frozen?", a: "Cut in-store every morning. What's in the case today was a side yesterday." },
+      { q: "Can you cut it the way I like?", a: "Thick, thin, butterflied, cubed — tell the counter and watch it happen." },
+      { q: "Do you take large or party orders?", a: "Yes — call a day ahead for trays, sacks of cracklins, or whole-case pricing." },
+      { q: "Do you process deer?", a: "In season, yes. Clean, labeled, and frozen flat so it stacks." },
+    ],
+    specials: [
+      { title: "Weekend Cracklin Batch", desc: "Hot out the pot Saturday mornings till it's gone." },
+      { title: "Family Pack Friday", desc: "A week's worth of cuts bundled at one flat price.", price: "$49" },
+      { title: "Boudin by the Party Tray", desc: "Feeds the whole tailgate.", price: "$35" },
+    ],
+    about: (n) => `${n} is a family-run meat market that still believes in the white paper wrap. We cut fresh every morning, smoke our own sausage, and know most customers by name and usual order. If it isn't good enough for our own pit, it doesn't go in the case.`,
+    intro: (n) => `Fresh-cut beef and pork, house-smoked sausage, and boudin worth driving for. ${n} cuts it like family eats it.`,
+    team: [
+      { name: "Head Butcher", role: "Owner & Head Cutter" },
+      { name: "The Counter", role: "Cutting & Wrapping" },
+      { name: "Smokehouse", role: "Sausage & Boudin" },
+    ],
+    news: [
+      { title: "Deer processing opens this season", excerpt: "Tags in hand? Bring the whole animal — we'll handle the rest, labeled and frozen flat." },
+      { title: "New smokehouse batch every Friday", excerpt: "Fresh sausage and tasso hit the case Friday mornings. It does not last the weekend." },
+    ],
+    captions: ["The case at 8 AM", "Cut while you watch", "House sausage, fresh-linked", "Saturday cracklin pot", "Wrapped white, tied tight", "The pit master's pick"],
+  },
+  "Tattoo & Piercing": {
+    taglines: ["Booked. Inked. No regrets.", "Good tattoos aren't cheap. Cheap tattoos aren't good.", "Your skin deserves the steady hand."],
+    services: [
+      { name: "Custom Tattoo Work", desc: "Your idea, our drawing board. Consult first, ink when it's right.", price: "quote" },
+      { name: "Flash & Walk-Ins", desc: "The wall is full. Small pieces, fair prices, same-day when the books allow.", price: "from $80" },
+      { name: "Cover-Ups & Reworks", desc: "Old ink, old decisions. We'll design over it or breathe life back into it.", price: "quote" },
+      { name: "Fine-Line & Blackwork", desc: "Delicate lines, bold blacks, healed photos to prove it." },
+      { name: "Piercings", desc: "Single-use needles, implant-grade jewelry, aftercare explained twice.", price: "from $40" },
+      { name: "Jewelry Upgrades", desc: "Titanium and gold ends that make the old stud look tired.", price: "from $25" },
+    ],
+    faqs: [
+      { q: "How do I book?", a: "Message the shop with your idea, size, and placement. We'll quote it straight and set the consult." },
+      { q: "Do you take walk-ins?", a: "For flash and small pieces when an artist is open — booked clients come first." },
+      { q: "Is it clean?", a: "Hospital habits: single-use everything, sealed in front of you, aftercare in writing." },
+      { q: "What's the age rule?", a: "18+ with ID for tattoos, no exceptions. Piercings vary — minors need a parent and papers." },
+    ],
+    specials: [
+      { title: "Flash Friday", desc: "Pick off the wall, discounted, first come first served." },
+      { title: "Referral Ink", desc: "Bring a friend who books — you both get aftercare kits free." },
+      { title: "Healed Photo Discount", desc: "$20 off your next piece when you send healed photos we can show." },
+    ],
+    about: (n) => `${n} is an artist-owned shop built on steady hands and honest quotes. We draw custom, we price before the needle, and we turn down work we can't do well. The books stay full because the healed work speaks.`,
+    intro: (n) => `Custom tattoos, clean piercings and healed work we're proud to photograph. ${n} books up for a reason.`,
+    team: [
+      { name: "The Owner", role: "Founder & Resident Artist" },
+      { name: "Second Chair", role: "Fine-Line & Blackwork" },
+      { name: "The Piercer", role: "Piercings & Jewelry" },
+    ],
+    news: [
+      { title: "Guest artist weekend announced", excerpt: "A friend of the shop takes the third chair for one weekend only — books open Monday." },
+      { title: "New flash wall just dropped", excerpt: "Forty new designs, priced to move. Walk-ins welcome while the wall is fresh." },
+    ],
+    captions: ["Fresh linework, day one", "The flash wall", "Healed six months later", "Cover-up, before and after", "Piercing station, sterile setup", "Consult day sketches"],
+  },
+  "Pet Care & Grooming": {
+    taglines: ["They'll drag you back here.", "Bath day, minus the drama.", "Treated like ours. Returned fluffy."],
+    services: [
+      { name: "Full Groom", desc: "Bath, cut, nails, ears — breed-standard or teddy-bear, your call.", price: "from $55" },
+      { name: "Bath & Brush", desc: "The in-between refresh: bath, blowout, nails and a bow if they'll allow it.", price: "from $35" },
+      { name: "De-Shedding Treatment", desc: "Undercoat out, vacuum mercy in. Your couch says thanks.", price: "from $45" },
+      { name: "Nail Trims & Touch-Ups", desc: "Walk in, ten minutes, out the door.", price: "$15" },
+      { name: "Boarding", desc: "Climate-controlled suites, potty breaks on schedule, photo updates daily.", price: "$40/night" },
+      { name: "Daycare Days", desc: "Supervised play groups by size and temperament. Pickup: one tired dog.", price: "$25/day" },
+    ],
+    faqs: [
+      { q: "How long does a groom take?", a: "Two to three hours for most dogs. We text you the moment they're on the finishing table." },
+      { q: "Do you take anxious or senior pets?", a: "All the time. Tell us their quirks — we go slow, take breaks, and never rush a nervous pet." },
+      { q: "What shots do boarders need?", a: "Rabies, distemper, and bordetella, current on paper. No exceptions — it protects every guest." },
+      { q: "Can I tour before boarding?", a: "Please do. Come see the suites and meet the hands your pet will know." },
+    ],
+    specials: [
+      { title: "First Groom Discount", desc: "New clients: $10 off the first full groom." },
+      { title: "Boarding Bundle", desc: "Book five nights, the bath before pickup is on us." },
+      { title: "Puppy's First Visit", desc: "Under six months? A gentle intro groom at half price." },
+    ],
+    about: (n) => `${n} is a locally owned pet care shop run by people who chose animals over office jobs. Small caseloads, honest handling, and photo updates that make your day. Your pet isn't a number here — they're the reason the door's open.`,
+    intro: (n) => `Grooming, boarding and daycare from people who love the hard cases. ${n} sends your pet home happy and your phone full of photos.`,
+    team: [
+      { name: "Lead Groomer", role: "Owner & Styling" },
+      { name: "Bath Crew", role: "Baths & Brush-Outs" },
+      { name: "Boarding Team", role: "Nights & Play Groups" },
+    ],
+    news: [
+      { title: "Holiday boarding books early", excerpt: "Thanksgiving and Christmas suites go first — reserve now, send shot records later." },
+      { title: "New self-wash station open", excerpt: "You wash, we clean up. Warm water, good dryers, treats at the counter." },
+    ],
+    captions: ["Fresh cut, fresh attitude", "Bath day bliss", "Boarding suite tour", "Daycare play group", "Nail trim, ten minutes", "Pickup: one tired pup"],
+  },
+  "Seafood & Cajun Kitchen": {
+    taglines: ["Boiled right. Seasoned louder.", "From the boat to the pot.", "If the line's long, it's worth it."],
+    services: [
+      { name: "Hot Boiled Seafood", desc: "Crawfish, shrimp and crabs by the pound, boiled to order with corn and potatoes.", price: "market" },
+      { name: "Live & Fresh Sacks", desc: "Live crawfish by the sack, fresh shrimp by the pound. Call for today's boat price.", price: "market" },
+      { name: "Fried Baskets", desc: "Catfish, shrimp and oyster baskets with fries that stay crispy.", price: "from $11" },
+      { name: "Gumbo & Étouffée", desc: "Dark-roux gumbo and crawfish étouffée, made the slow way every morning." },
+      { name: "Plate Lunches", desc: "Cajun plates with two sides. On the table in ten minutes.", price: "from $10" },
+      { name: "Boil Catering", desc: "Graduations, weddings, tailgates — we bring the pots and the propane.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Is the seafood local?", a: "When the boats run, yes — and we'll tell you straight where today's catch came from." },
+      { q: "How spicy is the boil?", a: "Louisiana medium by default. Say the word for mild or extra — we season to your table." },
+      { q: "Can you handle a party?", a: "From a 30-pound sack to a full catered boil — call ahead and we'll size it with you." },
+      { q: "Do you sell live crawfish to-go?", a: "In season, by the sack. Bring the ice chest; we'll load it." },
+    ],
+    specials: [
+      { title: "Boil Night Special", desc: "Three pounds with corn and potatoes, one flat price.", price: "$24" },
+      { title: "Sack Price Sundays", desc: "Live sacks at the week's lowest price — first come." },
+      { title: "Fish Fry Friday", desc: "Catfish baskets all day Friday.", price: "$9.99" },
+    ],
+    about: (n) => `${n} is a family-run seafood spot built on boat prices and boil pots. We buy from boats we know, season like we mean it, and serve it the way our families eat it. When it's gone, it's gone — that's how fresh works.`,
+    intro: (n) => `Hot boils, fresh sacks and Cajun plates from a kitchen that never learned shortcuts. ${n} is where the town eats seafood.`,
+    team: [
+      { name: "The Boil Master", role: "Owner & Head Cook" },
+      { name: "The Counter", role: "Orders & Regulars" },
+      { name: "The Dock", role: "Fresh & Live Sales" },
+    ],
+    news: [
+      { title: "Crawfish season opening day set", excerpt: "First boil of the season lands this week — sacks available while the boats run." },
+      { title: "Now catering full-site boils", excerpt: "We bring pots, propane and crew to your event. You bring the crowd." },
+    ],
+    captions: ["The pot at full boil", "Dumped fresh on the table", "Live sacks, today's price", "Gumbo, dark roux", "Fried basket Friday", "The line at noon"],
+  },
+  "Bar & Grill": {
+    taglines: ["Cold beer. Hot plates. Loud games.", "Your stool's still warm.", "Where the town ends its day."],
+    services: [
+      { name: "Full Bar", desc: "Ice-cold drafts, real pours, and the daiquiri machine that never sleeps." },
+      { name: "Grill & Fried Favorites", desc: "Burgers, wings and baskets that beat the drive-through cold.", price: "from $9" },
+      { name: "Game-Day Spreads", desc: "Every screen, every game, sound up for the big ones." },
+      { name: "Live Music Nights", desc: "Local bands, no cover most nights. The dance floor fills itself." },
+      { name: "Pool, Darts & Jukebox", desc: "Two tables, steel-tip boards, and a jukebox with opinions." },
+      { name: "Private Parties", desc: "Birthdays, benefits and ball teams — reserve the back room.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Is there food or just drinks?", a: "Full grill till late — burgers, wings and baskets, not afterthoughts." },
+      { q: "Can we watch the game here?", a: "That's the whole point. Every screen, sound up for the Saints, LSU and the local boys." },
+      { q: "Do you do private parties?", a: "Back room holds forty. Tell us the date and the headcount." },
+      { q: "Is it kid-friendly?", a: "Till 8 PM with food on the table — after that it's grown folks' time." },
+    ],
+    specials: [
+      { title: "Happy Hour", desc: "Weekdays 4–6: drafts and well drinks at the friend price." },
+      { title: "Wing Night Wednesday", desc: "A dozen wings, one flat price.", price: "$10" },
+      { title: "Sunday Funday", desc: "Game-day buckets and basket combos all afternoon." },
+    ],
+    about: (n) => `${n} is a locally owned bar and grill where the regulars have stools and the newcomers get welcomed by round two. Cold beer, a real grill, every game on, and owners who actually work the room. Come thirsty, leave family.`,
+    intro: (n) => `Ice-cold beer, a grill that means it, and the game on every screen. ${n} is the town's living room after five.`,
+    team: [
+      { name: "Behind the Bar", role: "Owners & Bartenders" },
+      { name: "The Grill", role: "Burgers & Baskets" },
+      { name: "Door & Sound", role: "Nights & Music" },
+    ],
+    news: [
+      { title: "Live music lineup for next month", excerpt: "Four Saturdays, four local bands, no cover. The back room fills fast." },
+      { title: "New tap handles just landed", excerpt: "Two local brews join the wall this week — first pint's on us if you guess the hops." },
+    ],
+    captions: ["First pour of the night", "Wing night, full house", "Game day, sound up", "The back room party", "Live band Saturday", "Last call regulars"],
+  },
+  "Cleaning Services": {
+    taglines: ["You'd never know we were there. Except everything shines.", "Corners included.", "Come home to done."],
+    services: [
+      { name: "Recurring Home Cleaning", desc: "Weekly or biweekly whole-home cleans on a standing schedule.", price: "from $129" },
+      { name: "Deep Cleans", desc: "Baseboards, fans, blinds, grout — the stuff that hasn't been touched in years.", price: "from $249" },
+      { name: "Move-In / Move-Out", desc: "Empty-home details that get deposits back.", price: "quote" },
+      { name: "Rental Turnovers", desc: "Same-day flips for hosts and landlords. Photos when we're done.", price: "from $149" },
+      { name: "Office & Commercial", desc: "Nightly or weekly janitorial with a checklist you approve.", price: "quote" },
+      { name: "Laundry Add-On", desc: "Washed, folded, put away. Ask about the bundle.", price: "from $35" },
+    ],
+    faqs: [
+      { q: "Do I need to be home?", a: "No — most clients aren't. Lockbox or garage code, and we text before and after with photos." },
+      { q: "Do you bring supplies?", a: "Everything, including the vacuum. Eco-friendly products on request, no upcharge." },
+      { q: "Same cleaner every time?", a: "Yes. You'll know who walks in, and they'll know how you like it." },
+      { q: "What if something's missed?", a: "Tell us within 48 hours and we come back and make it right, free." },
+    ],
+    specials: [
+      { title: "First Clean Special", desc: "New clients: 20% off the first deep clean." },
+      { title: "Referral Credit", desc: "Send a neighbor on schedule — you both get $25 off." },
+      { title: "Turnover Partner Rate", desc: "Hosts with 4+ turnovers a month get standing pricing." },
+    ],
+    about: (n) => `${n} is a locally owned cleaning crew that works off a checklist, not a clock. Background-checked, insured, and trained on the details — baseboards, blinds, grout lines. We show up on schedule and leave photo proof.`,
+    intro: (n) => `Recurring home cleans, deep details and rental turnovers done to a checklist. ${n} leaves photo proof, every visit.`,
+    team: [
+      { name: "Crew Lead", role: "Owner & Quality Checks" },
+      { name: "Clean Team A", role: "Homes & Deep Cleans" },
+      { name: "Turn Team", role: "Rentals & Offices" },
+    ],
+    news: [
+      { title: "Now booking holiday deep cleans", excerpt: "The calendar fills by Thanksgiving — grab your slot before the in-laws announce." },
+      { title: "Rental turnover slots open", excerpt: "Two new same-day flip windows for hosts. Photos delivered before check-in." },
+    ],
+    captions: ["Kitchen, post-deep-clean", "The checklist, checked", "Bathroom reset", "Turnover, same-day flip", "Baseboards don't lie", "Photo proof, every visit"],
+  },
+  "Childcare & Daycare": {
+    taglines: ["They'll run in happy.", "Loved like family. Taught like school.", "The hugs are free. The learning isn't."],
+    services: [
+      { name: "Infant Care (6 wks–12 mo)", desc: "Rockers, written nap logs, and your baby's own crib.", price: "$185/wk" },
+      { name: "Toddler Program", desc: "First words, first friends, first masterpieces on the fridge.", price: "$175/wk" },
+      { name: "Pre-K & Preschool", desc: "Letters, numbers and manners — kindergarten-ready, guaranteed effort.", price: "$165/wk" },
+      { name: "After-School Care", desc: "Pickup from local schools, homework help, snack and play till six.", price: "$95/wk" },
+      { name: "Summer Camp Weeks", desc: "Themed weeks, water days and field trips all summer.", price: "$150/wk" },
+      { name: "Drop-In Days", desc: "Approved families can grab a day when life happens.", price: "$45/day" },
+    ],
+    faqs: [
+      { q: "What are your hours?", a: "6:30 AM to 5:30 PM, Monday through Friday. After-school runs till 6." },
+      { q: "Are your teachers certified?", a: "Background-checked, CPR-certified, and trained beyond the state minimum. Ask to see the wall." },
+      { q: "Can I tour first?", a: "Anytime we're open. Unannounced tours welcome — we have nothing to stage." },
+      { q: "How do I know how my child's day went?", a: "Daily sheets for infants, app updates with photos for everyone else." },
+    ],
+    specials: [
+      { title: "Sibling Discount", desc: "Second child enrolled: 10% off the lower tuition." },
+      { title: "Referral Credit", desc: "Enrolled families: $100 credit for every family you send who stays 90 days." },
+      { title: "Free Registration Month", desc: "Join this month and the registration fee is waived." },
+    ],
+    about: (n) => `${n} is a locally owned childcare center where the director knows every child's name, allergy and favorite dinosaur. Small ratios, real curriculum, hot meals, and teachers who stay for years. Tour unannounced — we insist.`,
+    intro: (n) => `Infants to after-school, taught with curriculum and loved like family. ${n} is the drop-off your kids won't fuss about.`,
+    team: [
+      { name: "The Director", role: "Owner & Administration" },
+      { name: "Lead Teachers", role: "Pre-K & Toddlers" },
+      { name: "The Kitchen", role: "Hot Meals & Snacks" },
+    ],
+    news: [
+      { title: "Fall enrollment now open", excerpt: "Twos and Pre-K fill first every year — tour this week to hold your spot." },
+      { title: "Summer camp themes announced", excerpt: "Eight weeks, eight themes, one very tired (happy) kid every Friday." },
+    ],
+    captions: ["Circle time, 9 AM", "Art wall, this week", "Playground, 10 AM", "Nap room, lights low", "Pre-K graduation", "Water day Fridays"],
+  },
 };
+
+/* Back-compat: the old combined label still resolves to Auto Detail. */
+COPY["Auto Detail & Repair"] = COPY["Auto Detail"];
 
 const GENERIC: IndustryCopy = {
   taglines: ["Local. Trusted. Ready.", "Done right the first time.", "The team your neighbors already use."],

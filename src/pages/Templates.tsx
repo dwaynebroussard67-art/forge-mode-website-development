@@ -12,6 +12,8 @@ const SAMPLES: Record<string, string> = {
   salon: "Gloss & Grace Salon",
   trades: "Fontenot Roofing Co.",
   auto: "Parish Auto Spa",
+  "auto-repair": "LeBlanc Auto Repair",
+  butcher: "Dugas' Meat Market",
   dental: "Bayou Family Dental",
   law: "Landry & Associates",
   fitness: "Iron Parish Gym",
@@ -19,6 +21,12 @@ const SAMPLES: Record<string, string> = {
   landscape: "Green Blade Lawn Co.",
   church: "Open Door Chapel",
   boutique: "Magnolia & Main",
+  tattoo: "Black Bayou Tattoo",
+  pets: "Wags & Whiskers",
+  seafood: "The Boil Pot",
+  bar: "Sharky's Sports Bar",
+  cleaning: "Shine Time Cleaning",
+  childcare: "Little Magnolias Daycare",
 };
 
 export default function Templates() {

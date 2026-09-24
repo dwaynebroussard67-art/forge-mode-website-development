@@ -47,7 +47,7 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | ----- | ----- |
 | Public site (home, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
-| Template themes (12 industries) | `src/data/templates.ts` |
+| Template themes (20 industries) | `src/data/templates.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Offline population engine (fallback when no local model) | `src/lib/contentEngine.ts` |
 | Forge Mode DOM editor (click-to-edit anything in the preview, edits bake into export) | `Builder.tsx` + bridge in `renderSite.ts` |
