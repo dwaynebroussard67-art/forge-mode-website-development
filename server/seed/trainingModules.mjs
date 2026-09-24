@@ -84,7 +84,7 @@ A lead that fails a box is a wasted call. Chains and brand-new businesses get re
     summary: "Brief → Forge → read it top to bottom → download for the call.",
     content: `For your best leads, the engine builds each one a quick finished site overnight. Your job is the brief and the judgment.
 
-1. Pick the template that matches the business (barbershop, diner, salon, trades…).
+1. Pick the template that matches the business (barbershop, diner, auto repair, meat market, trades…).
 2. Size the site: tiny operation = **1–3 pages**. Bigger operation with crews, galleries and history = **5–10 pages**. Match the business, don't upsell yet.
 3. Fill the brief from your research:
    - **Name** and **physical address** exactly as they use it

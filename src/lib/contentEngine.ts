@@ -153,7 +153,7 @@ const COPY: Record<string, IndustryCopy> = {
     ],
     captions: ["Tear-off day, crew on site", "Final walkthrough, clean site", "The before shot", "The after shot", "Materials staged, morning start", "Passed inspection, first visit"],
   },
-  "Auto Detail & Repair": {
+  "Auto Detailing": {
     taglines: ["Showroom shine, driveway prices.", "Your paint, protected.", "Driven daily. Detailed like a show car."],
     services: [
       { name: "Express Wash & Shine", desc: "Hand wash, wheels, windows and a spray sealant.", price: "$45" },
@@ -186,6 +186,73 @@ const COPY: Record<string, IndustryCopy> = {
       { title: "Fleet slots open for next month", excerpt: "Dealerships and delivery fleets — two weekly slots just opened." },
     ],
     captions: ["Paint correction, stage two", "Ceramic coating, curing", "Interior, steam-extracted", "The gloss shot", "Headlights before", "Headlights after"],
+  },
+  "Auto Repair": {
+    taglines: ["Fixed right. Priced straight.", "The shop that tells you the truth.", "Your car, back on the road — no runaround."],
+    services: [
+      { name: "Oil Change & Service", desc: "Full-synthetic options, fluid top-off and a 21-point look-over.", price: "from $49" },
+      { name: "Diagnostics", desc: "Check-engine light on? We read it, explain it, and quote it in plain words.", price: "$40" },
+      { name: "Brakes & Tires", desc: "Pads, rotors, mount and balance — brands you've actually heard of." },
+      { name: "Suspension & Steering", desc: "Shocks, struts, ball joints — the parts that keep it planted." },
+      { name: "A/C & Electrical", desc: "Cold air that stays cold, batteries and starters that actually start." },
+      { name: "State Inspection", desc: "Licensed inspection while you wait. No appointment needed." },
+    ],
+    faqs: [
+      { q: "Do I need an appointment?", a: "Drop-ins welcome for oil changes and inspections. Bigger jobs — call ahead and we'll hold a bay." },
+      { q: "Can you give me a straight answer on what's wrong?", a: "That's the whole business model. We show you the part, explain the fix, and you decide." },
+      { q: "Do you warranty the work?", a: "Yes — in writing, and we honor it without a fight." },
+      { q: "Will you pass inspection?", a: "If it passes, it passes. If it doesn't, we tell you exactly what it needs and what it can wait on." },
+    ],
+    specials: [
+      { title: "First Visit Oil Change", desc: "Mention the website and take $5 off your first full-synthetic change." },
+      { title: "Brake Special", desc: "Pads and rotors on one axle, labor included — price quoted before we touch a wrench." },
+      { title: "Fleet Accounts", desc: "Three or more vehicles? Standing rates and net billing for local fleets." },
+    ],
+    about: (n) => `${n} is a locally owned shop where the owner's name is on the invoice and the warranty. No commission games, no mystery fees — just diagnosis, honest options and work that passes inspection the first time.`,
+    intro: (n) => `Diagnostics, repairs and inspections done straight. ${n} fixes it right the first time — and tells you when it can wait.`,
+    team: [
+      { name: "The Owner", role: "Master Technician" },
+      { name: "Bay Two", role: "Brakes, Suspension & Tires" },
+      { name: "Service Desk", role: "Scheduling & Estimates" },
+    ],
+    news: [
+      { title: "Saturday hours extended", excerpt: "Open until 2 PM Saturdays through the summer — inspections while you wait." },
+      { title: "New alignment rack installed", excerpt: "In-house alignments now — no more third-party waits after tire work." },
+    ],
+    captions: ["On the lift", "Straight diagnostic, plain words", "New pads, rotor resurface", "Inspection sticker same day", "The tools wall", "Back on the road"],
+  },
+  "Meat Market & Butchery": {
+    taglines: ["Cut fresh every morning.", "From the block to your table.", "Meat the way it used to be sold."],
+    services: [
+      { name: "Custom Cuts", desc: "Tell us how you cook it and we'll cut it that way — steaks, roasts, chops, all to order.", price: "market price" },
+      { name: "House Sausage", desc: "Ground, seasoned and linked in-house. Cajun, mild and hot — ask for a sample.", price: "$6.99/lb" },
+      { name: "Boudin & Smoked Meats", desc: "Boudin, smoked sausage, bacon and tasso made the old way." },
+      { name: "Ground Beef & Burger Packs", desc: "Ground fresh daily. Bulk packs for the freezer and the grill." },
+      { name: "Holiday & Boucherie Orders", desc: "Whole hogs, ribeye loins and party trays — order ahead for the season." },
+    ],
+    faqs: [
+      { q: "Do you grind your meat in-house?", a: "Every morning, right behind the counter. What you buy was whole muscle an hour before." },
+      { q: "Can you special-order a cut?", a: "That's what the block is for. Call a day ahead for anything unusual and we'll cut it for you." },
+      { q: "Do you take holiday orders?", a: "Yes — whole hogs, smoked trays and gift boxes. The book fills up fast around Christmas and boucherie season." },
+      { q: "Where does the meat come from?", a: "Local processors and suppliers we've bought from for years. We'll tell you the source of anything in the case." },
+    ],
+    specials: [
+      { title: "Wednesday Special", desc: "Fresh ground beef, five-pound pack — priced for the freezer." },
+      { title: "Sausage Sampler", desc: "A pound each of Cajun, mild and hot — try them before you commit." },
+      { title: "Holiday Pre-Order", desc: "Reserve your smoked trays and holiday roasts — down payment holds your slot." },
+    ],
+    about: (n) => `${n} is a real meat market — a glass case, a sharp knife and a butcher who knows every cut. We grind, link and smoke in the back, sell it fresh out front, and still wrap it in paper the right way. Family owned, counter service, and happy to cut it however you cook it.`,
+    intro: (n) => `Custom cuts, house-made sausage and honest weight. ${n} is the counter your granddad shopped at — still cutting daily.`,
+    team: [
+      { name: "The Butcher", role: "Owner & Head Cutter" },
+      { name: "The Block", role: "Custom Cuts & Grinding" },
+      { name: "Smokehouse", role: "Sausage, Boudin & Smoked Meats" },
+    ],
+    news: [
+      { title: "Boucherie season pre-orders open", excerpt: "Whole hogs, smoked trays and ribeye loins — the holiday book is open now." },
+      { title: "New summer sausage", excerpt: "Smokehouse batch of deer-and-pork summer sausage hits the case this Friday." },
+    ],
+    captions: ["Fresh off the block", "House sausage, linked daily", "The morning grind", "Wrapped in paper, weighed honest", "Smokehouse pulls", "The case at 7 AM"],
   },
   "Dental & Medical": {
     taglines: ["Dentistry that listens first.", "Gentle care, modern tools, honest plans.", "New patients welcome — nervous patients especially."],
@@ -422,6 +489,73 @@ const COPY: Record<string, IndustryCopy> = {
       { title: "Holiday gift guides are here", excerpt: "Three budgets, zero stress. Ask the counter for the printed guide." },
     ],
     captions: ["This week's drop", "The makers shelf", "Styled three ways", "Gift bar, wrapped", "New denim wall", "After-hours party night"],
+  },
+  "Home & Office Cleaning": {
+    taglines: ["We clean it so you don't have to.", "Recurring clean, one flat rate.", "That just-cleaned feeling — every week."],
+    services: [
+      { name: "Recurring Home Cleaning", desc: "Weekly, biweekly or monthly — the same crew, the same checklist, every visit.", price: "from $120" },
+      { name: "Deep Clean", desc: "Baseboards, cabinets, inside appliances — the spring-clean version, any season.", price: "from $250" },
+      { name: "Move-In / Move-Out", desc: "Empty-home cleans that get the deposit back and the keys handed over." },
+      { name: "Office & Retail Cleaning", desc: "After-hours service, locked up and alarmed — desks, restrooms, break rooms." },
+      { name: "Post-Renovation Cleanup", desc: "Drywall dust, paint splatter and staples — we make the contractor's mess ours." },
+      { name: "Add-Ons", desc: "Inside fridge, inside oven, interior windows — stack them onto any visit." },
+    ],
+    faqs: [
+      { q: "Do I need to be home?", a: "Nope. Lock up, leave the key or the code, and come back to a clean house. Most regulars do exactly that." },
+      { q: "Do you bring your own supplies?", a: "Always — pro-grade products and equipment included. Prefer your own products? Say so and we'll use yours." },
+      { q: "Is it the same crew every time?", a: "Yes — same faces, same checklist, so nothing gets missed and nobody has to relearn your house." },
+      { q: "What if I'm not happy?", a: "Call within 24 hours and we come back and redo it. That's the whole guarantee." },
+    ],
+    specials: [
+      { title: "First Clean Discount", desc: "20% off your first recurring or deep clean — try us once at the trial price." },
+      { title: "Refer a Neighbor", desc: "They book, you both get $25 off your next visit." },
+      { title: "Move-Out Special", desc: "Full empty-home clean with the appliance interiors included." },
+    ],
+    about: (n) => `${n} is a locally owned cleaning crew — no franchise fees, no call center, no rotating strangers. We show up on schedule with our own supplies, work from a checklist you can read, and treat your house the way we'd want ours treated. Insured, background-checked and referral-built.`,
+    intro: (n) => `Recurring, deep and office cleans done by a crew you'll actually recognize. ${n} shows up on schedule and gets it right.`,
+    team: [
+      { name: "The Owner", role: "Scheduling & Quality" },
+      { name: "Residential Crew", role: "Homes & Deep Cleans" },
+      { name: "Commercial Crew", role: "Office & Retail" },
+    ],
+    news: [
+      { title: "Summer deep-clean slots open", excerpt: "Book a deep clean before vacation season fills the calendar." },
+      { title: "Office contracts signing now", excerpt: "After-hours commercial contracts for the new quarter — free walkthrough and quote." },
+    ],
+    captions: ["The before shot", "The after shot", "Checklist, signed off", "Crew day", "Detail work", "Fresh linens finish"],
+  },
+  "Pet Grooming & Boarding": {
+    taglines: ["Spoiled rotten, picked up clean.", "They come home happy — and handsome.", "Grooming, boarding and daycare they run to."],
+    services: [
+      { name: "Full Groom", desc: "Bath, haircut, nails, ears and a bandana — breed-specific cuts, no kennel cuts.", price: "from $55" },
+      { name: "Bath & Tidy", desc: "Nails, ears, sanitary trim and a blowout between full grooms.", price: "from $35" },
+      { name: "Daycare", desc: "Supervised play all day — small dog room and big dog room, separated." },
+      { name: "Overnight Boarding", desc: "Private suites, bedtime potty run and a photo update every evening.", price: "$40/night" },
+      { name: "Nail Trim & Touch-Ups", desc: "Walk-in nail trims and face feet fannies between appointments." },
+    ],
+    faqs: [
+      { q: "Do you groom all breeds?", a: "Yes — from toy poodles to giant schnauzers. First visits include a meet-and-groom so we learn your dog together." },
+      { q: "What shots do you need for boarding?", a: "Rabies, DHPP and bordetella, current records — email them ahead or bring the folder on drop-off day." },
+      { q: "Will you send pictures?", a: "Every boarding guest gets an evening photo and note. Grooming pics go out at pickup — free, every time." },
+      { q: "My dog hates the dryer / clippers?", a: "Tell us upfront. We go slow, take breaks and use cage-free drying where possible. No dog gets rushed here." },
+    ],
+    specials: [
+      { title: "First Groom Intro", desc: "20% off the first full groom — meet the table, meet the groomer, no rush." },
+      { title: "Groom Every 4 Weeks", desc: "Join the standing schedule and the fifth groom is half price." },
+      { title: "Board 5 Nights, Play Free", desc: "Book five nights and daycare the pickup day is on us." },
+    ],
+    about: (n) => `${n} is a small, cage-free shop where the dogs actually like coming back. Groomers are certified, the daycare is supervised every minute, and boarding guests get a suite — not a row of cages. Family owned, tuned in to anxious dogs and first-timers, and obsessed with pickup-day tail wags.`,
+    intro: (n) => `Grooming, daycare and boarding with photo updates and no cage cuts. ${n} treats them like family — because they are.`,
+    team: [
+      { name: "The Owner", role: "Founder & Groomer" },
+      { name: "Grooming Table", role: "Certified Stylist" },
+      { name: "Daycare Floor", role: "Supervisor & Play Crew" },
+    ],
+    news: [
+      { title: "Summer boarding book is open", excerpt: "Fourth of July week fills first — reserve the suite now." },
+      { title: "Puppy's first groom package", excerpt: "Three short table visits to start — builds a dog who loves the groomer for life." },
+    ],
+    captions: ["Fresh off the table", "The nail-trim station", "Daycare play yard", "Boarding suite turndown", "Puppy's first groom", "Pickup-day smile"],
   },
 };
 

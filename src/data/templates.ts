@@ -1,8 +1,12 @@
 import type { Theme } from "../lib/types";
 
-/* Twelve industry template themes. Every theme renders at any page
+/* Sixteen industry template themes. Every theme renders at any page
  * count from 1 to 10 — the page count changes the site plan, the theme
- * changes the look, the brief + AI change the words.                   */
+ * changes the look, the brief + AI change the words.
+ *
+ * Auto Repair is its own standalone category (separate from detailing),
+ * and the food-retail side has Meat Market & Butchery alongside the
+ * diner/bakery templates.                                           */
 
 export const templates: Theme[] = [
   {
@@ -32,6 +36,17 @@ export const templates: Theme[] = [
     popular: true,
   },
   {
+    id: "butcher",
+    name: "The Block",
+    industry: "Meat Market & Butchery",
+    image: "/images/ind-butcher.jpg",
+    blurb: "Cut to order, ground fresh and wrapped in paper. For meat markets, butchers and boucherie-season smokehouses.",
+    palette: { bg: "#faf7f2", surface: "#ffffff", text: "#241a17", muted: "#7f6a61", accent: "#9b2c22", onAccent: "#fff8f5", dark: "#2a1513", onDark: "#f7e9e4" },
+    fonts: { display: "Bitter", body: "Karla" },
+    radius: "4px",
+    mood: "Old-school & honest",
+  },
+  {
     id: "salon",
     name: "Gloss",
     industry: "Salon & Beauty",
@@ -59,13 +74,25 @@ export const templates: Theme[] = [
   {
     id: "auto",
     name: "Showroom",
-    industry: "Auto Detail & Repair",
+    industry: "Auto Detailing",
     image: "/images/ind-auto.jpg",
-    blurb: "Glossy, dark and before/after driven. For detailers, mechanics and tint shops.",
+    blurb: "Glossy, dark and before/after driven. For detailers, ceramic coating shops and tint studios.",
     palette: { bg: "#0d0f12", surface: "#161a20", text: "#eef1f5", muted: "#8b94a1", accent: "#3aa6ff", onAccent: "#081018", dark: "#08090b", onDark: "#eef1f5" },
     fonts: { display: "Rajdhani", body: "Inter" },
     radius: "10px",
     mood: "Glossy & fast",
+  },
+  {
+    id: "autorepair",
+    name: "Torque",
+    industry: "Auto Repair",
+    image: "/images/ind-autorepair.jpg",
+    blurb: "Hoists, diagnostics and straight answers. Built for independent shops, garages and tire places that fix it right the first time.",
+    palette: { bg: "#0f1216", surface: "#181d24", text: "#f2f4f7", muted: "#96a0ad", accent: "#e03131", onAccent: "#fff5f5", dark: "#0a0c0e", onDark: "#f2f4f7" },
+    fonts: { display: "Saira Condensed", body: "Inter" },
+    radius: "6px",
+    mood: "Tough & honest",
+    popular: true,
   },
   {
     id: "dental",
@@ -145,6 +172,28 @@ export const templates: Theme[] = [
     fonts: { display: "Marcellus", body: "Figtree" },
     radius: "2px",
     mood: "Editorial & curated",
+  },
+  {
+    id: "cleaning",
+    name: "White Glove",
+    industry: "Home & Office Cleaning",
+    image: "/images/ind-cleaning.jpg",
+    blurb: "Recurring routes, checklist photos and that just-cleaned feeling. For house and office crews who live on referrals.",
+    palette: { bg: "#f3f8fc", surface: "#ffffff", text: "#16283a", muted: "#5d7286", accent: "#1f86c9", onAccent: "#f2fbff", dark: "#0f2736", onDark: "#e7f3fb" },
+    fonts: { display: "Nunito", body: "Inter" },
+    radius: "16px",
+    mood: "Fresh & spotless",
+  },
+  {
+    id: "pets",
+    name: "Wag & Wash",
+    industry: "Pet Grooming & Boarding",
+    image: "/images/ind-pets.jpg",
+    blurb: "Grooming tables, boarding suites and pickup-day photos. For groomers, boarders and daycare that treat them like family.",
+    palette: { bg: "#f6fbfa", surface: "#ffffff", text: "#1b2b28", muted: "#5f736e", accent: "#14a085", onAccent: "#f0fbf7", dark: "#12312b", onDark: "#e9f7f2" },
+    fonts: { display: "Baloo 2", body: "Figtree" },
+    radius: "18px",
+    mood: "Playful & gentle",
   },
 ];
 

@@ -57,7 +57,7 @@ For your 2–3 best leads, build each one a quick finished site.
 1. Log into Forge Mode with **your** account (the owner gave you the password;
    never share it, never use someone else's).
 2. Open the **Build Studio**. Pick the template that matches the business
-   (barbershop, diner, salon, trades…).
+   (barbershop, diner, auto repair, meat market, trades…).
 3. Size the site: tiny operation = **1–3 pages**. Bigger operation with crews,
    galleries and history = **5–10 pages**. Match the business, don't upsell yet.
 4. Fill the brief from your research:

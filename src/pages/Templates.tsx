@@ -9,9 +9,11 @@ import { cn } from "../utils/cn";
 const SAMPLES: Record<string, string> = {
   barber: "Coco's Barbershop",
   diner: "Mable's Plate Lunch",
+  butcher: "Arnaud's Meat Market",
   salon: "Gloss & Grace Salon",
   trades: "Fontenot Roofing Co.",
   auto: "Parish Auto Spa",
+  autorepair: "Boudreaux Auto & Tire",
   dental: "Bayou Family Dental",
   law: "Landry & Associates",
   fitness: "Iron Parish Gym",
@@ -19,6 +21,8 @@ const SAMPLES: Record<string, string> = {
   landscape: "Green Blade Lawn Co.",
   church: "Open Door Chapel",
   boutique: "Magnolia & Main",
+  cleaning: "Bayou Bright Cleaning",
+  pets: "Paws & Polishing Grooming",
 };
 
 export default function Templates() {

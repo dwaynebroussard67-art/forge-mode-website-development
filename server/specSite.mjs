@@ -31,15 +31,25 @@ const INDUSTRIES = {
     palette: { bg: "#faf6f2", surface: "#ffffff", text: "#332622", muted: "#8d7a72", accent: "#b76e79", onAccent: "#fff7f5", dark: "#241a18", onDark: "#f6ece8" },
     fonts: ["Cormorant Garamond", "Jost"],
   },
+  butcher: {
+    name: "Meat Market & Butchery", image: "/images/ind-butcher.jpg",
+    palette: { bg: "#faf7f2", surface: "#ffffff", text: "#241a17", muted: "#7f6a61", accent: "#9b2c22", onAccent: "#fff8f5", dark: "#2a1513", onDark: "#f7e9e4" },
+    fonts: ["Bitter", "Karla"],
+  },
   trades: {
     name: "Contractors & Trades", image: "/images/ind-trades.jpg",
     palette: { bg: "#f4f4f2", surface: "#ffffff", text: "#1c2026", muted: "#5c6470", accent: "#e8730c", onAccent: "#16130d", dark: "#161a20", onDark: "#eef1f5" },
     fonts: ["Barlow Condensed", "Barlow"],
   },
   auto: {
-    name: "Auto Detail & Repair", image: "/images/ind-auto.jpg",
+    name: "Auto Detailing", image: "/images/ind-auto.jpg",
     palette: { bg: "#0d0f12", surface: "#161a20", text: "#eef1f5", muted: "#8b94a1", accent: "#3aa6ff", onAccent: "#081018", dark: "#08090b", onDark: "#eef1f5" },
     fonts: ["Rajdhani", "Inter"],
+  },
+  autorepair: {
+    name: "Auto Repair", image: "/images/ind-autorepair.jpg",
+    palette: { bg: "#0f1216", surface: "#181d24", text: "#f2f4f7", muted: "#96a0ad", accent: "#e03131", onAccent: "#fff5f5", dark: "#0a0c0e", onDark: "#f2f4f7" },
+    fonts: ["Saira Condensed", "Inter"],
   },
   dental: {
     name: "Dental & Medical", image: "/images/real/dentist-clinic.jpg",
@@ -63,18 +73,28 @@ const INDUSTRIES = {
   },
   landscape: {
     name: "Lawn & Landscaping", image: "/images/brand-ember.jpg",
-    palette: { bg: "#f4f7f0", surface: "#ffffff", text: "#1d2a1a", muted: "#5e6e58", accent: "#3e7d35", onAccent: "#f4faf0", dark: "#15200f", onDark: "#e9f2e2" },
-    fonts: ["Bitter", "Karla"],
+    palette: { bg: "#f3f6f1", surface: "#ffffff", text: "#1d2a1e", muted: "#5f705f", accent: "#2f7d3b", onAccent: "#f1faf1", dark: "#12200f", onDark: "#e9f4e7" },
+    fonts: ["Rubik", "Rubik"],
   },
   church: {
-    name: "Church & Ministry", image: "/images/brand-editor.jpg",
-    palette: { bg: "#f8f6f1", surface: "#ffffff", text: "#2a2620", muted: "#776f60", accent: "#8a6d3b", onAccent: "#faf6ec", dark: "#1e1a14", onDark: "#efe9dc" },
-    fonts: ["Cormorant Garamond", "Karla"],
+    name: "Church & Ministry", image: "/images/real/team-collab.jpg",
+    palette: { bg: "#f8f6f1", surface: "#fffefa", text: "#2a2620", muted: "#777065", accent: "#8c6d2f", onAccent: "#fdf9ef", dark: "#201c15", onDark: "#f3eee2" },
+    fonts: ["Lora", "Public Sans"],
   },
   boutique: {
-    name: "Boutique & Retail", image: "/images/brand-studio.jpg",
-    palette: { bg: "#f9f6f4", surface: "#ffffff", text: "#26221f", muted: "#7c736c", accent: "#a04a3a", onAccent: "#fdf5f2", dark: "#1c1815", onDark: "#f2eae4" },
-    fonts: ["DM Serif Display", "Karla"],
+    name: "Boutique & Retail", image: "/images/real/stylist-detail.jpg",
+    palette: { bg: "#faf9f7", surface: "#ffffff", text: "#201d1a", muted: "#767069", accent: "#a4552f", onAccent: "#fdf6f0", dark: "#171412", onDark: "#f4efe9" },
+    fonts: ["Marcellus", "Figtree"],
+  },
+  cleaning: {
+    name: "Home & Office Cleaning", image: "/images/ind-cleaning.jpg",
+    palette: { bg: "#f3f8fc", surface: "#ffffff", text: "#16283a", muted: "#5d7286", accent: "#1f86c9", onAccent: "#f2fbff", dark: "#0f2736", onDark: "#e7f3fb" },
+    fonts: ["Nunito", "Inter"],
+  },
+  pets: {
+    name: "Pet Grooming & Boarding", image: "/images/ind-pets.jpg",
+    palette: { bg: "#f6fbfa", surface: "#ffffff", text: "#1b2b28", muted: "#5f736e", accent: "#14a085", onAccent: "#f0fbf7", dark: "#12312b", onDark: "#e9f7f2" },
+    fonts: ["Baloo 2", "Figtree"],
   },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
@@ -84,18 +104,22 @@ const INDUSTRIES = {
 };
 
 const INDUSTRY_KEYWORDS = [
-  ["barber", ["barber", "fade", "groom", "shave"]],
+  ["pets", ["pet grooming", "dog grooming", "pet salon", "pet spa", "groomer", "kennel", "doggy daycare", "animal hospital", "veterinar", "vet ", "puppy", "boarding"]],
+  ["barber", ["barber", "fade", "shave", "groom"]],
+  ["autorepair", ["auto repair", "mechanic", "motor", "transmission", "muffler", "brake", "oil change", "tire", "garage", "body shop", "alignment", "radiator", "alternator", "engine repair", "inspection station"]],
+  ["auto", ["auto detail", "detailing", "detail", "tint", "ceramic coating", "car wash", "auto spa", "paint correction"]],
+  ["butcher", ["butcher", "meat market", "meat shop", "sausage", "boudin", "smokehouse", "steakhouse", "carniceria", "deli"]],
   ["diner", ["diner", "restaurant", "cafe", "café", "grill", "kitchen", "eat", "food", "plate", "bbq", "po boy", "poboy", "sandwich", "pizza", "taco"]],
   ["salon", ["salon", "hair", "nail", "beauty", "lash", "stylist", "spa", "barber beauty", "wax"]],
   ["trades", ["plumb", "electric", "roof", "hvac", "ac repair", "contractor", "construction", "build", "handyman", "paint", "weld", "fence", "concrete", "remodel"]],
-  ["auto", ["auto", "tire", "mechanic", "detail", "car", "body shop", "oil change", "tint", "muffler", "transmission"]],
+  ["landscape", ["lawn", "landscape", "landscaping", "mow", "tree", "garden", "nursery", "yard", "sod", "sprinkler", "outdoor"]],
   ["dental", ["dental", "dentist", "orthodont", "tooth", "chiropract", "clinic", "medical", "physician", "family medicine", "pediatric", "optometr", "eye"]],
   ["law", ["law", "attorney", "legal", "notary", "counsel", "justice", "paralegal"]],
   ["fitness", ["gym", "fitness", "crossfit", "yoga", "pilates", "martial", "boxing", "training", "strength"]],
   ["bakery", ["bakery", "bake", "donut", "doughnut", "cake", "pastry", "coffee", "brew", "creamery", "sno ball", "snoball"]],
-  ["landscape", ["lawn", "landscape", "landscaping", "mow", "tree", "garden", "nursery", "yard", "sod", "sprinkler", "outdoor"]],
   ["church", ["church", "ministry", "chapel", "faith", "baptist", "catholic", "assembly", "gospel", "temple"]],
   ["boutique", ["boutique", "thrift", "consign", "gift", "shop", "store", "clothing", "apparel", "furniture", "antique", "florist", "flower"]],
+  ["cleaning", ["clean", "cleaning", "janitorial", "maid", "housekeep", "custodial", "pressure wash"]],
 ];
 
 export function detectIndustry(businessName, hint) {
@@ -196,22 +220,42 @@ const COPY = {
     about: (n) => `${n} is a privately owned, local crew — not a franchise, not a storm-chaser with a PO box. We've built this company on referrals, which means every job site is an advertisement. Licensed, insured, and accountable to a phone number that answers.`,
   },
   auto: {
-    taglines: ["Fixed right. Priced straight.", "Your car, better than you left it.", "The shop that tells you the truth."],
+    taglines: ["Showroom shine, driveway prices.", "Your paint, protected.", "Driven daily. Detailed like a show car."],
     services: [
-      { name: "Full Detail", desc: "Inside, outside, engine bay — the car looks like the day you bought it.", price: "from $149" },
+      { name: "Express Wash & Shine", desc: "Hand wash, wheels, windows and a spray sealant.", price: "$45" },
+      { name: "Full Interior Detail", desc: "Steam, extraction, leather condition — the kids' mistakes disappear.", price: "$150" },
+      { name: "Paint Correction", desc: "Multi-stage polish that pulls the swirl out and puts the gloss back.", price: "$350+" },
+      { name: "Ceramic Coating", desc: "Years of protection, washes that take ten minutes.", price: "$600+" },
+      { name: "Headlight Restoration", desc: "Clear lenses, better nights, ten years younger.", price: "$80" },
+    ],
+    faqs: [
+      { q: "How long does a detail take?", a: "Express is about an hour. Full details run half a day; corrections and coatings can take a full day. Worth it." },
+      { q: "Do you come to me?", a: "Mobile service is available for washes and interior details — we need water and power access." },
+      { q: "Is ceramic coating worth it?", a: "If you wash your own car, you'll feel the difference the first rinse. We'll show you test panels before you decide." },
+    ],
+    testimonials: [
+      { name: "Derrick W.", text: "My 10-year-old truck looks new inside. I keep opening the door just to look.", stars: 5 },
+      { name: "Angela M.", text: "Paint correction killed every swirl. In the sun it looks like the day I bought it.", stars: 5 },
+    ],
+    about: (n) => `${n} started with one bay, one polisher and an obsession with paint. Privately owned, appointment-based, and serious about the metal — the shop other detailers send their own trucks to.`,
+  },
+  autorepair: {
+    taglines: ["Fixed right. Priced straight.", "The shop that tells you the truth.", "Your car, back on the road — no runaround."],
+    services: [
       { name: "Oil Change & Service", desc: "Full-synthetic options, fluid top-off and a 21-point look-over.", price: "from $49" },
       { name: "Diagnostics", desc: "Check-engine light on? We read it, explain it, and quote it in plain words.", price: "$40" },
       { name: "Brakes & Tires", desc: "Pads, rotors, mount and balance — brands you've actually heard of." },
-      { name: "Paint Correction", desc: "Swirls, scratches and headlights brought back to showroom.", price: "quote" },
+      { name: "Suspension & Steering", desc: "Shocks, struts, ball joints — the parts that keep it planted." },
+      { name: "State Inspection", desc: "Licensed inspection while you wait. No appointment needed." },
     ],
     faqs: [
-      { q: "Do I need an appointment?", a: "Drop-ins work for most services; details book out about a week ahead." },
+      { q: "Do I need an appointment?", a: "Drop-ins welcome for oil changes and inspections. Bigger jobs — call ahead and we'll hold a bay." },
       { q: "Can you give me a straight answer on what's wrong?", a: "That's the whole business model. We show you the part, explain the fix, and you decide." },
       { q: "Do you warranty the work?", a: "Yes — in writing, and we honor it without a fight." },
     ],
     testimonials: [
       { name: "Derrick W.", text: "They could have sold me a full brake job. They showed me the 40% pads left instead. Customer for life.", stars: 5 },
-      { name: "Angela M.", text: "My 10-year-old truck looks new inside. I keep opening the door just to look.", stars: 5 },
+      { name: "Carl J.", text: "Inspection, oil change and an honest answer about a noise — in and out before lunch.", stars: 5 },
     ],
     about: (n) => `${n} is a locally owned shop where the owner's name is on the invoice and the warranty. No commission games, no mystery fees — just diagnosis, honest options and work that passes inspection the first time.`,
   },
@@ -354,6 +398,69 @@ const COPY = {
       { name: "Amy T.", text: "They special-ordered my daughter's homecoming dress in three days. Three.", stars: 5 },
     ],
     about: (n) => `${n} is an independent shop run by someone who genuinely loves the merchandise. Carefully bought, kindly priced, and wrapped like it matters — because it does.`,
+  },
+  butcher: {
+    taglines: ["Cut fresh every morning.", "From the block to your table.", "Meat the way it used to be sold."],
+    services: [
+      { name: "Custom Cuts", desc: "Tell us how you cook it and we'll cut it that way — steaks, roasts, chops, all to order.", price: "market price" },
+      { name: "House Sausage", desc: "Ground, seasoned and linked in-house. Cajun, mild and hot — ask for a sample.", price: "$6.99/lb" },
+      { name: "Boudin & Smoked Meats", desc: "Boudin, smoked sausage, bacon and tasso made the old way." },
+      { name: "Ground Beef & Burger Packs", desc: "Ground fresh daily. Bulk packs for the freezer and the grill." },
+      { name: "Holiday & Boucherie Orders", desc: "Whole hogs, ribeye loins and party trays — order ahead for the season." },
+    ],
+    faqs: [
+      { q: "Do you grind your meat in-house?", a: "Every morning, right behind the counter. What you buy was whole muscle an hour before." },
+      { q: "Can you special-order a cut?", a: "That's what the block is for. Call a day ahead for anything unusual and we'll cut it for you." },
+      { q: "Do you take holiday orders?", a: "Yes — whole hogs, smoked trays and gift boxes. The book fills up fast around Christmas and boucherie season." },
+      { q: "Where does the meat come from?", a: "Local processors and suppliers we've bought from for years. We'll tell you the source of anything in the case." },
+    ],
+    testimonials: [
+      { name: "Marcus F.", text: "They cut the pork chops the way my mama asked — thick. You can't get that at a supermarket.", stars: 5 },
+      { name: "Jolene B.", text: "The boudin is the real thing, and they'll let you taste before you buy. Customer for life.", stars: 5 },
+    ],
+    about: (n) => `${n} is a real meat market — a glass case, a sharp knife and a butcher who knows every cut. We grind, link and smoke in the back, sell it fresh out front, and still wrap it in paper the right way. Family owned, counter service, and happy to cut it however you cook it.`,
+  },
+  cleaning: {
+    taglines: ["We clean it so you don't have to.", "Recurring clean, one flat rate.", "That just-cleaned feeling — every week."],
+    services: [
+      { name: "Recurring Home Cleaning", desc: "Weekly, biweekly or monthly — the same crew, the same checklist, every visit.", price: "from $120" },
+      { name: "Deep Clean", desc: "Baseboards, cabinets, inside appliances — the spring-clean version, any season.", price: "from $250" },
+      { name: "Move-In / Move-Out", desc: "Empty-home cleans that get the deposit back and the keys handed over." },
+      { name: "Office & Retail Cleaning", desc: "After-hours service, locked up and alarmed — desks, restrooms, break rooms." },
+      { name: "Post-Renovation Cleanup", desc: "Drywall dust, paint splatter and staples — we make the contractor's mess ours." },
+    ],
+    faqs: [
+      { q: "Do I need to be home?", a: "Nope. Lock up, leave the key or the code, and come back to a clean house. Most regulars do exactly that." },
+      { q: "Do you bring your own supplies?", a: "Always — pro-grade products and equipment included. Prefer your own products? Say so and we'll use yours." },
+      { q: "Is it the same crew every time?", a: "Yes — same faces, same checklist, so nothing gets missed and nobody has to relearn your house." },
+      { q: "What if I'm not happy?", a: "Call within 24 hours and we come back and redo it. That's the whole guarantee." },
+    ],
+    testimonials: [
+      { name: "Renée A.", text: "Same two ladies every other Thursday. They know where everything goes better than I do.", stars: 5 },
+      { name: "Office Manager", text: "After-hours crews, every Friday, and the place is ready by Monday. Never a miss in two years.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned cleaning crew — no franchise fees, no call center, no rotating strangers. We show up on schedule with our own supplies, work from a checklist you can read, and treat your house the way we'd want ours treated. Insured, background-checked and referral-built.`,
+  },
+  pets: {
+    taglines: ["Spoiled rotten, picked up clean.", "They come home happy — and handsome.", "Grooming, boarding and daycare they run to."],
+    services: [
+      { name: "Full Groom", desc: "Bath, haircut, nails, ears and a bandana — breed-specific cuts, no kennel cuts.", price: "from $55" },
+      { name: "Bath & Tidy", desc: "Nails, ears, sanitary trim and a blowout between full grooms.", price: "from $35" },
+      { name: "Daycare", desc: "Supervised play all day — small dog room and big dog room, separated." },
+      { name: "Overnight Boarding", desc: "Private suites, bedtime potty run and a photo update every evening.", price: "$40/night" },
+      { name: "Nail Trim & Touch-Ups", desc: "Walk-in nail trims and face feet fannies between appointments." },
+    ],
+    faqs: [
+      { q: "Do you groom all breeds?", a: "Yes — from toy poodles to giant schnauzers. First visits include a meet-and-groom so we learn your dog together." },
+      { q: "What shots do you need for boarding?", a: "Rabies, DHPP and bordetella, current records — email them ahead or bring the folder on drop-off day." },
+      { q: "Will you send pictures?", a: "Every boarding guest gets an evening photo and note. Grooming pics go out at pickup — free, every time." },
+      { q: "My dog hates the dryer / clippers?", a: "Tell us upfront. We go slow, take breaks and use cage-free drying where possible. No dog gets rushed here." },
+    ],
+    testimonials: [
+      { name: "Stephanie K.", text: "They sent a photo of Bella asleep in her suite at bedtime. That's not a kennel — that's a hotel.", stars: 5 },
+      { name: "Marcus T.", text: "First groom my rescue ever sat still for. They went slow and he wagged the whole way out.", stars: 5 },
+    ],
+    about: (n) => `${n} is a small, cage-free shop where the dogs actually like coming back. Groomers are certified, the daycare is supervised every minute, and boarding guests get a suite — not a row of cages. Family owned, tuned in to anxious dogs and first-timers, and obsessed with pickup-day tail wags.`,
   },
   generic: {
     taglines: ["Local. Owned. Good at it.", "The number to call first.", "Where the town goes."],

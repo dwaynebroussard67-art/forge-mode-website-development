@@ -132,7 +132,7 @@ default 01:00; manual "Run the pipeline now" for admins):
    `FM_MODEL_URL` is set) drafts the research summary, otherwise the rep's
    attestations + notes stand. Contact info is never invented.
 2. **Build the spec site** — same engine as the gift site: industry theme
-   (12 industries), model-populated or deterministic offline copy, single
+   (16 industries), model-populated or deterministic offline copy, single
    self-contained HTML served publicly at `/specs/<id>.html`.
 3. **Generate pitch notes** — the playbook's script structure personalized to
    the business (opener, walkthrough, price ladder, objections, close + log).

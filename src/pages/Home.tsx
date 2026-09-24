@@ -28,7 +28,7 @@ const pains = [
 ];
 
 const steps = [
-  { n: "01", title: "Pick a template", body: "Twelve industries, one to ten pages. Flip through live previews like a menu — find the vibe that feels like your business." },
+  { n: "01", title: "Pick a template", body: `${templates.length} industries, one to ten pages. Flip through live previews like a menu — find the vibe that feels like your business.` },
   { n: "02", title: "Say it in your words", body: "Name, address, a couple of your own sentences, the vibe you're going for. The build engine fills the whole site with it — from generic to yours." },
   { n: "03", title: "Forge it & own it", body: "Anything you don't like, turn on Forge Mode and change it — any text, color, image, section on any page. Extract it. It's yours. No hostage fees." },
 ];
@@ -179,7 +179,7 @@ export default function Home() {
       {/* ── TEMPLATE STRIP ── */}
       <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead label="Template gallery" title={<>Twelve industries. <Italic>Any size.</Italic> One to ten pages.</>}>
+          <SectionHead label="Template gallery" title={<>{templates.length} industries. <Italic>Any size.</Italic> One to ten pages.</>}>
             Every template renders as a real, finished website — populated with your name, your address, your words.
           </SectionHead>
           <Link to="/templates" className="btn-ghost mb-14 shrink-0">
