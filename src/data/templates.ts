@@ -1,8 +1,12 @@
 import type { Theme } from "../lib/types";
 
-/* Twelve industry template themes. Every theme renders at any page
+/* Twenty industry template themes. Every theme renders at any page
  * count from 1 to 10 — the page count changes the site plan, the theme
- * changes the look, the brief + AI change the words.                   */
+ * changes the look, the brief + AI change the words.
+ *
+ * Keep in sync: the industry string here is the key into COPY in
+ * src/lib/contentEngine.ts, the SAMPLES map in src/pages/Templates.tsx,
+ * and the INDUSTRIES table in server/specSite.mjs.                     */
 
 export const templates: Theme[] = [
   {
@@ -59,13 +63,38 @@ export const templates: Theme[] = [
   {
     id: "auto",
     name: "Showroom",
-    industry: "Auto Detail & Repair",
+    industry: "Auto Detail",
     image: "/images/ind-auto.jpg",
-    blurb: "Glossy, dark and before/after driven. For detailers, mechanics and tint shops.",
+    blurb: "Glossy, dark and before/after driven. For detailers, tint shops and ceramic-coating bays.",
     palette: { bg: "#0d0f12", surface: "#161a20", text: "#eef1f5", muted: "#8b94a1", accent: "#3aa6ff", onAccent: "#081018", dark: "#08090b", onDark: "#eef1f5" },
     fonts: { display: "Rajdhani", body: "Inter" },
     radius: "10px",
     mood: "Glossy & fast",
+  },
+  {
+    id: "auto-repair",
+    name: "Honest Wrench",
+    industry: "Auto Repair",
+    image: "/images/ind-autorepair.jpg",
+    realImage: "/images/ind-auto.jpg",
+    blurb: "Diagnostics-first and straight-talk. For full-service repair shops that show you the part before they quote it.",
+    palette: { bg: "#121315", surface: "#1c1f23", text: "#f2f0eb", muted: "#9aa0a6", accent: "#ff4a1f", onAccent: "#ffffff", dark: "#0b0c0d", onDark: "#f2f0eb" },
+    fonts: { display: "Chakra Petch", body: "Inter" },
+    radius: "8px",
+    mood: "Grease & grit",
+    popular: true,
+  },
+  {
+    id: "butcher",
+    name: "Prime Cut",
+    industry: "Meat Market & Butchery",
+    image: "/images/ind-butcher.jpg",
+    blurb: "Fresh cuts, smoked sausage and boudin by the link. For meat markets and butcher shops that cut it thick and wrap it white.",
+    palette: { bg: "#faf5ec", surface: "#ffffff", text: "#2e1d12", muted: "#7d6a5c", accent: "#8f1d1d", onAccent: "#fdf3ea", dark: "#221310", onDark: "#f5e6d4" },
+    fonts: { display: "Bitter", body: "Karla" },
+    radius: "10px",
+    mood: "Fresh-cut & family",
+    popular: true,
   },
   {
     id: "dental",
@@ -145,6 +174,74 @@ export const templates: Theme[] = [
     fonts: { display: "Marcellus", body: "Figtree" },
     radius: "2px",
     mood: "Editorial & curated",
+  },
+  {
+    id: "tattoo",
+    name: "Ink House",
+    industry: "Tattoo & Piercing",
+    image: "/images/ind-tattoo.jpg",
+    blurb: "Flash walls, artist portfolios and booking-first. For tattoo shops and piercers with a waiting list and a reputation.",
+    palette: { bg: "#0c0c0e", surface: "#161619", text: "#ece8e1", muted: "#8f8b84", accent: "#e8c15a", onAccent: "#171204", dark: "#060607", onDark: "#ece8e1" },
+    fonts: { display: "Bebas Neue", body: "Inter" },
+    radius: "4px",
+    mood: "Bold & permanent",
+  },
+  {
+    id: "pets",
+    name: "Wet Nose",
+    industry: "Pet Care & Grooming",
+    image: "/images/ind-pets.jpg",
+    blurb: "Baths, cuts and boarding with photo updates. For groomers, boarders and pet shops that treat yours like theirs.",
+    palette: { bg: "#fdf9f0", surface: "#ffffff", text: "#2f2a24", muted: "#7a7266", accent: "#d1495b", onAccent: "#fff6f4", dark: "#22302a", onDark: "#eaf6ef" },
+    fonts: { display: "Baloo 2", body: "Nunito Sans" },
+    radius: "20px",
+    mood: "Wags & purrs",
+  },
+  {
+    id: "seafood",
+    name: "Bayou Boil",
+    industry: "Seafood & Cajun Kitchen",
+    image: "/images/ind-seafood.jpg",
+    realImage: "/images/ind-diner.jpg",
+    blurb: "Boiled, fried and fresh by the sack. For seafood markets, boil houses and Cajun kitchens with a line at the window.",
+    palette: { bg: "#fff8ec", surface: "#ffffff", text: "#331d0e", muted: "#8a6a4d", accent: "#a31621", onAccent: "#fff3e8", dark: "#2a1206", onDark: "#f7e8d2" },
+    fonts: { display: "Titan One", body: "Karla" },
+    radius: "14px",
+    mood: "Spicy & communal",
+    popular: true,
+  },
+  {
+    id: "bar",
+    name: "Last Call",
+    industry: "Bar & Grill",
+    image: "/images/ind-bar.jpg",
+    blurb: "Cold beer, hot plates and the game on every screen. For bars, grills and daiquiri shops that pour heavy.",
+    palette: { bg: "#0f0d14", surface: "#1a1622", text: "#efe9dc", muted: "#8d86a0", accent: "#ff2e88", onAccent: "#26060f", dark: "#08060c", onDark: "#efe9dc" },
+    fonts: { display: "Monoton", body: "Jost" },
+    radius: "12px",
+    mood: "Neon & loud",
+  },
+  {
+    id: "cleaning",
+    name: "Spotless",
+    industry: "Cleaning Services",
+    image: "/images/ind-cleaning.jpg",
+    blurb: "Homes, offices and rentals turned over right. For cleaning crews with a checklist, a caddy and a reputation for corners.",
+    palette: { bg: "#f7fbfd", surface: "#ffffff", text: "#1e2a32", muted: "#647c8a", accent: "#2563eb", onAccent: "#f0f7ff", dark: "#10233a", onDark: "#e3eefb" },
+    fonts: { display: "Quicksand", body: "Inter" },
+    radius: "16px",
+    mood: "Fresh & thorough",
+  },
+  {
+    id: "childcare",
+    name: "First Steps",
+    industry: "Childcare & Daycare",
+    image: "/images/ind-childcare.jpg",
+    blurb: "Ages six weeks to after-school, loved like family. For daycares and preschools where the kids run in happy.",
+    palette: { bg: "#fffaf2", surface: "#ffffff", text: "#33302a", muted: "#837868", accent: "#e8833a", onAccent: "#2a1608", dark: "#33231a", onDark: "#f7ecdd" },
+    fonts: { display: "Fredoka", body: "Karla" },
+    radius: "22px",
+    mood: "Gentle & bright",
   },
 ];
 

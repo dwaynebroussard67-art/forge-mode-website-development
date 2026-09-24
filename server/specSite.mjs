@@ -37,9 +37,19 @@ const INDUSTRIES = {
     fonts: ["Barlow Condensed", "Barlow"],
   },
   auto: {
-    name: "Auto Detail & Repair", image: "/images/ind-auto.jpg",
+    name: "Auto Detail", image: "/images/ind-auto.jpg",
     palette: { bg: "#0d0f12", surface: "#161a20", text: "#eef1f5", muted: "#8b94a1", accent: "#3aa6ff", onAccent: "#081018", dark: "#08090b", onDark: "#eef1f5" },
     fonts: ["Rajdhani", "Inter"],
+  },
+  "auto-repair": {
+    name: "Auto Repair", image: "/images/ind-autorepair.jpg",
+    palette: { bg: "#121315", surface: "#1c1f23", text: "#f2f0eb", muted: "#9aa0a6", accent: "#ff4a1f", onAccent: "#ffffff", dark: "#0b0c0d", onDark: "#f2f0eb" },
+    fonts: ["Chakra Petch", "Inter"],
+  },
+  butcher: {
+    name: "Meat Market & Butchery", image: "/images/ind-butcher.jpg",
+    palette: { bg: "#faf5ec", surface: "#ffffff", text: "#2e1d12", muted: "#7d6a5c", accent: "#8f1d1d", onAccent: "#fdf3ea", dark: "#221310", onDark: "#f5e6d4" },
+    fonts: ["Bitter", "Karla"],
   },
   dental: {
     name: "Dental & Medical", image: "/images/real/dentist-clinic.jpg",
@@ -76,6 +86,36 @@ const INDUSTRIES = {
     palette: { bg: "#f9f6f4", surface: "#ffffff", text: "#26221f", muted: "#7c736c", accent: "#a04a3a", onAccent: "#fdf5f2", dark: "#1c1815", onDark: "#f2eae4" },
     fonts: ["DM Serif Display", "Karla"],
   },
+  tattoo: {
+    name: "Tattoo & Piercing", image: "/images/ind-tattoo.jpg",
+    palette: { bg: "#0c0c0e", surface: "#161619", text: "#ece8e1", muted: "#8f8b84", accent: "#e8c15a", onAccent: "#171204", dark: "#060607", onDark: "#ece8e1" },
+    fonts: ["Bebas Neue", "Inter"],
+  },
+  pets: {
+    name: "Pet Care & Grooming", image: "/images/ind-pets.jpg",
+    palette: { bg: "#fdf9f0", surface: "#ffffff", text: "#2f2a24", muted: "#7a7266", accent: "#d1495b", onAccent: "#fff6f4", dark: "#22302a", onDark: "#eaf6ef" },
+    fonts: ["Baloo 2", "Nunito Sans"],
+  },
+  seafood: {
+    name: "Seafood & Cajun Kitchen", image: "/images/ind-seafood.jpg",
+    palette: { bg: "#fff8ec", surface: "#ffffff", text: "#331d0e", muted: "#8a6a4d", accent: "#a31621", onAccent: "#fff3e8", dark: "#2a1206", onDark: "#f7e8d2" },
+    fonts: ["Titan One", "Karla"],
+  },
+  bar: {
+    name: "Bar & Grill", image: "/images/ind-bar.jpg",
+    palette: { bg: "#0f0d14", surface: "#1a1622", text: "#efe9dc", muted: "#8d86a0", accent: "#ff2e88", onAccent: "#26060f", dark: "#08060c", onDark: "#efe9dc" },
+    fonts: ["Monoton", "Jost"],
+  },
+  cleaning: {
+    name: "Cleaning Services", image: "/images/ind-cleaning.jpg",
+    palette: { bg: "#f7fbfd", surface: "#ffffff", text: "#1e2a32", muted: "#647c8a", accent: "#2563eb", onAccent: "#f0f7ff", dark: "#10233a", onDark: "#e3eefb" },
+    fonts: ["Quicksand", "Inter"],
+  },
+  childcare: {
+    name: "Childcare & Daycare", image: "/images/ind-childcare.jpg",
+    palette: { bg: "#fffaf2", surface: "#ffffff", text: "#33302a", muted: "#837868", accent: "#e8833a", onAccent: "#2a1608", dark: "#33231a", onDark: "#f7ecdd" },
+    fonts: ["Fredoka", "Karla"],
+  },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
     palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
@@ -84,28 +124,43 @@ const INDUSTRIES = {
 };
 
 const INDUSTRY_KEYWORDS = [
+  ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
+  ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
+  ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],
+  ["seafood", ["seafood", "crawfish", "crab", "shrimp", "oyster", "gumbo", "etouffee", "étouffée", "cajun", "creole", "boil", "po boy", "poboy", "fish market", "alligator"]],
   ["barber", ["barber", "fade", "groom", "shave"]],
-  ["diner", ["diner", "restaurant", "cafe", "café", "grill", "kitchen", "eat", "food", "plate", "bbq", "po boy", "poboy", "sandwich", "pizza", "taco"]],
-  ["salon", ["salon", "hair", "nail", "beauty", "lash", "stylist", "spa", "barber beauty", "wax"]],
-  ["trades", ["plumb", "electric", "roof", "hvac", "ac repair", "contractor", "construction", "build", "handyman", "paint", "weld", "fence", "concrete", "remodel"]],
-  ["auto", ["auto", "tire", "mechanic", "detail", "car", "body shop", "oil change", "tint", "muffler", "transmission"]],
-  ["dental", ["dental", "dentist", "orthodont", "tooth", "chiropract", "clinic", "medical", "physician", "family medicine", "pediatric", "optometr", "eye"]],
+  ["tattoo", ["tattoo", "piercing", "pierc"]],
+  ["trades", ["plumb", "electric", "roof", "hvac", "ac repair", "contractor", "construction", "build", "handyman", "paint", "weld", "fence", "concrete", "remodel", "carpenter", "drywall", "flooring", "siding", "gutter", "locksmith"]],
+  ["auto-repair", ["auto repair", "car repair", "repair shop", "mechanic", "brake", "transmission", "muffler", "alignment", "tire", "oil change", "radiator", "suspension", "axle", "inspection sticker"]],
+  ["auto", ["auto", "detail", "ceramic", "body shop", "car wash", "car detail", "used car", "car lot", "car audio", " cars ", " car ", "auto spa", "car spa", "tint shop", "tinting"]],
+  ["salon", ["salon", "hair", "nail", "beauty", "lash", "stylist", "spa", "barber beauty", "wax", "braids"]],
+  ["bar", [" bar ", "cocktail", "daiquiri", "tavern", "saloon", "brewery", "taproom", "nightclub", "lounge", " pub ", "beer", "margarita"]],
+  ["diner", ["diner", "restaurant", "cafe", "café", "grill", "kitchen", "food", "plate", "bbq", "barbecue", "smokehouse", "sandwich", "pizza", "taco"]],
+  ["bakery", ["bakery", "bake", "donut", "doughnut", "cake", "pastry", "coffee", "brew", "creamery", "sno ball", "snoball"]],
+  ["landscape", ["lawn", "landscap", "mow", "tree", "garden", "nursery", "yard", "sod", "sprinkler", "outdoor", "pressure wash", "stump", "mulch"]],
+  ["cleaning", ["cleaning", "maid", "janitorial", "housekeep", "house clean", "office clean"]],
+  ["dental", ["dental", "dentist", "orthodont", "tooth", "teeth", "chiropract", "clinic", "medical", "physician", "family medicine", "pediatric", "optometr", "eyecare", "eye care", "vision center"]],
   ["law", ["law", "attorney", "legal", "notary", "counsel", "justice", "paralegal"]],
   ["fitness", ["gym", "fitness", "crossfit", "yoga", "pilates", "martial", "boxing", "training", "strength"]],
-  ["bakery", ["bakery", "bake", "donut", "doughnut", "cake", "pastry", "coffee", "brew", "creamery", "sno ball", "snoball"]],
-  ["landscape", ["lawn", "landscape", "landscaping", "mow", "tree", "garden", "nursery", "yard", "sod", "sprinkler", "outdoor"]],
   ["church", ["church", "ministry", "chapel", "faith", "baptist", "catholic", "assembly", "gospel", "temple"]],
+  ["auto", ["tint"]],
   ["boutique", ["boutique", "thrift", "consign", "gift", "shop", "store", "clothing", "apparel", "furniture", "antique", "florist", "flower"]],
 ];
 
 export function detectIndustry(businessName, hint) {
-  const hay = `${businessName || ""} ${hint || ""}`.toLowerCase();
+  const hay = ` ${businessName || ""} ${hint || ""} `.toLowerCase();
   for (const [id, words] of INDUSTRY_KEYWORDS) {
     if (words.some((w) => hay.includes(w))) return id;
   }
   const named = Object.keys(INDUSTRIES).find((k) => hint && k === hint.toLowerCase().trim());
   return named || "generic";
 }
+
+/* First match wins, so specific industries come before the broad ones
+ * (pets before barber over "groom", childcare before auto over "car",
+ * butcher/seafood/bar before diner, landscape before cleaning over
+ * "clean", boutique last as the catch-all). Short words are padded
+ * (" bar ", " car ") so "barn" and "lawn care" don't false-match.   */
 
 /* ── offline copy library (same voice as src/lib/contentEngine.ts) ── */
 const HOURS = [
@@ -196,24 +251,64 @@ const COPY = {
     about: (n) => `${n} is a privately owned, local crew — not a franchise, not a storm-chaser with a PO box. We've built this company on referrals, which means every job site is an advertisement. Licensed, insured, and accountable to a phone number that answers.`,
   },
   auto: {
-    taglines: ["Fixed right. Priced straight.", "Your car, better than you left it.", "The shop that tells you the truth."],
+    taglines: ["Showroom shine, driveway prices.", "Your paint, protected.", "Driven daily. Detailed like a show car."],
     services: [
-      { name: "Full Detail", desc: "Inside, outside, engine bay — the car looks like the day you bought it.", price: "from $149" },
-      { name: "Oil Change & Service", desc: "Full-synthetic options, fluid top-off and a 21-point look-over.", price: "from $49" },
-      { name: "Diagnostics", desc: "Check-engine light on? We read it, explain it, and quote it in plain words.", price: "$40" },
-      { name: "Brakes & Tires", desc: "Pads, rotors, mount and balance — brands you've actually heard of." },
-      { name: "Paint Correction", desc: "Swirls, scratches and headlights brought back to showroom.", price: "quote" },
+      { name: "Express Wash & Shine", desc: "Hand wash, wheels, windows and a spray sealant.", price: "$45" },
+      { name: "Full Interior Detail", desc: "Steam, extraction, leather condition — the kids' mistakes disappear.", price: "$150" },
+      { name: "Paint Correction", desc: "Multi-stage polish that pulls the swirl out and puts the gloss back.", price: "$350+" },
+      { name: "Ceramic Coating", desc: "Years of protection, washes that take ten minutes.", price: "$600+" },
+      { name: "Headlight Restoration", desc: "Clear lenses, better nights, ten years younger.", price: "$80" },
     ],
     faqs: [
-      { q: "Do I need an appointment?", a: "Drop-ins work for most services; details book out about a week ahead." },
+      { q: "How long does a detail take?", a: "Express is about an hour. Full details run half a day; corrections and coatings can take a full day. Worth it." },
+      { q: "Do you come to me?", a: "Mobile service is available for washes and interior details — we need water and power access." },
+      { q: "Is ceramic coating worth it?", a: "If you wash your own car, you'll feel the difference the first rinse. We'll show you test panels before you decide." },
+    ],
+    testimonials: [
+      { name: "Angela M.", text: "My 10-year-old truck looks new inside. I keep opening the door just to look.", stars: 5 },
+      { name: "Marcus B.", text: "The swirls are gone and the water just sheets off. Should have coated it years ago.", stars: 5 },
+    ],
+    about: (n) => `${n} started with one bay, one polisher and an obsession with paint. Now we're the shop other detailers send their own trucks to. Privately owned, appointment-based, and serious about the metal.`,
+  },
+  "auto-repair": {
+    taglines: ["Fixed right. Priced straight.", "Your car, better than you left it.", "The shop that tells you the truth."],
+    services: [
+      { name: "Diagnostics", desc: "Check-engine light on? We read it, explain it, and quote it in plain words.", price: "$45" },
+      { name: "Brakes & Tires", desc: "Pads, rotors, mount and balance — brands you've actually heard of.", price: "from $129" },
+      { name: "Oil Change & Service", desc: "Full-synthetic options, fluid top-off and a 21-point look-over.", price: "from $49" },
+      { name: "A/C & Heating", desc: "Cold air by Friday. Leak-tested, recharged, and blowing hard.", price: "quote" },
+      { name: "Transmission & Major Repair", desc: "The big jobs, done in-house with a written warranty you can hold.", price: "quote" },
+    ],
+    faqs: [
       { q: "Can you give me a straight answer on what's wrong?", a: "That's the whole business model. We show you the part, explain the fix, and you decide." },
-      { q: "Do you warranty the work?", a: "Yes — in writing, and we honor it without a fight." },
+      { q: "Do I need an appointment?", a: "Drop-ins work for most services. Bigger jobs book out a few days — call and we'll slot you." },
+      { q: "Do you warranty the work?", a: "Yes — parts and labor, in writing, and we honor it without a fight." },
     ],
     testimonials: [
       { name: "Derrick W.", text: "They could have sold me a full brake job. They showed me the 40% pads left instead. Customer for life.", stars: 5 },
-      { name: "Angela M.", text: "My 10-year-old truck looks new inside. I keep opening the door just to look.", stars: 5 },
+      { name: "Sharon P.", text: "Quoted me $180 when the dealer said $900. Same repair. I laughed all the way home.", stars: 5 },
     ],
-    about: (n) => `${n} is a locally owned shop where the owner's name is on the invoice and the warranty. No commission games, no mystery fees — just diagnosis, honest options and work that passes inspection the first time.`,
+    about: (n) => `${n} is a locally owned repair shop where the owner's name is on the invoice and the warranty. No commission games, no mystery fees — just diagnosis, honest options and work that passes inspection the first time.`,
+  },
+  butcher: {
+    taglines: ["Cut thick. Wrapped white.", "Fresh, never frozen — cut while you watch.", "The case is full by 8 AM."],
+    services: [
+      { name: "Fresh Cuts Daily", desc: "Ribeyes, T-bones, roasts and round — cut this morning, never frozen." },
+      { name: "Smoked Sausage & Boudin", desc: "Our own recipe, stuffed and smoked in-house. By the link or the party tray." },
+      { name: "Specialty & Seasoned Meats", desc: "Stuffed chickens, deboned roasters, marinated fajitas — ready for the pit." },
+      { name: "Bulk & Freezer Orders", desc: "Quarters, halves and whole cases, cut and wrapped to your spec.", price: "call for price" },
+      { name: "Custom Cutting", desc: "Bring your deer or hog — processed clean, labeled clear, frozen right.", price: "in season" },
+    ],
+    faqs: [
+      { q: "Is the meat really fresh, not frozen?", a: "Cut in-store every morning. What's in the case today was a side yesterday." },
+      { q: "Can you cut it the way I like?", a: "Thick, thin, butterflied, cubed — tell the counter and watch it happen." },
+      { q: "Do you process deer?", a: "In season, yes. Clean, labeled, and frozen flat so it stacks." },
+    ],
+    testimonials: [
+      { name: "Coach R.", text: "Their sausage won our whole tailgate. Three grills going and everybody asked where it came from.", stars: 5 },
+      { name: "Ms. Gail", text: "They cut my ribeyes an inch thick, wrapped them white, and threw in the marrow bones for my soup.", stars: 5 },
+    ],
+    about: (n) => `${n} is a family-run meat market that still believes in the white paper wrap. Fresh cuts every morning, house-smoked sausage, and a counter crew that knows your usual. If it isn't good enough for our own pit, it doesn't go in the case.`,
   },
   dental: {
     taglines: ["Gentle. Honest. On time.", "New patients always welcome.", "The calm chair in town."],
@@ -354,6 +449,126 @@ const COPY = {
       { name: "Amy T.", text: "They special-ordered my daughter's homecoming dress in three days. Three.", stars: 5 },
     ],
     about: (n) => `${n} is an independent shop run by someone who genuinely loves the merchandise. Carefully bought, kindly priced, and wrapped like it matters — because it does.`,
+  },
+  tattoo: {
+    taglines: ["Booked. Inked. No regrets.", "Good tattoos aren't cheap. Cheap tattoos aren't good.", "Your skin deserves the steady hand."],
+    services: [
+      { name: "Custom Tattoo Work", desc: "Your idea, our drawing board. Consult first, ink when it's right.", price: "quote" },
+      { name: "Flash & Walk-Ins", desc: "The wall is full. Small pieces, fair prices, same-day when the books allow.", price: "from $80" },
+      { name: "Cover-Ups & Reworks", desc: "Old ink, old decisions. We'll design over it or breathe life back into it.", price: "quote" },
+      { name: "Piercings", desc: "Single-use needles, implant-grade jewelry, aftercare explained twice.", price: "from $40" },
+      { name: "Jewelry Upgrades", desc: "Titanium and gold ends that make the old stud look tired.", price: "from $25" },
+    ],
+    faqs: [
+      { q: "How do I book?", a: "Message the shop with your idea, size, and placement. We'll quote it straight and set the consult." },
+      { q: "Do you take walk-ins?", a: "For flash and small pieces when an artist is open — booked clients come first." },
+      { q: "Is it clean?", a: "Hospital habits: single-use everything, sealed in front of you, aftercare in writing." },
+    ],
+    testimonials: [
+      { name: "Jess L.", text: "They talked me OUT of the bigger piece and into the right one. That's how you know it's a real shop.", stars: 5 },
+      { name: "Tyler D.", text: "Healed better than my last two shops' work. The aftercare sheet alone was worth framing.", stars: 5 },
+    ],
+    about: (n) => `${n} is an artist-owned shop built on steady hands and honest quotes. We draw custom, we price before the needle, and we turn down work we can't do well. The books stay full because the healed work speaks.`,
+  },
+  pets: {
+    taglines: ["They'll drag you back here.", "Bath day, minus the drama.", "Treated like ours. Returned fluffy."],
+    services: [
+      { name: "Full Groom", desc: "Bath, cut, nails, ears — breed-standard or teddy-bear, your call.", price: "from $55" },
+      { name: "Bath & Brush", desc: "The in-between refresh: bath, blowout, nails and a bow if they'll allow it.", price: "from $35" },
+      { name: "De-Shedding Treatment", desc: "Undercoat out, vacuum mercy in. Your couch says thanks.", price: "from $45" },
+      { name: "Boarding", desc: "Climate-controlled suites, potty breaks on schedule, photo updates daily.", price: "$40/night" },
+      { name: "Daycare Days", desc: "Supervised play groups by size and temperament. Pickup: one tired dog.", price: "$25/day" },
+    ],
+    faqs: [
+      { q: "How long does a groom take?", a: "Two to three hours for most dogs. We text you the moment they're on the finishing table." },
+      { q: "Do you take anxious or senior pets?", a: "All the time. Tell us their quirks — we go slow, take breaks, and never rush a nervous pet." },
+      { q: "What shots do boarders need?", a: "Rabies, distemper, and bordetella, current on paper. No exceptions — it protects every guest." },
+    ],
+    testimonials: [
+      { name: "Biscuit's mom", text: "Photo updates every day of boarding. I boarding-shopped for years — this is the one.", stars: 5 },
+      { name: "Ronnie K.", text: "My rescue won't go to anyone else now. They earned a scared dog's trust in one visit.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned pet care shop run by people who chose animals over office jobs. Small caseloads, honest handling, and photo updates that make your day. Your pet isn't a number here — they're the reason the door's open.`,
+  },
+  seafood: {
+    taglines: ["Boiled right. Seasoned louder.", "From the boat to the pot.", "If the line's long, it's worth it."],
+    services: [
+      { name: "Hot Boiled Seafood", desc: "Crawfish, shrimp and crabs by the pound, boiled to order with corn and potatoes.", price: "market" },
+      { name: "Live & Fresh Sacks", desc: "Live crawfish by the sack, fresh shrimp by the pound. Call for today's boat price.", price: "market" },
+      { name: "Fried Baskets", desc: "Catfish, shrimp and oyster baskets with fries that stay crispy.", price: "from $11" },
+      { name: "Gumbo & Étouffée", desc: "Dark-roux gumbo and crawfish étouffée, made the slow way every morning." },
+      { name: "Boil Catering", desc: "Graduations, weddings, tailgates — we bring the pots and the propane.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Is the seafood local?", a: "When the boats run, yes — and we'll tell you straight where today's catch came from." },
+      { q: "How spicy is the boil?", a: "Louisiana medium by default. Say the word for mild or extra — we season to your table." },
+      { q: "Do you sell live crawfish to-go?", a: "In season, by the sack. Bring the ice chest; we'll load it." },
+    ],
+    testimonials: [
+      { name: "The Guidrys", text: "Three generations at one table, forty pounds gone in an hour. This is our Friday now.", stars: 5 },
+      { name: "Coach Mike", text: "They catered the team boil — pots, propane, crew, all of it. Zero leftovers.", stars: 5 },
+    ],
+    about: (n) => `${n} is a family-run seafood spot built on boat prices and boil pots. We buy from boats we know, season like we mean it, and serve it the way our families eat it. When it's gone, it's gone — that's how fresh works.`,
+  },
+  bar: {
+    taglines: ["Cold beer. Hot plates. Loud games.", "Your stool's still warm.", "Where the town ends its day."],
+    services: [
+      { name: "Full Bar", desc: "Ice-cold drafts, real pours, and the daiquiri machine that never sleeps." },
+      { name: "Grill & Fried Favorites", desc: "Burgers, wings and baskets that beat the drive-through cold.", price: "from $9" },
+      { name: "Game-Day Spreads", desc: "Every screen, every game, sound up for the big ones." },
+      { name: "Live Music Nights", desc: "Local bands, no cover most nights. The dance floor fills itself." },
+      { name: "Private Parties", desc: "Birthdays, benefits and ball teams — reserve the back room.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Is there food or just drinks?", a: "Full grill till late — burgers, wings and baskets, not afterthoughts." },
+      { q: "Can we watch the game here?", a: "That's the whole point. Every screen, sound up for the Saints, LSU and the local boys." },
+      { q: "Do you do private parties?", a: "Back room holds forty. Tell us the date and the headcount." },
+    ],
+    testimonials: [
+      { name: "Regular since '09", text: "They knew my order before I sat down. Seventeen years, same stool, same pour.", stars: 5 },
+      { name: "Ashley T.", text: "Wing night is a contact sport and I mean that lovingly. Best baskets in the parish.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned bar and grill where the regulars have stools and the newcomers get welcomed by round two. Cold beer, a real grill, every game on, and owners who actually work the room. Come thirsty, leave family.`,
+  },
+  cleaning: {
+    taglines: ["Come home to done.", "Corners included.", "You'd never know we were there. Except everything shines."],
+    services: [
+      { name: "Recurring Home Cleaning", desc: "Weekly or biweekly whole-home cleans on a standing schedule.", price: "from $129" },
+      { name: "Deep Cleans", desc: "Baseboards, fans, blinds, grout — the stuff that hasn't been touched in years.", price: "from $249" },
+      { name: "Move-In / Move-Out", desc: "Empty-home details that get deposits back.", price: "quote" },
+      { name: "Rental Turnovers", desc: "Same-day flips for hosts and landlords. Photos when we're done.", price: "from $149" },
+      { name: "Office & Commercial", desc: "Nightly or weekly janitorial with a checklist you approve.", price: "quote" },
+    ],
+    faqs: [
+      { q: "Do I need to be home?", a: "No — most clients aren't. Lockbox or garage code, and we text before and after with photos." },
+      { q: "Do you bring supplies?", a: "Everything, including the vacuum. Eco-friendly products on request, no upcharge." },
+      { q: "What if something's missed?", a: "Tell us within 48 hours and we come back and make it right, free." },
+    ],
+    testimonials: [
+      { name: "Landlord, 6 doors", text: "Same-day turnovers with photos before check-in. My vacancy gap basically vanished.", stars: 5 },
+      { name: "Mom of twins", text: "I cried a little opening the front door. Baseboards I forgot existed are white again.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned cleaning crew that works off a checklist, not a clock. Background-checked, insured, and trained on the details — baseboards, blinds, grout lines. We show up on schedule and leave photo proof.`,
+  },
+  childcare: {
+    taglines: ["They'll run in happy.", "Loved like family. Taught like school.", "Tour unannounced — we insist."],
+    services: [
+      { name: "Infant Care", desc: "Rockers, written nap logs, and your baby's own crib.", price: "$185/wk" },
+      { name: "Toddler Program", desc: "First words, first friends, first masterpieces on the fridge.", price: "$175/wk" },
+      { name: "Pre-K & Preschool", desc: "Letters, numbers and manners — kindergarten-ready, guaranteed effort.", price: "$165/wk" },
+      { name: "After-School Care", desc: "Pickup from local schools, homework help, snack and play till six.", price: "$95/wk" },
+      { name: "Summer Camp Weeks", desc: "Themed weeks, water days and field trips all summer.", price: "$150/wk" },
+    ],
+    faqs: [
+      { q: "What are your hours?", a: "6:30 AM to 5:30 PM, Monday through Friday. After-school runs till 6." },
+      { q: "Are your teachers certified?", a: "Background-checked, CPR-certified, and trained beyond the state minimum. Ask to see the wall." },
+      { q: "Can I tour first?", a: "Anytime we're open. Unannounced tours welcome — we have nothing to stage." },
+    ],
+    testimonials: [
+      { name: "Mom of three", text: "All three went through here. The director still asks about my oldest by name.", stars: 5 },
+      { name: "The Fontenots", text: "We toured four centers unannounced. This was the only one that didn't flinch.", stars: 5 },
+    ],
+    about: (n) => `${n} is a locally owned childcare center where the director knows every child's name, allergy and favorite dinosaur. Small ratios, real curriculum, hot meals, and teachers who stay for years. Tour unannounced — we insist.`,
   },
   generic: {
     taglines: ["Local. Owned. Good at it.", "The number to call first.", "Where the town goes."],
