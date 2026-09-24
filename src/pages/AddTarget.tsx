@@ -1,8 +1,11 @@
 import { Check, Loader2, Moon, Plus, Trash2, UserCheck } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import IntelIngest, { type IntelFilledRow } from "../components/IntelIngest";
+import { getTemplate } from "../data/templates";
 import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
+import { type IntelResult } from "../lib/intel";
 import { queueTargets, type TargetEntryInput } from "../lib/portal";
 
 /* ── /queue/add-target — "tonight's targets" (dossier §4) ─────────────
@@ -92,6 +95,66 @@ function AddTargetForm() {
   const [queued, setQueued] = useState<number | null>(null);
   const [err, setErr] = useState("");
 
+  /* research ingest — paste the whole research dump and the first
+   * card (name/city/industry/owner/phone/email/notes + the three
+   * boxes) fills itself. Labeled or not; boxes tick when the notes
+   * say so ("22 years", "Facebook page only", "family-run").        */
+  const [intelText, setIntelText] = useState("");
+  const [intelRows, setIntelRows] = useState<Record<string, IntelFilledRow>>({});
+  const intelBackup = useRef<TargetEntryInput | null>(null);
+
+  function applyIntel(r: IntelResult): number {
+    const rows: Record<string, IntelFilledRow> = {};
+    const row = (key: string, label: string, value: string) => {
+      rows[key] = { key, label, value: value.slice(0, 60) };
+    };
+    const first = entries[0] || blankEntry();
+    intelBackup.current = { ...first };
+    const patch: Partial<TargetEntryInput> = {};
+    const put = (key: "businessName" | "city" | "industry" | "phone" | "owner" | "email" | "notes", label: string, val: string) => {
+      if (!val) return;
+      (patch as Record<string, unknown>)[key] = val;
+      row(key, label, val);
+    };
+    put("businessName", "Name", r.businessName);
+    put("city", "City", r.city);
+    put("industry", "Industry", r.industry || (r.industryKey ? getTemplate(r.industryKey).industry : ""));
+    put("phone", "Phone", r.phone);
+    put("owner", "Owner", r.owner);
+    put("email", "Email", r.email);
+    const noteBits = [r.address ? `at ${r.address}` : "", r.notes].filter(Boolean);
+    put("notes", "Notes", noteBits.join(" · ").slice(0, 1000));
+    const boxes: [keyof TargetEntryInput, string, boolean | null][] = [
+      ["privatelyOwned", "Privately owned", r.boxes.privatelyOwned],
+      ["established", "5+ years in", r.boxes.established],
+      ["weakWebPresence", "Little/no web", r.boxes.weakWebPresence],
+    ];
+    for (const [key, label, val] of boxes) {
+      if (val == null) continue;
+      (patch as Record<string, unknown>)[key] = val;
+      row(key, label, val ? "yes" : `no${key === "established" && r.years ? ` (${r.years} yrs)` : ""}`);
+    }
+    setEntries((es) => [{ ...es[0], ...patch }, ...es.slice(1)]);
+    setIntelRows(rows);
+    return Object.keys(rows).length;
+  }
+
+  function undoIntel(key: string) {
+    const b = intelBackup.current;
+    if (b) setEntries((es) => [{ ...es[0], [key]: ((b as unknown) as Record<string, unknown>)[key] }, ...es.slice(1)]);
+    setIntelRows((rs) => {
+      const n = { ...rs };
+      delete n[key];
+      return n;
+    });
+  }
+
+  function resetIntel() {
+    const b = intelBackup.current;
+    if (b) setEntries((es) => [{ ...b }, ...es.slice(1)]);
+    setIntelRows({});
+  }
+
   const [self, setSelf] = useState<TargetEntryInput>(blankEntry());
   const [selfBusy, setSelfBusy] = useState(false);
   const [selfDone, setSelfDone] = useState(false);
@@ -155,6 +218,19 @@ function AddTargetForm() {
           <p className="mt-1 text-sm text-muted">Research + build while you sleep. Anything you don't pull tomorrow rolls off quietly the following morning — so queue what you'll actually call.</p>
         </div>
       )}
+
+      <div className="mt-8">
+        <IntelIngest
+          text={intelText}
+          setText={setIntelText}
+          onApply={applyIntel}
+          filledRows={Object.values(intelRows)}
+          onUndo={undoIntel}
+          onReset={resetIntel}
+          hint="Dug up the business and have a wall of notes? Paste it all — name, address, phone, owner, years, web presence — and the card fills itself. The three boxes tick when the notes say so."
+          cta="Plug it in — fill the card"
+        />
+      </div>
 
       <div className="mt-8 space-y-4">
         {entries.map((e, i) => (
