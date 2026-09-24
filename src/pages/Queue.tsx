@@ -1,6 +1,6 @@
 import {
-  Check, ChevronDown, Clock, ExternalLink, Loader2, PhoneCall, Play, Plus, Target as TargetIcon,
-  ThumbsDown, TrendingUp, Zap,
+  Check, ChevronDown, Clock, ExternalLink, Hammer, Loader2, PhoneCall, Play, Plus,
+  Target as TargetIcon, ThumbsDown, TrendingUp, Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +10,7 @@ import { MLabel } from "../components/ui";
 import {
   COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor,
 } from "../config/site";
+import { targetToIntelText } from "../lib/intel";
 import {
   downloadPacket, isAdmin, listSales, listTargets, listTeam, logSale, logTargetOutcome,
   pipelineStatus, runPipeline, teamStats,
@@ -203,6 +204,13 @@ function DownloadedCard({ t, onChanged }: { t: TargetRecord; onChanged: () => vo
         <button onClick={() => setShowSale((v) => !v)} className="btn-ember !px-4 !py-2 !text-xs">
           <TrendingUp size={12} /> Sold it
         </button>
+        <Link
+          to={`/builder?intel=${encodeURIComponent(targetToIntelText(t))}`}
+          className="btn-ghost !py-2 !text-xs"
+          title="Open the Build Studio with this packet's intel already plugged into the brief"
+        >
+          <Hammer size={12} /> Build in Studio
+        </Link>
         <button onClick={() => setDeclineOpen((v) => !v)} className="btn-ghost !py-2 !text-xs">
           <ThumbsDown size={12} /> Declined / couldn't reach
         </button>

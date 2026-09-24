@@ -4,6 +4,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import IntelIngest, { type IntelFilledRow } from "../components/IntelIngest";
+import { INTEL_FIELD_LABELS, parseIntel, templateIdFromIntel, type IntelResult } from "../lib/intel";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
@@ -74,7 +76,136 @@ export default function Builder() {
     setSel(null);
     setManifest(null);
     setAudit(null);
+    /* the ingest chips described the previous mode's boxes */
+    setIntelRows({});
+    intelBackup.current = {};
   }
+
+  /* ── research ingest — paste the intel, boxes fill themselves ──
+   * One window for D and the reps: everything found out about the
+   * business goes in, the brief (or the no-AI manual form) comes out
+   * filled. The template is auto-picked from the detected industry.
+   * A queue packet lands here the same way via ?intel=…             */
+  const [intelText, setIntelText] = useState(() => params.get("intel") || "");
+  const [intelRows, setIntelRows] = useState<Record<string, IntelFilledRow>>({});
+  const intelBackup = useRef<{ brief?: Brief; manual?: ManualBrief; templateId?: string }>({});
+
+  function applyIntel(r: IntelResult): number {
+    const rows: Record<string, IntelFilledRow> = {};
+    const backup: { brief?: Brief; manual?: ManualBrief; templateId?: string } = {
+      templateId,
+    };
+    const row = (key: string, label: string, value: string) => {
+      rows[key] = { key, label, value: value.slice(0, 60) };
+    };
+
+    if (mode === "smart") {
+      backup.brief = { ...brief };
+      const patch: Partial<Brief> = {};
+      const put = (key: keyof Brief, val: string) => {
+        if (!val) return;
+        (patch as Record<string, string>)[key] = val;
+        row(key, INTEL_FIELD_LABELS[key] || key, val);
+      };
+      put("businessName", r.businessName);
+      put("address", r.address);
+      put("phone", r.phone);
+      put("email", r.email);
+      put("vibe", r.vibe);
+      put("words", r.words);
+      put("notes", r.notes);
+      if (Object.keys(patch).length) setBrief((prev) => ({ ...prev, ...patch }));
+    } else {
+      backup.manual = { ...manual };
+      const patch: Partial<ManualBrief> = {};
+      if (r.businessName) {
+        patch.businessName = r.businessName;
+        row("businessName", "Name", r.businessName);
+      }
+      if (r.words) {
+        patch.tagline = r.words;
+        row("tagline", "Headline", r.words);
+      }
+      if (r.about) {
+        patch.about = r.about;
+        row("about", "About", r.about);
+      } else if (r.notes) {
+        patch.about = r.notes.slice(0, 400);
+        row("about", "About", r.notes.slice(0, 400));
+      }
+      if (r.address) {
+        patch.address = r.address;
+        row("address", "Address", r.address);
+      }
+      if (r.phone) {
+        patch.phone = r.phone;
+        row("phone", "Phone", r.phone);
+      }
+      if (r.email) {
+        patch.email = r.email;
+        row("email", "Email", r.email);
+      }
+      if (r.services.length) {
+        patch.services = r.services.map((s) => ({ name: s.name, desc: "", price: s.price }));
+        row("services", "Services", `${r.services.length} item${r.services.length === 1 ? "" : "s"}`);
+      }
+      if (r.hours.length) {
+        patch.hours = r.hours.map((h) => ({ ...h }));
+        row("hours", "Hours", `${r.hours.length} row${r.hours.length === 1 ? "" : "s"}`);
+      }
+      if (Object.keys(patch).length) setManual((prev) => ({ ...prev, ...patch }));
+    }
+
+    const tid = templateIdFromIntel(r);
+    if (tid && tid !== templateId) {
+      setTemplateId(tid);
+      setContent(null);
+      setManifest(null);
+      row("template", "Template", getTemplate(tid).name);
+    }
+
+    intelBackup.current = backup;
+    setIntelRows(rows);
+    return Object.keys(rows).length;
+  }
+
+  function undoIntel(key: string) {
+    const b = intelBackup.current;
+    if (key === "template") {
+      if (b.templateId) setTemplateId(b.templateId);
+    } else if (mode === "smart" && b.brief) {
+      setBrief({ ...brief, [key]: ((b.brief as unknown) as Record<string, string>)[key] ?? "" });
+    } else if (mode === "manual" && b.manual) {
+      setManual({ ...manual, [key]: ((b.manual as unknown) as Record<string, unknown>)[key] });
+    }
+    setIntelRows((rs) => {
+      const next = { ...rs };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function resetIntel() {
+    const b = intelBackup.current;
+    if (mode === "smart" && b.brief) setBrief(b.brief);
+    if (mode === "manual" && b.manual) setManual(b.manual);
+    if (b.templateId) setTemplateId(b.templateId);
+    setIntelRows({});
+  }
+
+  /* keep the ref current so the mount effect calls the live closure */
+  const applyIntelRef = useRef(applyIntel);
+  useEffect(() => {
+    applyIntelRef.current = applyIntel;
+  });
+
+  /* a queue packet ("Build in Studio") or a shared link can hand us
+   * the intel straight via ?intel=… — parse it on the first render */
+  useEffect(() => {
+    const it = params.get("intel");
+    if (it) applyIntelRef.current(parseIntel(it));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Manual fill: typed words drop straight into the template. No AI. */
   function applyManual() {
@@ -418,6 +549,16 @@ export default function Builder() {
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
           {/* left: brief */}
           <div className="space-y-5">
+            {/* research ingest — paste the intel, boxes fill themselves */}
+            <IntelIngest
+              text={intelText}
+              setText={setIntelText}
+              onApply={applyIntel}
+              filledRows={Object.values(intelRows)}
+              onUndo={undoIntel}
+              onReset={resetIntel}
+            />
+
             {/* fill-mode toggle */}
             <div className="grid grid-cols-2 gap-2 rounded-[16px] border border-line bg-white p-2">
               <button

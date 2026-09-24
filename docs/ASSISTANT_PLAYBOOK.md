@@ -37,11 +37,18 @@ You are hunting businesses that check **all three boxes**:
 
 ### Logging the lead
 
-Open **Staff Portal → Pipeline → New lead**. Fill in:
+Open **Staff Portal → Pipeline → New lead** (Tonight's targets). Fill in:
 
 - Business name, city, industry
 - Tick the three boxes **honestly** — a lead that fails a box is a wasted call
 - One line of notes: "22 years in, Facebook page only, owner's son runs it"
+
+**Got a wall of notes on one business?** Don't fill the boxes by hand — paste
+everything into the **Research ingest** window at the top of the page and hit
+**Plug it in**. It reads the intel and fills the card for you (name, city,
+industry, owner, phone, notes), and it ticks the three boxes when your notes
+say so ("22 years in" → 5+ years, "Facebook page only" → little/no web).
+Every box stays editable — wrong is worse than plain.
 
 The portal gives the lead a **code** (like `FM-8Q2T`). That code follows the lead
 from research to build to call to close. Use it in everything.
@@ -57,10 +64,16 @@ For your 2–3 best leads, build each one a quick finished site.
 1. Log into Forge Mode with **your** account (the owner gave you the password;
    never share it, never use someone else's).
 2. Open the **Build Studio**. Pick the template that matches the business
-   (barbershop, diner, salon, trades…).
+   (barbershop, diner, salon, trades…) — or skip it; the ingest window picks
+   one for you from the intel (step 4).
 3. Size the site: tiny operation = **1–3 pages**. Bigger operation with crews,
    galleries and history = **5–10 pages**. Match the business, don't upsell yet.
-4. Fill the brief from your research:
+4. **Don't type the brief box by box.** Paste everything you researched into
+   the **Research ingest** window at the top of the Build Studio — name,
+   address, phone, owner, years, their words, the vibe, services, hours,
+   whatever you jotted down — and hit **Plug it in**. It reads the intel,
+   fills the boxes, and picks the matching template for you. Then check what
+   it filled:
    - **Name** and **physical address** exactly as they use it
    - **Their own words** — lift a sentence from their Facebook page or a review
      that answers about them ("walk in a stranger, walk out family"). That line

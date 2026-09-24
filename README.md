@@ -47,6 +47,7 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | ----- | ----- |
 | Public site (home, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
+| **Research ingest** — paste the business's research intel, it reads it and fills the brief boxes (auto-picks the template); wired into the Build Studio, Tonight's targets and the queue's "Build in Studio" | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
 | Template themes (20 industries) | `src/data/templates.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Offline population engine (fallback when no local model) | `src/lib/contentEngine.ts` |
