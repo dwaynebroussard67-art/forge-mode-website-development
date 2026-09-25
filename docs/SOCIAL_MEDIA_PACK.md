@@ -26,10 +26,14 @@ same company as the homepage.
 | 7 | `public/images/misfit/misfit-ministry-hero.jpg` | **Misfit Ministries announcement.** Country church at dusk | Upper third |
 | 8 | `public/images/misfit/misfit-open-door.jpg` | **The message to administrators.** Open doors spilling light | Upper left |
 | 9 | `public/images/misfit/misfit-app-phone.jpg` | Church app / ministry tech | Top third |
-| 10 | `public/images/social/forge-quote-backdrop.jpg` | Any text-only quote post — hammered steel, still to generate | Upper two-thirds |
+| 10 | `public/images/social/forge-quote-backdrop.jpg` | Any text-only quote post — hand-chiseled steel with one molten seam | Upper two-thirds |
+| 11 | `public/images/misfit/misfit-free-website.jpg` | **The free-website offer** — a ministry office at night, Bible and lamp on the desk | Upper third |
 
-**The single most flexible asset is #10.** Generate it once and every quote,
-every scripture line, every "if the price is right" post has a home.
+**The single most flexible asset is #10.** Put a headline on it and every quote,
+every scripture line, every "if the price is right" post has a home. The seam
+sits through the middle, so lay your text in the upper third and add a soft
+dark gradient behind it (about 40% black to transparent) — the chiseled texture
+is beautiful but it will fight thin text without that scrim.
 
 ---
 
@@ -114,7 +118,11 @@ every scripture line, every "if the price is right" post has a home.
 This is the one you asked for — a post written *to* church and ministry
 administrators, not about them.
 
-**Image:** `misfit-open-door.jpg`
+**Image:** `misfit-open-door.jpg` — *alternate:* `misfit-free-website.jpg` (a
+ministry office at night — Bible, lamp, laptop, corkboard) if you want the post
+to feel like it's addressed to the person *doing the work* rather than the
+building. Both work; the open door is more emotional, the office is more
+literal. If you post them a few weeks apart, they read as a series.
 **Headline:** *Your doors are open. Does anybody know?*
 
 > To the ones who keep the lights on —
@@ -250,16 +258,24 @@ understandable app there is.
 
 ---
 
-## 10. Still to generate
+## 10. Asset status — all generated
 
-- `public/images/social/forge-quote-backdrop.jpg` — hammered dark steel plate
-  with a single molten seam across the lower third and deliberately empty upper
-  two-thirds. Hit the 10-image-per-turn cap; it's next in the queue.
+All 11 images are generated, on-brand, and committed in `public/images/`.
+Nothing is outstanding.
 
-**Optional follow-ups once the plan is approved:**
+**Optional follow-ups once the app plan is approved:**
 
-- A before/after local-business post pair
+- A before/after local-business post pair (a plain storefront vs. the finished site)
 - A "Forge Mode Apps" logo lockup on the ink background
-- A church-app screen-mock strip (carousel, 3 slides) — must be built from the
-  real app once the pilot exists, not faked
+- A church-app screen-mock strip (carousel, 3 slides) — this one must be built
+  from the **real** app once the Misfit Ministries pilot exists. Don't fake it;
+  church administrators spot stock screenshots instantly, and the whole pitch
+  depends on being the honest one.
 - A testimonial template matching the same steel backdrop
+
+**Two caption notes for whoever schedules these:**
+
+- Post 3 promises real numbers, so hold it until the tiers in
+  `docs/APP_DEVELOPMENT_PLAN.md` §1–§2 are approved.
+- Post 4 promises free ministry websites. Confirm the monthly capacity before it
+  goes out, and add the limit line if there is one.
