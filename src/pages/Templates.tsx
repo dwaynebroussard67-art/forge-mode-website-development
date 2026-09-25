@@ -3,29 +3,55 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Reveal, SectionHead, Italic } from "../components/ui";
 import { priceFor } from "../config/site";
-import { templates } from "../data/templates";
+import { industryList, templates } from "../data/templates";
 import { cn } from "../utils/cn";
 
+/* One believable sample business per template id — what the builder
+ * populates before the real name replaces it. */
 const SAMPLES: Record<string, string> = {
   barber: "Coco's Barbershop",
+  "barber-after-hours": "Bellamy Street Barber Club",
+  "barber-neighborhood-cut": "Riverside Family Barbershop",
   diner: "Mable's Plate Lunch",
+  "diner-sunday-gravy": "Mama Rosa's Kitchen",
+  "diner-counter-seat": "The Star-Lite Diner",
   salon: "Gloss & Grace Salon",
+  "salon-the-edit": "Studio Marlowe",
+  "salon-glow-theory": "Clearlight Aesthetics",
   trades: "Fontenot Roofing Co.",
+  "trades-built-true": "Boudreaux Bros. Construction",
+  "trades-iron-oak": "Thibodeaux Iron & Oak",
   auto: "Parish Auto Spa",
+  "auto-black-label": "Obsidian Detail Lounge",
   "auto-repair": "LeBlanc Auto Repair",
+  "auto-repair-road-ready": "Carey's Tire & Auto",
   butcher: "Dugas' Meat Market",
+  "butcher-smokehouse-row": "Hickory Row Smokehouse",
+  "butcher-the-block": "Halstead & Co. Butchers",
   dental: "Bayou Family Dental",
+  "dental-gentle-care": "Willow Bend Family Dental",
   law: "Landry & Associates",
+  "law-the-brief": "Whitmore & Gray LLP",
   fitness: "Iron Parish Gym",
+  "fitness-hard-reset": "Foundry Strength Club",
   bakery: "First Light Bakery",
+  "bakery-first-pour": "Morning Bell Coffee Bar",
+  "bakery-butter-crumb": "Rosewood Pâtisserie",
   landscape: "Green Blade Lawn Co.",
+  "landscape-rooted": "Old Mill Landscape Studio",
   church: "Open Door Chapel",
+  "church-open-table": "Grace Commons Church",
   boutique: "Magnolia & Main",
+  "boutique-common-thread": "Juniper & Jane",
   tattoo: "Black Bayou Tattoo",
+  "tattoo-blackwork": "Iron Quill Tattoo",
   pets: "Wags & Whiskers",
+  "pets-good-dog": "Sunny Paws Grooming",
   seafood: "The Boil Pot",
+  "seafood-boil-house": "Big Sack Boil Co.",
   bar: "Sharky's Sports Bar",
   cleaning: "Shine Time Cleaning",
+  "cleaning-bright-side": "Clearview Home Cleaning",
   childcare: "Little Magnolias Daycare",
 };
 
@@ -33,7 +59,7 @@ export default function Templates() {
   const [industry, setIndustry] = useState("All");
   const [pages, setPages] = useState(3);
 
-  const industries = useMemo(() => ["All", ...templates.map((t) => t.industry)], []);
+  const industries = useMemo(() => ["All", ...industryList()], []);
   const list = industry === "All" ? templates : templates.filter((t) => t.industry === industry);
 
   return (
@@ -101,13 +127,33 @@ export default function Templates() {
                     Popular
                   </span>
                 )}
+                {!t.popular && t.isNew && (
+                  <span className="absolute right-4 top-4 rounded-full bg-paper px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-ink shadow-sm">
+                    New
+                  </span>
+                )}
                 <span className="absolute bottom-3 left-4 font-mono text-[10px] uppercase tracking-widest text-white/80">
                   {t.mood}
                 </span>
               </div>
               <div className="flex flex-1 flex-col p-6">
                 <h3 className="font-display text-xl font-bold">{t.name}</h3>
+                {t.vibe && (
+                  <p className="font-serifit mt-1 text-sm italic text-muted">{t.vibe}</p>
+                )}
                 <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{t.blurb}</p>
+                {t.conversion && t.conversion.length > 0 && (
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {t.conversion.slice(0, 3).map((c) => (
+                      <span
+                        key={c}
+                        className="rounded-full border border-line bg-paper px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-muted"
+                      >
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
                   <span className="font-display text-sm font-bold text-ink">
                     ${priceFor(pages)} <span className="font-body text-xs font-normal text-muted">/ {pages} pg</span>

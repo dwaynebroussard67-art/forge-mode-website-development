@@ -1,19 +1,20 @@
-import type { Brief, ManualBrief, SiteContent, Theme } from "./types";
+import type { Brief, IndustryCopy, ManualBrief, SiteContent, Theme } from "./types";
+import { VIBE_COPY } from "../data/vibeCopy";
 
 /* The population engine. In production the builder calls the local
  * model first (server /api/generate). If no model is reachable, this
- * deterministic engine fills the template so the flow never blocks.   */
+ * deterministic engine fills the template so the flow never blocks.
+ *
+ * Copy resolves in two layers: the industry copy below is the base,
+ * and a template can override any slice of it per vibe (see
+ * src/data/vibeCopy.ts) so expansion directions read like genuinely
+ * different businesses rather than color swaps.                      */
 
-interface IndustryCopy {
-  taglines: string[];
-  services: { name: string; desc: string; price?: string }[];
-  faqs: { q: string; a: string }[];
-  specials: { title: string; desc: string; price?: string }[];
-  about: (name: string) => string;
-  intro: (name: string) => string;
-  team: { name: string; role: string }[];
-  news: { title: string; excerpt: string }[];
-  captions: string[];
+/** Industry copy with the template's own vibe overrides merged in. */
+function copyFor(theme: Theme): IndustryCopy {
+  const base = COPY[theme.industry] ?? GENERIC;
+  const override = VIBE_COPY[theme.id];
+  return override ? { ...base, ...override } : base;
 }
 
 const COPY: Record<string, IndustryCopy> = {
@@ -749,7 +750,7 @@ function hash(s: string): number {
  * sample copy, which the customer can rewrite word-for-word in
  * Forge Mode. Nothing is generated, guessed or reworded.          */
 export function buildManualContent(theme: Theme, manual: ManualBrief): SiteContent {
-  const copy = COPY[theme.industry] ?? GENERIC;
+  const copy = copyFor(theme);
   const name = manual.businessName.trim() || `${theme.industry} Co.`;
   const typedServices = manual.services.filter((s) => s.name.trim() || s.desc.trim());
   const typedHours = manual.hours.filter((h) => h.days.trim() || h.time.trim());
@@ -796,7 +797,7 @@ export function buildManualContent(theme: Theme, manual: ManualBrief): SiteConte
 }
 
 export function generateContent(theme: Theme, brief: Brief): SiteContent {
-  const copy = COPY[theme.industry] ?? GENERIC;
+  const copy = copyFor(theme);
   const seed = hash(brief.businessName || theme.name);
   const name = brief.businessName.trim() || `${theme.industry} Co.`;
   const words = brief.words.trim();

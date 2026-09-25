@@ -1,14 +1,23 @@
 import type { Theme } from "../lib/types";
 
-/* Twenty industry template themes. Every theme renders at any page
- * count from 1 to 10 — the page count changes the site plan, the theme
- * changes the look, the brief + AI change the words.
+/* Forge Mode theme catalog — 44 templates across 20 industries.
+ * Every theme renders at any page count from 1 to 10 — the page count
+ * changes the site plan, the theme changes the look, the brief + AI
+ * change the words.
+ *
+ * The original 20 industries each carry one base theme; the expansion
+ * release adds three distinct visual directions per industry over time
+ * (24 shipped now — flagged isNew — see docs/TEMPLATE_EXPANSION.md for
+ * the full 60-template lineup). Directions are real alternatives, not
+ * color swaps: each has its own palette, type pairing, positioning,
+ * conversion focus and per-vibe copy (src/data/vibeCopy.ts).
  *
  * Keep in sync: the industry string here is the key into COPY in
  * src/lib/contentEngine.ts, the SAMPLES map in src/pages/Templates.tsx,
  * and the INDUSTRIES table in server/specSite.mjs.                     */
 
 export const templates: Theme[] = [
+  /* ── Barbershop ─────────────────────────────────────────────────── */
   {
     id: "barber",
     name: "The Chair",
@@ -23,6 +32,44 @@ export const templates: Theme[] = [
     popular: true,
   },
   {
+    id: "barber-after-hours",
+    name: "After Hours",
+    industry: "Barbershop",
+    image: "/images/real/barber-at-work.jpg",
+    realImage: "/images/ind-barber.jpg",
+    blurb: "Black-and-brass, candle-low and appointment-only. For barber clubs that take one chair at a time and treat a haircut like a ritual.",
+    palette: { bg: "#0c0b09", surface: "#171511", text: "#f3ede2", muted: "#9c927e", accent: "#c9a227", onAccent: "#191403", dark: "#070605", onDark: "#f3ede2" },
+    fonts: { display: "DM Serif Display", body: "Inter" },
+    radius: "4px",
+    mood: "Moody & private",
+    vibe: "Moody, black-and-brass, appointment-only",
+    useCase: "Appointment-only shops, barber clubs and master-barber studios",
+    conversion: ["Book a chair", "Stylist roster", "Service menu"],
+    cta: "Book a chair",
+    trust: ["Appointment-only chairs", "Master barbers", "Straight-razor finish"],
+    isNew: true,
+  },
+  {
+    id: "barber-neighborhood-cut",
+    name: "Neighborhood Cut",
+    industry: "Barbershop",
+    image: "/images/real/barber-shop-floor.jpg",
+    realImage: "/images/real/barber-at-work.jpg",
+    blurb: "Sun-faded signage, hand-painted hours and kids' lollipops. The family-shop classic for corner barbershops where everybody's head is known by name.",
+    palette: { bg: "#faf3e7", surface: "#fffdf8", text: "#33261a", muted: "#84705c", accent: "#d96c2f", onAccent: "#fff6ea", dark: "#2b1d10", onDark: "#f7ead6" },
+    fonts: { display: "Bevan", body: "Source Sans 3" },
+    radius: "14px",
+    mood: "Friendly & familiar",
+    vibe: "Friendly, sun-faded, family-shop classic",
+    useCase: "Walk-in family shops, corner barbershops, father-and-son regulars",
+    conversion: ["Walk-ins", "Hours", "Loyalty & kids' cuts"],
+    cta: "Call the shop",
+    trust: ["Walk-ins welcome", "Kids' cuts", "Loyalty card punches"],
+    isNew: true,
+  },
+
+  /* ── Restaurant & Diner ─────────────────────────────────────────── */
+  {
     id: "diner",
     name: "Home Plate",
     industry: "Restaurant & Diner",
@@ -36,6 +83,44 @@ export const templates: Theme[] = [
     popular: true,
   },
   {
+    id: "diner-sunday-gravy",
+    name: "Sunday Gravy",
+    industry: "Restaurant & Diner",
+    image: "/images/ind-red-sauce.jpg",
+    realImage: "/images/ind-diner.jpg",
+    blurb: "Red-sauce comfort, checked tablecloths and gravy that simmers all day. For Italian-American kitchens where the recipes came over on the boat.",
+    palette: { bg: "#fbf3e4", surface: "#fffaf0", text: "#3a1d12", muted: "#8a624c", accent: "#b02e1c", onAccent: "#fdf1e2", dark: "#2c130b", onDark: "#f8e7cd" },
+    fonts: { display: "Yeseva One", body: "Alegreya Sans" },
+    radius: "10px",
+    mood: "Hearty & crowded",
+    vibe: "Red-sauce comfort, family recipes, bustling tables",
+    useCase: "Italian-American kitchens, family trattorias, Sunday-sauce spots",
+    conversion: ["Menu", "Reservations", "Catering"],
+    cta: "Reserve a table",
+    trust: ["Family recipes", "Sauce simmered daily", "Catering trays"],
+    isNew: true,
+  },
+  {
+    id: "diner-counter-seat",
+    name: "Counter Seat",
+    industry: "Restaurant & Diner",
+    image: "/images/ind-chrome-diner.jpg",
+    realImage: "/images/real/owners-at-counter.jpg",
+    blurb: "Chrome stools, hot griddle and coffee steam at 6 AM sharp. For all-day breakfast counters and classic American diner cars.",
+    palette: { bg: "#f4f6f8", surface: "#ffffff", text: "#17222e", muted: "#5f7182", accent: "#e8730c", onAccent: "#fff8ef", dark: "#14202b", onDark: "#eaf1f7" },
+    fonts: { display: "Righteous", body: "Work Sans" },
+    radius: "6px",
+    mood: "Chrome & steaming",
+    vibe: "Chrome, tile, coffee steam, all-day breakfast",
+    useCase: "All-day breakfast counters, classic diners, lunch-counter spots",
+    conversion: ["Hours", "Online ordering", "Daily specials"],
+    cta: "Order online",
+    trust: ["Open at 6 AM", "All-day breakfast", "Daily blue-plate specials"],
+    isNew: true,
+  },
+
+  /* ── Salon & Beauty ─────────────────────────────────────────────── */
+  {
     id: "salon",
     name: "Gloss",
     industry: "Salon & Beauty",
@@ -47,6 +132,44 @@ export const templates: Theme[] = [
     radius: "20px",
     mood: "Soft & polished",
   },
+  {
+    id: "salon-the-edit",
+    name: "The Edit",
+    industry: "Salon & Beauty",
+    image: "/images/real/stylist-detail.jpg",
+    realImage: "/images/ind-salon.jpg",
+    blurb: "Editorial, minimal and fashion-led. Ink-black type, gallery-white space and work that speaks in photographs. For stylists whose book is their billboard.",
+    palette: { bg: "#f7f5f2", surface: "#ffffff", text: "#1d1a17", muted: "#7d766d", accent: "#26221d", onAccent: "#faf7f2", dark: "#14110e", onDark: "#f0ebe4" },
+    fonts: { display: "Italiana", body: "Outfit" },
+    radius: "2px",
+    mood: "Editorial & exact",
+    vibe: "Editorial, minimal, fashion-led",
+    useCase: "Fashion-led salons, editorial stylists, colorists with a book",
+    conversion: ["Book services", "Stylist work", "Pricing"],
+    cta: "Book an appointment",
+    trust: ["Master stylists", "Editorial portfolio", "Straight pricing"],
+    isNew: true,
+  },
+  {
+    id: "salon-glow-theory",
+    name: "Glow Theory",
+    industry: "Salon & Beauty",
+    image: "/images/ind-salon.jpg",
+    realImage: "/images/real/stylist-at-work.jpg",
+    blurb: "Clinical-luxe esthetics — clean light, glass and results you can measure. For med-spas and treatment rooms where the consult comes first.",
+    palette: { bg: "#f4f7f6", surface: "#ffffff", text: "#143029", muted: "#5c7a70", accent: "#0f8f7a", onAccent: "#f0fbf8", dark: "#0c2620", onDark: "#e3f3ee" },
+    fonts: { display: "Urbanist", body: "Inter" },
+    radius: "12px",
+    mood: "Clinical & calm",
+    vibe: "Clean, clinical-luxe esthetics",
+    useCase: "Med-spas, estheticians, treatment and skin studios",
+    conversion: ["Consultations", "Treatment menu", "Results"],
+    cta: "Book a consult",
+    trust: ["Medical-grade treatments", "Licensed estheticians", "Before-and-after results"],
+    isNew: true,
+  },
+
+  /* ── Contractors & Trades ───────────────────────────────────────── */
   {
     id: "trades",
     name: "Job Site",
@@ -61,6 +184,44 @@ export const templates: Theme[] = [
     popular: true,
   },
   {
+    id: "trades-built-true",
+    name: "Built True",
+    industry: "Contractors & Trades",
+    image: "/images/real/crew-helmets.jpg",
+    realImage: "/images/real/contractor-site.jpg",
+    blurb: "Rugged, disciplined, commercial-grade. Safety-yellow on steel gray for crews that bid big jobs and finish on schedule.",
+    palette: { bg: "#f2f3f4", surface: "#ffffff", text: "#171b1f", muted: "#57616c", accent: "#ffb400", onAccent: "#1a1400", dark: "#12161b", onDark: "#edf0f3" },
+    fonts: { display: "Saira Condensed", body: "Saira" },
+    radius: "4px",
+    mood: "Disciplined & heavy-duty",
+    vibe: "Rugged, disciplined, commercial-grade",
+    useCase: "Commercial contractors, concrete and steel crews, design-build firms",
+    conversion: ["Estimate request", "Credentials", "Project gallery"],
+    cta: "Get an estimate",
+    trust: ["Licensed & insured", "Commercial crew", "References on request"],
+    isNew: true,
+  },
+  {
+    id: "trades-iron-oak",
+    name: "Iron & Oak",
+    industry: "Contractors & Trades",
+    image: "/images/real/contractor-site.jpg",
+    realImage: "/images/ind-trades.jpg",
+    blurb: "Artisan craftsmanship in wood and metal. Warm workshop tones for makers of stairs, rails, timber frames and one-of-a-kind builds.",
+    palette: { bg: "#f6f1e8", surface: "#fffcf6", text: "#2d2118", muted: "#7d6a55", accent: "#b4551f", onAccent: "#fdf5ec", dark: "#201710", onDark: "#f3e7d7" },
+    fonts: { display: "Cinzel", body: "Alegreya Sans" },
+    radius: "6px",
+    mood: "Handmade & honest",
+    vibe: "Artisan craftsmanship, wood and metal",
+    useCase: "Custom builders, blacksmiths, timber-frame and millwork shops",
+    conversion: ["Specialty builds", "Craftsmanship story", "Consultation"],
+    cta: "Start your build",
+    trust: ["Hand-forged hardware", "Solid wood only", "One crew, one build"],
+    isNew: true,
+  },
+
+  /* ── Auto Detail ────────────────────────────────────────────────── */
+  {
     id: "auto",
     name: "Showroom",
     industry: "Auto Detail",
@@ -71,6 +232,25 @@ export const templates: Theme[] = [
     radius: "10px",
     mood: "Glossy & fast",
   },
+  {
+    id: "auto-black-label",
+    name: "Black Label Detail",
+    industry: "Auto Detail",
+    image: "/images/ind-auto.jpg",
+    blurb: "Champagne-on-black, by-appointment detailing. Paint correction, ceramic tiers and transformations shot like magazine covers.",
+    palette: { bg: "#0a0b0d", surface: "#13151a", text: "#eef0f4", muted: "#8a919c", accent: "#d6b98c", onAccent: "#17130a", dark: "#060708", onDark: "#eef0f4" },
+    fonts: { display: "Bodoni Moda", body: "Barlow" },
+    radius: "8px",
+    mood: "Concierge & flawless",
+    vibe: "Dark, premium, paint-correction focused",
+    useCase: "High-end detailing studios, ceramic and correction specialists",
+    conversion: ["Package booking", "Transformations", "Add-ons"],
+    cta: "Reserve a detail",
+    trust: ["Certified paint correction", "Studio bay only", "Insured handling"],
+    isNew: true,
+  },
+
+  /* ── Auto Repair ────────────────────────────────────────────────── */
   {
     id: "auto-repair",
     name: "Honest Wrench",
@@ -85,6 +265,26 @@ export const templates: Theme[] = [
     popular: true,
   },
   {
+    id: "auto-repair-road-ready",
+    name: "Road Ready",
+    industry: "Auto Repair",
+    image: "/images/ind-autorepair.jpg",
+    realImage: "/images/ind-auto.jpg",
+    blurb: "Bright, family-safe maintenance and tire care. Coupons, seasonal checklists and a waiting room you'd bring your mother to.",
+    palette: { bg: "#f5f8fb", surface: "#ffffff", text: "#182634", muted: "#5e7284", accent: "#1f6fd4", onAccent: "#f2f8ff", dark: "#0e1c2c", onDark: "#e5eefb" },
+    fonts: { display: "Signika", body: "Nunito Sans" },
+    radius: "10px",
+    mood: "Safe & straightforward",
+    vibe: "Family-safe maintenance and tire care",
+    useCase: "Family repair shops, tire and brake centers, maintenance-first garages",
+    conversion: ["Schedule service", "Coupons", "Seasonal checklist"],
+    cta: "Schedule service",
+    trust: ["ASE-certified techs", "Nationwide parts warranty", "Free multi-point inspection"],
+    isNew: true,
+  },
+
+  /* ── Meat Market & Butchery ─────────────────────────────────────── */
+  {
     id: "butcher",
     name: "Prime Cut",
     industry: "Meat Market & Butchery",
@@ -96,6 +296,44 @@ export const templates: Theme[] = [
     mood: "Fresh-cut & family",
     popular: true,
   },
+  {
+    id: "butcher-smokehouse-row",
+    name: "Smokehouse Row",
+    industry: "Meat Market & Butchery",
+    image: "/images/ind-smokehouse.jpg",
+    realImage: "/images/ind-butcher.jpg",
+    blurb: "Dark wood, low fire and brisket that sleeps overnight in the smoke. For butcher-smokehouses where the pit is the point.",
+    palette: { bg: "#120d09", surface: "#1e1610", text: "#f4ebdd", muted: "#9b8a74", accent: "#d9622b", onAccent: "#1c0d04", dark: "#0b0705", onDark: "#f4ebdd" },
+    fonts: { display: "Ultra", body: "Zilla Slab" },
+    radius: "8px",
+    mood: "Smoke & ember",
+    vibe: "Dark wood, fire, smoked meats",
+    useCase: "Butcher-smokehouses, pit rooms, sausage and jerky makers",
+    conversion: ["Order pickup", "Weekly specials", "Catering"],
+    cta: "Order pickup",
+    trust: ["Smoked overnight", "Cut fresh daily", "Catering trays"],
+    isNew: true,
+  },
+  {
+    id: "butcher-the-block",
+    name: "The Block",
+    industry: "Meat Market & Butchery",
+    image: "/images/ind-butcher-counter.jpg",
+    realImage: "/images/ind-butcher.jpg",
+    blurb: "Modern chef-forward butchery. Crisp type, whole-animal thinking and a counter that talks cuts with the city's best kitchens.",
+    palette: { bg: "#f8f5ef", surface: "#ffffff", text: "#26201a", muted: "#756b5e", accent: "#b93a2b", onAccent: "#fdf4f0", dark: "#1c1512", onDark: "#f2e8e2" },
+    fonts: { display: "Anton", body: "Figtree" },
+    radius: "3px",
+    mood: "Modern & sharp-knifed",
+    vibe: "Modern butcher counter, chef-forward",
+    useCase: "Whole-animal shops, chef-driven counters, subscription meat boxes",
+    conversion: ["Cuts guide", "Online ordering", "Subscription box"],
+    cta: "Order online",
+    trust: ["Whole-animal butchery", "Cut to order", "Chef partnerships"],
+    isNew: true,
+  },
+
+  /* ── Dental & Medical ───────────────────────────────────────────── */
   {
     id: "dental",
     name: "Bright Smile",
@@ -109,6 +347,26 @@ export const templates: Theme[] = [
     mood: "Calm & clean",
   },
   {
+    id: "dental-gentle-care",
+    name: "Gentle Care",
+    industry: "Dental & Medical",
+    image: "/images/real/dentist-with-patient.jpg",
+    realImage: "/images/real/dentist-clinic.jpg",
+    blurb: "Warm, patient-first and unhurried. Cream-and-sage softness for the practice that holds nervous patients' hands — literally, if needed.",
+    palette: { bg: "#fdf8f3", surface: "#ffffff", text: "#35302b", muted: "#857b6f", accent: "#4f8d6e", onAccent: "#f2faf6", dark: "#24312a", onDark: "#e9f4ee" },
+    fonts: { display: "Nunito", body: "Nunito Sans" },
+    radius: "18px",
+    mood: "Gentle & reassuring",
+    vibe: "Warm, patient-first family practice",
+    useCase: "Family dental and medical practices that take anxious patients",
+    conversion: ["New-patient booking", "Insurance", "Care team"],
+    cta: "Book a visit",
+    trust: ["New patients welcome", "Most insurance accepted", "Gentle-first care"],
+    isNew: true,
+  },
+
+  /* ── Law Office ─────────────────────────────────────────────────── */
+  {
     id: "law",
     name: "Counsel",
     industry: "Law Office",
@@ -120,6 +378,26 @@ export const templates: Theme[] = [
     mood: "Dignified & steady",
   },
   {
+    id: "law-the-brief",
+    name: "The Brief",
+    industry: "Law Office",
+    image: "/images/brand-craft.jpg",
+    realImage: "/images/brand-editor.jpg",
+    blurb: "Editorial, metropolitan and razor-sharp. Oxblood on newsprint white for litigators whose argument is the aesthetic.",
+    palette: { bg: "#faf9f7", surface: "#ffffff", text: "#191919", muted: "#6f6e69", accent: "#a63d2a", onAccent: "#fbf3ef", dark: "#141312", onDark: "#efece7" },
+    fonts: { display: "Libre Caslon Text", body: "Libre Franklin" },
+    radius: "2px",
+    mood: "Razor-sharp & metropolitan",
+    vibe: "Editorial, metropolitan, razor-sharp",
+    useCase: "Litigation boutiques, metro firms, practice-area-driven offices",
+    conversion: ["Case evaluation", "Attorney profile", "Practice areas"],
+    cta: "Get an evaluation",
+    trust: ["Trial-tested counsel", "Direct attorney access", "Flat-fee options"],
+    isNew: true,
+  },
+
+  /* ── Gym & Fitness ──────────────────────────────────────────────── */
+  {
     id: "fitness",
     name: "Rep One",
     industry: "Gym & Fitness",
@@ -130,6 +408,25 @@ export const templates: Theme[] = [
     radius: "12px",
     mood: "Loud & energetic",
   },
+  {
+    id: "fitness-hard-reset",
+    name: "Hard Reset",
+    industry: "Gym & Fitness",
+    image: "/images/brand-studio.jpg",
+    blurb: "Industrial strength training — chalk, iron and signal orange. For gyms that program the lift, coach the rep and log the number.",
+    palette: { bg: "#101112", surface: "#191b1d", text: "#f0efeb", muted: "#8f918c", accent: "#ff3d00", onAccent: "#160500", dark: "#0a0b0c", onDark: "#f0efeb" },
+    fonts: { display: "Big Shoulders Display", body: "IBM Plex Sans" },
+    radius: "6px",
+    mood: "Industrial & heavy",
+    vibe: "Industrial, high-energy strength training",
+    useCase: "Strength gyms, powerlifting and conditioning studios, coaching floors",
+    conversion: ["Trial booking", "Class schedule", "Memberships"],
+    cta: "Start a free week",
+    trust: ["Coached every rep", "All levels welcome", "First week free"],
+    isNew: true,
+  },
+
+  /* ── Bakery & Café ──────────────────────────────────────────────── */
   {
     id: "bakery",
     name: "First Rise",
@@ -143,6 +440,44 @@ export const templates: Theme[] = [
     mood: "Buttery & bright",
   },
   {
+    id: "bakery-first-pour",
+    name: "First Pour",
+    industry: "Bakery & Café",
+    image: "/images/ind-coffee.jpg",
+    realImage: "/images/real/owners-at-counter.jpg",
+    blurb: "Coffee-first, city-morning energy. Roast tones and order-ahead speed for the café that starts the block's day.",
+    palette: { bg: "#f6efe6", surface: "#fffcf7", text: "#2e2119", muted: "#7d6c5c", accent: "#bc6327", onAccent: "#fff5e8", dark: "#231710", onDark: "#f4e8d8" },
+    fonts: { display: "Spectral", body: "Poppins" },
+    radius: "12px",
+    mood: "First-light & busy",
+    vibe: "Coffee-first, city morning ritual",
+    useCase: "Coffee bars, roasteries, morning-rush cafés with order-ahead",
+    conversion: ["Order ahead", "Hours", "Featured drinks"],
+    cta: "Order ahead",
+    trust: ["Roasted local", "Open at 6 AM", "Order ahead & skip the line"],
+    isNew: true,
+  },
+  {
+    id: "bakery-butter-crumb",
+    name: "Butter & Crumb",
+    industry: "Bakery & Café",
+    image: "/images/ind-patisserie.jpg",
+    realImage: "/images/real/team-meeting.jpg",
+    blurb: "French-inspired and soft as laminated dough. Powder-blue pastry-box tones for the patisserie that bakes at 4 AM.",
+    palette: { bg: "#f9f4ea", surface: "#ffffff", text: "#33241c", muted: "#8a7466", accent: "#274472", onAccent: "#f0f4fb", dark: "#16233a", onDark: "#e8edf7" },
+    fonts: { display: "Prata", body: "Karla" },
+    radius: "16px",
+    mood: "Delicate & handmade",
+    vibe: "French-inspired, soft, handmade pastries",
+    useCase: "Patisseries, croissant shops, celebration-cake bakeries",
+    conversion: ["Daily bake list", "Preorder", "Cake inquiry"],
+    cta: "Preorder",
+    trust: ["Baked at 4 AM", "Real butter, real laminating", "Preorders open weekly"],
+    isNew: true,
+  },
+
+  /* ── Lawn & Landscaping ─────────────────────────────────────────── */
+  {
     id: "landscape",
     name: "Curb Appeal",
     industry: "Lawn & Landscaping",
@@ -153,6 +488,25 @@ export const templates: Theme[] = [
     radius: "12px",
     mood: "Fresh & outdoors",
   },
+  {
+    id: "landscape-rooted",
+    name: "Rooted",
+    industry: "Lawn & Landscaping",
+    image: "/images/brand-ember.jpg",
+    blurb: "Organic, design-led landscape work. Deep forest green and gallery pacing for studios that install gardens, not mow yards.",
+    palette: { bg: "#f4f3ee", surface: "#ffffff", text: "#233023", muted: "#6b7a67", accent: "#3d6b35", onAccent: "#f1f8ec", dark: "#14200f", onDark: "#e8f1e2" },
+    fonts: { display: "Fraunces", body: "Figtree" },
+    radius: "10px",
+    mood: "Designed & enduring",
+    vibe: "Organic, premium landscape design",
+    useCase: "Landscape designers, garden studios, premium install crews",
+    conversion: ["Design consultation", "Portfolio", "Process"],
+    cta: "Book a consult",
+    trust: ["Design-led installs", "Native plants", "5-year care plan"],
+    isNew: true,
+  },
+
+  /* ── Church & Ministry ──────────────────────────────────────────── */
   {
     id: "church",
     name: "Gathering",
@@ -165,6 +519,26 @@ export const templates: Theme[] = [
     mood: "Warm & welcoming",
   },
   {
+    id: "church-open-table",
+    name: "Open Table",
+    industry: "Church & Ministry",
+    image: "/images/real/team-collab.jpg",
+    realImage: "/images/real/team-meeting.jpg",
+    blurb: "Warm, family-centered and come-as-you-are. Honey gold on cream for congregations where the third Sunday feels like home.",
+    palette: { bg: "#faf6ee", surface: "#fffdf7", text: "#332e26", muted: "#82775f", accent: "#cf9a3a", onAccent: "#231603", dark: "#2a2115", onDark: "#f6eedd" },
+    fonts: { display: "Source Serif 4", body: "Public Sans" },
+    radius: "14px",
+    mood: "Family & open-armed",
+    vibe: "Warm, welcoming, family-centered",
+    useCase: "Family churches, community congregations, neighborhood ministries",
+    conversion: ["Plan a visit", "Service times", "Ministries"],
+    cta: "Plan a visit",
+    trust: ["Everyone welcome", "Kids program every service", "Come as you are"],
+    isNew: true,
+  },
+
+  /* ── Boutique & Retail ──────────────────────────────────────────── */
+  {
     id: "boutique",
     name: "Storefront",
     industry: "Boutique & Retail",
@@ -175,6 +549,26 @@ export const templates: Theme[] = [
     radius: "2px",
     mood: "Editorial & curated",
   },
+  {
+    id: "boutique-common-thread",
+    name: "Common Thread",
+    industry: "Boutique & Retail",
+    image: "/images/real/stylist-detail.jpg",
+    realImage: "/images/brand-editor.jpg",
+    blurb: "Curated apparel, earthy and editorial. Clay tones and patient photography for the shop that buys slow and sells out.",
+    palette: { bg: "#f5f2ec", surface: "#ffffff", text: "#2a2620", muted: "#7b7466", accent: "#a56b3c", onAccent: "#fbf6ee", dark: "#1e1a14", onDark: "#f1ebe0" },
+    fonts: { display: "Cormorant Infant", body: "Karla" },
+    radius: "4px",
+    mood: "Earthy & curated",
+    vibe: "Curated apparel, earthy and editorial",
+    useCase: "Apparel boutiques, maker retail, slow-fashion storefronts",
+    conversion: ["Shop collection", "Visit store", "New arrivals"],
+    cta: "Shop new arrivals",
+    trust: ["Small-batch makers", "Natural fabrics", "In-store styling"],
+    isNew: true,
+  },
+
+  /* ── Tattoo & Piercing ──────────────────────────────────────────── */
   {
     id: "tattoo",
     name: "Ink House",
@@ -187,6 +581,25 @@ export const templates: Theme[] = [
     mood: "Bold & permanent",
   },
   {
+    id: "tattoo-blackwork",
+    name: "Blackwork",
+    industry: "Tattoo & Piercing",
+    image: "/images/ind-tattoo.jpg",
+    blurb: "High-contrast, art-first and dramatic. Bone white on true black with red-ink accents — the portfolio IS the website.",
+    palette: { bg: "#0a0a0b", surface: "#141416", text: "#f2f2f2", muted: "#86868a", accent: "#e12d39", onAccent: "#ffffff", dark: "#050506", onDark: "#f2f2f2" },
+    fonts: { display: "Syne", body: "Inter" },
+    radius: "0px",
+    mood: "High-contrast & art-first",
+    vibe: "High-contrast, art-first, dramatic",
+    useCase: "Custom-only studios, blackwork and fine-line artists, guest-spot shops",
+    conversion: ["Artist portfolio", "Consultation request", "Policies"],
+    cta: "Request a consult",
+    trust: ["Single-use everything", "Portfolio-first artists", "Sterile studio"],
+    isNew: true,
+  },
+
+  /* ── Pet Care & Grooming ────────────────────────────────────────── */
+  {
     id: "pets",
     name: "Wet Nose",
     industry: "Pet Care & Grooming",
@@ -197,6 +610,25 @@ export const templates: Theme[] = [
     radius: "20px",
     mood: "Wags & purrs",
   },
+  {
+    id: "pets-good-dog",
+    name: "The Good Dog",
+    industry: "Pet Care & Grooming",
+    image: "/images/ind-pets.jpg",
+    blurb: "Cheerful, trustworthy and family-friendly. Sunny orange for the groomer whose lobby looks like a porch full of happy dogs.",
+    palette: { bg: "#fff9ef", surface: "#ffffff", text: "#33302a", muted: "#7f7666", accent: "#e8862e", onAccent: "#2a1608", dark: "#2c3427", onDark: "#eef6e6" },
+    fonts: { display: "Chewy", body: "Nunito Sans" },
+    radius: "20px",
+    mood: "Happy & trusted",
+    vibe: "Cheerful, trustworthy, family-friendly",
+    useCase: "Family groomers, neighborhood pet spas, first-timer-friendly shops",
+    conversion: ["Book grooming", "Services", "Vaccination requirements"],
+    cta: "Book a groom",
+    trust: ["Vaccination verified", "Fear-free handling", "Photo updates home"],
+    isNew: true,
+  },
+
+  /* ── Seafood & Cajun Kitchen ────────────────────────────────────── */
   {
     id: "seafood",
     name: "Bayou Boil",
@@ -211,6 +643,26 @@ export const templates: Theme[] = [
     popular: true,
   },
   {
+    id: "seafood-boil-house",
+    name: "Boil House",
+    industry: "Seafood & Cajun Kitchen",
+    image: "/images/ind-seafood.jpg",
+    realImage: "/images/ind-diner.jpg",
+    blurb: "Loud, fun and messy in the best way. Newspaper-lined tables, group trays and a hose out back. Bibs strongly encouraged.",
+    palette: { bg: "#fff6e8", surface: "#ffffff", text: "#33180a", muted: "#96653f", accent: "#d7263d", onAccent: "#fff1e6", dark: "#2a0e06", onDark: "#f9e4cf" },
+    fonts: { display: "Bangers", body: "Karla" },
+    radius: "12px",
+    mood: "Loud & hands-on",
+    vibe: "Loud, fun, messy-in-the-best-way",
+    useCase: "Boil houses, crawfish patios, group-tray and sack-order kitchens",
+    conversion: ["Order now", "Boil menu", "Group trays"],
+    cta: "Order now",
+    trust: ["Boiled to order", "Group trays", "Messes welcome"],
+    isNew: true,
+  },
+
+  /* ── Bar & Grill ────────────────────────────────────────────────── */
+  {
     id: "bar",
     name: "Last Call",
     industry: "Bar & Grill",
@@ -220,7 +672,10 @@ export const templates: Theme[] = [
     fonts: { display: "Monoton", body: "Jost" },
     radius: "12px",
     mood: "Neon & loud",
+    popular: true,
   },
+
+  /* ── Cleaning Services ──────────────────────────────────────────── */
   {
     id: "cleaning",
     name: "Spotless",
@@ -232,6 +687,25 @@ export const templates: Theme[] = [
     radius: "16px",
     mood: "Fresh & thorough",
   },
+  {
+    id: "cleaning-bright-side",
+    name: "Bright Side",
+    industry: "Cleaning Services",
+    image: "/images/ind-cleaning.jpg",
+    blurb: "Light, polished and residential-trust first. Fresh teal and clear pricing for the crew you'd hand your house keys to.",
+    palette: { bg: "#f6fafc", surface: "#ffffff", text: "#1d2b33", muted: "#5f7784", accent: "#12a5b8", onAccent: "#effbfd", dark: "#0d2830", onDark: "#e0f4f7" },
+    fonts: { display: "Figtree", body: "Source Sans 3" },
+    radius: "16px",
+    mood: "Bright & dependable",
+    vibe: "Light, polished, residential trust",
+    useCase: "Residential cleaners, recurring housekeeping, move-ready crews",
+    conversion: ["Instant quote", "Checklist", "Recurring plans"],
+    cta: "Get a quote",
+    trust: ["Background-checked crew", "Checklist guaranteed", "Recurring discounts"],
+    isNew: true,
+  },
+
+  /* ── Childcare & Daycare ────────────────────────────────────────── */
   {
     id: "childcare",
     name: "First Steps",
@@ -247,4 +721,9 @@ export const templates: Theme[] = [
 
 export function getTemplate(id: string): Theme {
   return templates.find((t) => t.id === id) ?? templates[0];
+}
+
+/** Industries in catalog order — used for gallery filters and builder optgroups. */
+export function industryList(): string[] {
+  return [...new Set(templates.map((t) => t.industry))];
 }
