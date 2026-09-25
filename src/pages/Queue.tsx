@@ -8,7 +8,7 @@ import Markdown from "../components/Markdown";
 import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
 import {
-  COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor,
+  COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor, MONTHLY_PLAN_BONUS,
 } from "../config/site";
 import { targetToIntelText } from "../lib/intel";
 import {
@@ -53,13 +53,12 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
   const [kind, setKind] = useState<"template" | "custom">("template");
   const [pages, setPages] = useState(3);
   const [amount, setAmount] = useState<string>(String(CUSTOM_MIN));
-  const [sameDay, setSameDay] = useState(true);
-  const [upsell, setUpsell] = useState(false);
+  const [monthlyTier, setMonthlyTier] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const saleAmount = kind === "template" ? priceFor(pages) : Number(amount) || 0;
-  const preview = useMemo(() => commissionFor(saleAmount, sameDay, kind === "custom"), [saleAmount, sameDay, kind]);
+  const preview = useMemo(() => commissionFor(saleAmount, monthlyTier, kind === "custom"), [saleAmount, monthlyTier, kind]);
 
   async function submit() {
     if (busy) return;
@@ -71,8 +70,7 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
         amount: saleAmount,
         kind,
         pages: kind === "template" ? pages : undefined,
-        sameDay,
-        subscriptionUpsell: upsell,
+        monthlyTier,
         notes,
       });
       if (!r.ok) {
@@ -122,21 +120,26 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
           </label>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap gap-4 text-xs">
-        <label className="flex cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={sameDay} onChange={(e) => setSameDay(e.target.checked)} className="h-4 w-4 accent-[#c2410c]" />
-          Closed same day (+$50)
-        </label>
-        <label className="flex cursor-pointer items-center gap-2">
-          <input type="checkbox" checked={upsell} onChange={(e) => setUpsell(e.target.checked)} className="h-4 w-4 accent-[#c2410c]" />
-          Took the $49/mo membership
-        </label>
-      </div>
+      <label className="mt-3 block">
+        <span className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-muted">Monthly plan sold with this close</span>
+        <select
+          className="fm-input !py-2 text-sm"
+          value={monthlyTier ?? ""}
+          onChange={(e) => setMonthlyTier(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">No monthly plan</option>
+          <option value="1">Tier 1 — $49/mo plan (no bonus)</option>
+          <option value="2">Tier 2 monthly plan (no bonus)</option>
+          <option value="3">Tier 3 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
+          <option value="4">Tier 4 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
+        </select>
+        <span className="mt-1 block text-[11px] text-muted">Only tiers 3 and 4 earn the monthly-plan bonus. Closing the same day does not.</span>
+      </label>
       <input className="fm-input mt-3 !py-2 text-sm" placeholder="Notes — paid by card on the phone…" value={notes} onChange={(e) => setNotes(e.target.value)} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-go/40 bg-white px-4 py-3">
         <div className="text-xs text-muted">
           Sale <strong className="text-ink">{money(preview.amount)}</strong> · {pct} {money(preview.base)}
-          {preview.bonus ? ` · same-day +${money(preview.bonus)}` : ""}
+          {preview.bonus ? ` · qualifying monthly plan +${money(preview.bonus)}` : ""}
         </div>
         <div className="flex items-center gap-3">
           <span className="font-display text-lg font-extrabold text-ember">{money(preview.total)}<span className="ml-1 text-[10px] font-bold uppercase tracking-widest text-muted">yours</span></span>

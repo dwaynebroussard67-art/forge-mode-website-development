@@ -68,11 +68,12 @@ if (Array.isArray(readJson("applications.json", [])) && readJson("applications.j
 
 /* ── rep pay + custom pricing — same file the site reads ─────────────
  * src/config/pricing.json is the single source of truth:
- *   customBuildMinimum 500 · commissionRate 0.25 · sameDayBonus 50
+ *   customBuildMinimum 500 · commissionRate 0.25 · monthlyPlanBonus 50
+ *   monthlyPlanBonusMinTier 3 · monthlyPlanBonusMaxTier 4 (only tiers 3/4 qualify)
  * The server re-runs the math on every deal it stores so a tampered
  * client can't book a $250 custom job or pay itself a bigger cut.     */
 const PRICING = (() => {
-  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, sameDayBonus: 50, traineeSiteValue: 250, additionPagePrice: 75, additionFeaturePrice: 150 };
+  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, monthlyPlanBonus: 50, monthlyPlanBonusMinTier: 3, monthlyPlanBonusMaxTier: 4, traineeSiteValue: 250, additionPagePrice: 75, additionFeaturePrice: 150 };
   try {
     return { ...fallback, ...JSON.parse(fs.readFileSync(path.join(ROOT, "src", "config", "pricing.json"), "utf8")) };
   } catch {
@@ -80,11 +81,19 @@ const PRICING = (() => {
   }
 })();
 const round2 = (n) => Math.round(n * 100) / 100;
-function commissionFor(amount, sameDay, custom) {
+function qualifiesForMonthlyPlanBonus(monthlyTier) {
+  const tier = Number(monthlyTier);
+  return Number.isInteger(tier) && tier >= Number(PRICING.monthlyPlanBonusMinTier || 3) && tier <= Number(PRICING.monthlyPlanBonusMaxTier || 4);
+}
+function normalizeMonthlyTier(value) {
+  const tier = Number(value);
+  return Number.isInteger(tier) && tier >= 1 && tier <= 4 ? tier : null;
+}
+function commissionFor(amount, monthlyTier, custom) {
   const paid = Math.max(0, Number(amount) || 0);
   const sale = custom ? Math.max(PRICING.customBuildMinimum, paid) : paid;
   const base = round2(sale * PRICING.commissionRate);
-  const bonus = sameDay ? PRICING.sameDayBonus : 0;
+  const bonus = qualifiesForMonthlyPlanBonus(monthlyTier) ? PRICING.monthlyPlanBonus : 0;
   return { amount: sale, base, bonus, total: round2(base + bonus) };
 }
 /* Sanity ceiling on a single sale. Not a business cap — custom work has no
@@ -111,8 +120,10 @@ function normalizeDeal(rec, who, existing) {
   const isOwner = who?.role === "owner";
   if (existing && !isOwner && existing.rep !== who?.name) return { error: "not-your-deal", code: 403 };
   if (existing && !isOwner && existing.status === "paid") return { error: "paid-deals-are-owner-only", code: 403 };
-  const sameDay = truthy(rec.sameDay);
-  const c = commissionFor(amount, sameDay, custom);
+  // The bonus is earned by a qualifying monthly plan, not by closing fast.
+  // Ignore the old sameDay flag so legacy clients cannot trigger it.
+  const monthlyTier = normalizeMonthlyTier(rec.monthlyTier);
+  const c = commissionFor(amount, monthlyTier, custom);
   const now = new Date().toISOString();
   const pagesNum = Math.trunc(Number(rec.pages));
   const pages = custom ? undefined : pagesNum >= 1 && pagesNum <= 10 ? pagesNum : undefined;
@@ -126,7 +137,7 @@ function normalizeDeal(rec, who, existing) {
       kind: custom ? "custom" : "template",
       pages,
       amount: c.amount,
-      sameDay,
+      monthlyTier,
       commissionBase: c.base,
       commissionBonus: c.bonus,
       commissionTotal: c.total,
@@ -1437,7 +1448,10 @@ const server = http.createServer(async (req, res) => {
       if (!(amount > 0)) return send(res, 400, { ok: false, error: "amount-required" });
       if (amount > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "amount-unreasonable" });
       if (custom && amount < PRICING.customBuildMinimum) return send(res, 400, { ok: false, error: `custom-minimum-${PRICING.customBuildMinimum}` });
-      const c = commissionFor(amount, truthy(rec.sameDay), custom);
+      // A close only gets the $50 when it includes monthly tier 3 or 4.
+      // Timing and the legacy sameDay flag are deliberately ignored.
+      const monthlyTier = normalizeMonthlyTier(rec.monthlyTier);
+      const c = commissionFor(amount, monthlyTier, custom);
       const now = new Date().toISOString();
       const sale = {
         id: uid("S"),
@@ -1447,8 +1461,7 @@ const server = http.createServer(async (req, res) => {
         amount: c.amount,
         kind: custom ? "custom" : "template",
         pages: custom ? null : Math.trunc(Number(rec.pages)) || null,
-        sameDay: truthy(rec.sameDay),
-        subscriptionUpsell: truthy(rec.subscriptionUpsell),
+        monthlyTier,
         commissionBase: c.base,
         commissionBonus: c.bonus,
         commissionTotal: c.total,

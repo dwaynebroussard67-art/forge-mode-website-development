@@ -213,7 +213,7 @@ export interface NewDealInput {
   kind: DealRecord["kind"];
   pages?: number;
   amount: number;
-  sameDay: boolean;
+  monthlyTier?: number | null;
   rep: string;
   leadCode?: string;
   notes?: string;
@@ -225,7 +225,7 @@ export interface NewDealInput {
  *  the rep sees is what gets paid. */
 export function newDeal(input: NewDealInput): DealRecord {
   const custom = input.kind === "custom";
-  const c = commissionFor(input.amount, input.sameDay, custom);
+  const c = commissionFor(input.amount, input.monthlyTier, custom);
   const now = new Date().toISOString();
   return {
     id: uid(),
@@ -234,7 +234,7 @@ export function newDeal(input: NewDealInput): DealRecord {
     kind: input.kind,
     pages: custom ? undefined : input.pages,
     amount: c.amount,
-    sameDay: input.sameDay,
+    monthlyTier: input.monthlyTier ?? null,
     commissionBase: c.base,
     commissionBonus: c.bonus,
     commissionTotal: c.total,
@@ -479,6 +479,8 @@ export async function login(
   const demo: Record<string, { pass: string; name: string; role: string }> = {
     owner: { pass: "start-tonight", name: "Owner", role: "owner" },
     assistant: { pass: "research-call-close", name: "Assistant", role: "staff" },
+    trainee: { pass: "first-week", name: "Trainee", role: "trainee" },
+    rep: { pass: "close-tonight", name: "Rep", role: "rep" },
   };
   const d = demo[String(user || "").trim().toLowerCase()];
   if (d && d.pass === pass) {

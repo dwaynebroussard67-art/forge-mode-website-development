@@ -59,37 +59,48 @@ export function priceFor(pages: number): number {
  *
  *   • Custom (off-template) sale: $500 minimum, no cap.
  *   • Rep commission: 25% of the sale → $125 minimum on a $500 deal.
- *   • Same-day bonus: flat $50 when the deal closes the day it was pitched.
+ *   • Monthly-plan bonus: flat $50 when a rep or partner signs up a
+ *     customer on tier 3 or tier 4 of a monthly plan. It is not a
+ *     same-day-close bonus and does not apply to the $49 plan or tier 2.
  *   • Trainee build: the practice site each trainee builds is a real
  *     $250+ value site (training language only — not a sale price).   */
 export const CUSTOM_MIN = pricing.customBuildMinimum;
 export const COMMISSION_RATE = pricing.commissionRate;
-export const SAME_DAY_BONUS = pricing.sameDayBonus;
+export const MONTHLY_PLAN_BONUS = pricing.monthlyPlanBonus;
+export const MONTHLY_PLAN_BONUS_MIN_TIER = pricing.monthlyPlanBonusMinTier;
+export const MONTHLY_PLAN_BONUS_MAX_TIER = pricing.monthlyPlanBonusMaxTier;
 export const TRAINEE_SITE_VALUE = pricing.traineeSiteValue;
+
+/** Only the top two monthly tiers qualify for the $50 bonus. */
+export function qualifiesForMonthlyPlanBonus(monthlyTier: number | null | undefined): boolean {
+  const tier = Number(monthlyTier);
+  return Number.isInteger(tier) && tier >= MONTHLY_PLAN_BONUS_MIN_TIER && tier <= MONTHLY_PLAN_BONUS_MAX_TIER;
+}
 
 export interface CommissionBreakdown {
   /** what the customer paid */
   amount: number;
   /** 25% of amount */
   base: number;
-  /** $50 if closed same day, else 0 */
+  /** $50 when a tier 3 or tier 4 monthly plan is signed, else 0 */
   bonus: number;
   /** base + bonus */
   total: number;
 }
 
 /** Commission on any closed deal. Custom sales are floored at CUSTOM_MIN
- *  before the split, so a rep can never book a custom job under $500. */
-export function commissionFor(amount: number, sameDay: boolean, custom = false): CommissionBreakdown {
+ * before the split, so a rep can never book a custom job under $500. The
+ * bonus is tied only to the qualifying monthly-plan tier, never timing. */
+export function commissionFor(amount: number, monthlyTier: number | null | undefined, custom = false): CommissionBreakdown {
   const paid = Math.max(0, Number(amount) || 0);
   const sale = custom ? Math.max(CUSTOM_MIN, paid) : paid;
   const base = Math.round(sale * COMMISSION_RATE * 100) / 100;
-  const bonus = sameDay ? SAME_DAY_BONUS : 0;
+  const bonus = qualifiesForMonthlyPlanBonus(monthlyTier) ? MONTHLY_PLAN_BONUS : 0;
   return { amount: sale, base, bonus, total: Math.round((base + bonus) * 100) / 100 };
 }
 
 /** Minimum rep take-home on a custom sale: 25% of $500 = $125. */
-export const CUSTOM_MIN_COMMISSION = commissionFor(CUSTOM_MIN, false, true).base;
+export const CUSTOM_MIN_COMMISSION = commissionFor(CUSTOM_MIN, null, true).base;
 
 /* ── Additions — the upsell catalog (dossier §6) ─────────────────────
  * Fixed prices auto-fill; the rep's cut is the same 25% (page $18.75,

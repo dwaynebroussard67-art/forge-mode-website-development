@@ -5,6 +5,7 @@
  * show. 401s throw Unauthorized so gates can bounce to the login.     */
 
 import { apiUrl } from "./store";
+import { OFFLINE_TRAINING_MODULES } from "../data/trainingModules";
 
 /* ── types (mirror server shapes) ─────────────────────────────────── */
 
@@ -105,8 +106,8 @@ export interface SaleRecord {
   amount: number;
   kind: "template" | "custom";
   pages: number | null;
-  sameDay: boolean;
-  subscriptionUpsell: boolean;
+  /** monthly plan tier sold with this close; tiers 3 and 4 earn the bonus */
+  monthlyTier: number | null;
   commissionBase: number;
   commissionBonus: number;
   commissionTotal: number;
@@ -185,6 +186,7 @@ async function portalFetch<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error("offline");
   }
   if (r.status === 401) throw new Unauthorized();
+  if (!r.ok) throw new Error(`http-${r.status}`);
   try {
     return (await r.json()) as T;
   } catch {
@@ -251,21 +253,98 @@ export interface TrainingState {
   progress: ProgressRow[];
   user: PortalUser;
   counts: { total: number; done: number };
+  /** Present when the static training snapshot is being used. */
+  offline?: boolean;
+}
+
+const OFFLINE_PROGRESS_KEY = "fm_training_progress";
+
+function offlineUser(): PortalUser {
+  const role = (localStorage.getItem("fm_role") || "trainee") as Role;
+  const user = localStorage.getItem("fm_user") || "offline-trainee";
+  return {
+    user,
+    name: user === "offline-trainee" ? "Trainee" : user,
+    role: ["trainee", "rep", "owner", "staff"].includes(role) ? role : "trainee",
+    email: "",
+    createdAt: null,
+    approvedAt: null,
+    trainingCompletedAt: null,
+    callScheduledAt: null,
+    callNote: "",
+    promotedToRepAt: null,
+    notApprovedAt: null,
+    applicationCode: null,
+  };
+}
+
+function offlineProgress(): ProgressRow[] {
+  try {
+    const rows = JSON.parse(localStorage.getItem(OFFLINE_PROGRESS_KEY) || "[]");
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOfflineProgress(rows: ProgressRow[]) {
+  try { localStorage.setItem(OFFLINE_PROGRESS_KEY, JSON.stringify(rows)); } catch {}
+}
+
+function offlineTrainingState(): TrainingState {
+  const user = offlineUser();
+  const progress = offlineProgress().filter((p) => p.userId === user.user);
+  const moduleIds = new Set(OFFLINE_TRAINING_MODULES.map((m) => m.id));
+  const done = new Set(progress.map((p) => p.moduleId));
+  return {
+    modules: OFFLINE_TRAINING_MODULES,
+    progress,
+    user,
+    counts: { total: OFFLINE_TRAINING_MODULES.length, done: [...done].filter((id) => moduleIds.has(id)).length },
+    offline: true,
+  };
 }
 
 export async function trainingState(): Promise<TrainingState> {
-  return portalFetch<TrainingState>("/api/training/state");
+  try {
+    const state = await portalFetch<TrainingState>("/api/training/state");
+    if (!Array.isArray(state.modules) || !Array.isArray(state.progress)) throw new Error("bad-training-state");
+    return state;
+  } catch (error) {
+    // A static deploy or a Vite-only dev server has no portal API. Keep the
+    // guide readable and let progress stay local instead of spinning forever.
+    if (error instanceof Unauthorized) throw error;
+    return offlineTrainingState();
+  }
 }
 
 export async function completeModule(
   moduleId: string,
   note: string
-): Promise<{ ok: boolean; error?: string }> {
-  return post("/api/training/progress", { moduleId, note });
+): Promise<{ ok: boolean; error?: string; offline?: boolean }> {
+  try {
+    return await post("/api/training/progress", { moduleId, note });
+  } catch (error) {
+    if (error instanceof Unauthorized) throw error;
+    const user = offlineUser();
+    const rows = offlineProgress().filter((p) => !(p.userId === user.user && p.moduleId === moduleId));
+    rows.push({ userId: user.user, moduleId, completedAt: new Date().toISOString(), note: note.trim().slice(0, 2000) });
+    saveOfflineProgress(rows);
+    return { ok: true, offline: true };
+  }
 }
 
-export async function uncompleteModule(moduleId: string): Promise<{ ok: boolean; error?: string }> {
-  return del(`/api/training/progress/${encodeURIComponent(moduleId)}`);
+export async function uncompleteModule(moduleId: string): Promise<{ ok: boolean; error?: string; offline?: boolean }> {
+  try {
+    return await del(`/api/training/progress/${encodeURIComponent(moduleId)}`);
+  } catch (error) {
+    if (error instanceof Unauthorized) throw error;
+    const user = offlineUser();
+    const before = offlineProgress();
+    const rows = before.filter((p) => !(p.userId === user.user && p.moduleId === moduleId));
+    saveOfflineProgress(rows);
+    return { ok: rows.length !== before.length, offline: true };
+  }
 }
 
 export async function saveModule(
@@ -282,8 +361,13 @@ export async function scheduleCall(at: string, note: string): Promise<{ ok: bool
   return post("/api/training/schedule-call", { at, note });
 }
 
-export async function getGift(): Promise<{ gift: GiftRecord | null }> {
-  return portalFetch<{ gift: GiftRecord | null }>("/api/training/gift");
+export async function getGift(): Promise<{ gift: GiftRecord | null; offline?: boolean }> {
+  try {
+    return await portalFetch<{ gift: GiftRecord | null }>("/api/training/gift");
+  } catch (error) {
+    if (error instanceof Unauthorized) throw error;
+    return { gift: null, offline: true };
+  }
 }
 
 export async function requestGift(input: {
@@ -384,8 +468,7 @@ export interface LogSaleInput {
   amount: number;
   kind: "template" | "custom";
   pages?: number;
-  sameDay: boolean;
-  subscriptionUpsell: boolean;
+  monthlyTier?: number | null;
   notes: string;
 }
 

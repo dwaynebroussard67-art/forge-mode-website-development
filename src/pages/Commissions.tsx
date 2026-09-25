@@ -54,7 +54,7 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                 <td className="text-xs text-muted">{new Date(x.closedAt).toLocaleDateString()}</td>
                 <td>
                   <span className="font-display font-bold">{x.business}</span>
-                  {x.subscriptionUpsell && <span className="ml-2 rounded-full bg-ember/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-ember">+ membership</span>}
+                  {x.monthlyTier && <span className="ml-2 rounded-full bg-ember/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-ember">tier {x.monthlyTier} monthly</span>}
                   {x.notes && <p className="mt-0.5 max-w-[240px] truncate text-[11px] text-muted" title={x.notes}>{x.notes}</p>}
                 </td>
                 <td className="text-xs text-muted">{x.kind === "custom" ? "custom" : `${x.pages ?? "—"} pg template`}</td>
@@ -166,7 +166,7 @@ function CommissionsPage({ user }: { user: { user: string; name: string; role: s
             <HandCoins size={30} className="text-ember" /> Commissions.
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {pct} of every sale, +$50 same-day bonus, {pct} of every shipped addition — computed server-side from pricing.json, every time.
+            {pct} of every sale, plus $50 only for a tier 3 or tier 4 monthly plan, and {pct} of every shipped addition — computed server-side from pricing.json, every time.
           </p>
         </div>
       </div>

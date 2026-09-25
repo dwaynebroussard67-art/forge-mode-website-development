@@ -209,7 +209,7 @@ export interface ApplicationRecord {
  *    template  — any page-count price from PAGE_PRICING
  *    custom    — off-template build, $500 minimum, no cap
  *    base      = amount × 25%  (≥ $125 on a custom sale)
- *    bonus     = $50 flat when closed the same day it was pitched
+ *    bonus     = $50 flat when a tier 3 or tier 4 monthly plan is signed
  *    total     = base + bonus                                          */
 export interface DealRecord {
   id: string;
@@ -221,7 +221,10 @@ export interface DealRecord {
   pages?: number;
   /** what the customer paid */
   amount: number;
-  sameDay: boolean;
+  /** monthly plan tier sold with the close; only 3 or 4 earns the bonus */
+  monthlyTier?: number | null;
+  /** Legacy field retained when reading older ledger rows. It never earns a bonus. */
+  sameDay?: boolean;
   commissionBase: number;
   commissionBonus: number;
   commissionTotal: number;

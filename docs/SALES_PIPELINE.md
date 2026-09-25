@@ -75,7 +75,7 @@ for Postgres later without touching the API surface:
 
 All money math flows through `src/config/pricing.json` — page $75 / feature
 $150 additions were added there alongside the existing $500 custom minimum,
-25% commission, $50 same-day bonus and $250 trainee-site value. Change it
+25% commission, $50 tier 3/4 monthly-plan bonus and $250 trainee-site value. Change it
 once, it changes everywhere.
 
 ---
@@ -190,7 +190,7 @@ else is owner-only.
 
 ## 6. Commissions (§2, §7)
 
-`/commissions` — one ledger per rep: base sales (25% + same-day bonus,
+`/commissions` — one ledger per rep: base sales (25% + qualifying tier 3/4 monthly-plan bonus,
 pending vs paid) plus shipped additions (25%). Admins see every rep and flip
 sales to **paid** right in the ledger — the same mechanism as Deals & pay.
 Totals are computed server-side on every request; the client's math is never

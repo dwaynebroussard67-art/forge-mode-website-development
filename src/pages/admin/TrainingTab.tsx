@@ -22,11 +22,14 @@ export default function TrainingTab() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [flash, setFlash] = useState("");
+  const [offline, setOffline] = useState(false);
 
   async function reload() {
     try {
       const s = await trainingState();
       setModules(s.modules);
+      setOffline(!!s.offline);
+      setErr("");
     } catch {
       setErr("Couldn't reach the server.");
     }
@@ -76,6 +79,7 @@ export default function TrainingTab() {
       </div>
 
       {flash && <p className="rounded-xl border border-go/40 bg-go/10 px-3 py-2 text-sm text-go">{flash}</p>}
+      {offline && <p className="rounded-xl border border-ember/30 bg-ember/5 px-3 py-2 text-sm text-ink/80">Server unavailable — showing the built-in training copy. You can read it now; editing and shared progress require the API.</p>}
       {err && <p className="text-sm text-red-600">{err}</p>}
 
       {draft && (

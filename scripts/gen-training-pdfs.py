@@ -126,7 +126,7 @@ def guide():
     pdf.body("This is not a motivational pamphlet. It's the system our staff uses - research in the morning, build at midday, call & close in the afternoon - compressed so you can start tonight.")
     for i, (t, d) in enumerate([
         ("1 - Who you're partnering with", "Belief, heart & soul, why we concentrate on what's good."),
-        ("2 - The business model, in one page", "Templates 1-10 pages ($149-$749), custom minimum $500, 25% + $50 same-day."),
+        ("2 - The business model, in one page", "Templates 1-10 pages ($149-$749), custom minimum $500, 25% + $50 for tier 3/4 monthly plans."),
         ("3 - Morning: Research (8am-12pm)", "The 3 boxes: privately owned, 5+ years, weak web presence. Where to hunt and how to log."),
         ("4 - Midday: Build (12pm-3pm)", "Build Studio: pick template, fill brief in their words, Forge, download."),
         ("5 - Afternoon: Call & Close (3pm-6pm)", "The script, objections, when to size down, when to quote custom, how to log the close."),
@@ -154,17 +154,17 @@ def guide():
     pdf.cell(24, 7, "  PAGES", border=1, fill=True)
     pdf.cell(72, 7, "  BEST FOR", border=1, fill=True)
     pdf.cell(24, 7, "  PRICE", border=1, fill=True, align="C")
-    pdf.cell(70, 7, "  YOUR CUT (25% + $50 same-day)", border=1, fill=True)
+    pdf.cell(70, 7, "  YOUR CUT (25% + $50 tier 3/4 monthly)", border=1, fill=True)
     pdf.ln()
     pdf.set_font("Helvetica", "", 7.5)
     pdf.set_text_color(33,33,33)
     rows = [
-        ("1 - 2", "Starter: single-location, one promise", "$149", "$37.25 + $50 = $87.25"),
-        ("3", "Small shops & solo operators", "$249", "$62.25 + $50 = $112.25"),
-        ("4", "Growing shops", "$329", "$82.25 + $50 = $132.25"),
-        ("5", "Established local businesses", "$399", "$99.75 + $50 = $149.75"),
-        ("6", "Teams, galleries", "$469", "$117.25 + $50 = $167.25"),
-        ("10", "Full operations", "$749", "$187.25 + $50 = $237.25"),
+        ("1 - 2", "Starter: single-location, one promise", "$149", "$37.25 base"),
+        ("3", "Small shops & solo operators", "$249", "$62.25 base"),
+        ("4", "Growing shops", "$329", "$82.25 base"),
+        ("5", "Established local businesses", "$399", "$99.75 base"),
+        ("6", "Teams, galleries", "$469", "$117.25 base"),
+        ("10", "Full operations", "$749", "$187.25 base"),
     ]
     for r in rows:
         pdf.set_fill_color(246,244,239) if rows.index(r)%2==0 else pdf.set_fill_color(255,255,255)
@@ -176,7 +176,7 @@ def guide():
         pdf.ln()
     pdf.ln(2)
     pdf.h2("Custom builds: $500 minimum, no cap")
-    pdf.body("Off-template work - booking flows, daily menus, 200-photo galleries, second locations - is scoped and quoted by what the job actually takes. Never quote a custom job under $500. The portal won't let you log it, and the owner won't honor it. A $500 custom pays you $125 minimum (25%), plus $50 same-day = $175. A $1,200 custom pays you $300 + $50 = $350. The bonus is flat - close it today.")
+    pdf.body("Off-template work - booking flows, daily menus, 200-photo galleries, second locations - is scoped and quoted by what the job actually takes. Never quote a custom job under $500. The portal won't let you log it, and the owner won't honor it. A $500 custom pays you $125 minimum (25%). A $1,200 custom with a tier 3 or tier 4 monthly plan pays you $300 + $50 = $350. The $50 is for the qualifying monthly plan, not for closing the same day.")
     pdf.callout("Your 25% is on what the customer actually pays after any discount code the owner authorized. Custom jobs don't discount below $500 - offer a template instead.")
     pdf.h2("Membership: $49/mo")
     pdf.body("One-time buy includes a single Forge Mode pass (tweak anything, then extract & own it). Membership is unlimited Forge Mode editing forever, priority 24h turnaround on new pages, free hosting walkthrough, and Sentinel Watch ($29 value) included daily scans. Exports are the customer's files - no hostage hosting.")
@@ -227,7 +227,7 @@ def guide():
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.cell(0,5, '"I need to think about it."'); pdf.ln(5)
     pdf.set_font("Helvetica", "", 8.5)
-    pdf.multi_cell(0,5, '"Totally fair. The site I built is yours to keep looking at either way. Can I call you Thursday?" - then call Thursday. Know that walking away costs you the $50 same-day bonus - one more honest push is worth it.')
+    pdf.multi_cell(0,5, '"Totally fair. The site I built is yours to keep looking at either way. Can I call you Thursday?" - then call Thursday. Do not manufacture urgency: the $50 is earned only when the customer signs tier 3 or tier 4 of a monthly plan.')
     pdf.ln(3)
     pdf.h2("Closing")
     pdf.body("Won: create their order, send the Stripe payment link, set stage to WON, then log the close in Staff Portal -> Deals & pay. Your commission is computed on the spot - what you see there is what you're paid.\nLost: set stage to LOST with one line why. Lost data makes us smarter.\nTarget: 1 close per day. Two is a great day.")
@@ -235,23 +235,23 @@ def guide():
     pdf.add_page()
     pdf.chapter_title("Module 6 - Codes, money & what happens next", "How you get paid, and how the intake key works.")
     pdf.h2("How you get paid")
-    pdf.body("Every closed sale pays you 25% of the sale, plus a $50 same-day bonus when you pitch it and close it the same day. No tiers, no clawbacks, no waiting.")
+    pdf.body("Every closed sale pays you 25% of the sale. Add $50 only when the customer signs tier 3 or tier 4 of a monthly plan. The $49 plan, tier 2 and same-day timing do not qualify.")
     pdf.set_font("Helvetica", "B", 7)
     pdf.set_fill_color(44,58,74)
     pdf.set_text_color(255,255,255)
     pdf.cell(42, 7, "  SALE", border=1, fill=True)
     pdf.cell(36, 7, "  25% BASE", border=1, fill=True, align="C")
-    pdf.cell(36, 7, "  + BONUS", border=1, fill=True, align="C")
+    pdf.cell(36, 7, "  + TIER 3/4", border=1, fill=True, align="C")
     pdf.cell(76, 7, "  YOU MAKE", border=1, fill=True, align="C")
     pdf.ln()
     pdf.set_font("Helvetica", "", 7.5)
     pdf.set_text_color(33,33,33)
     earns = [
-        ("$149 starter (1-2 pp)", "$37.25", "+$50", "$87.25"),
-        ("$399 five-pager", "$99.75", "+$50", "$149.75"),
-        ("$500 custom (min)", "$125", "+$50", "$175"),
-        ("$750 custom", "$187.50", "+$50", "$237.50"),
-        ("$1,200 custom", "$300", "+$50", "$350"),
+        ("$149 starter (1-2 pp)", "$37.25", "-", "$37.25"),
+        ("$399 five-pager", "$99.75", "-", "$99.75"),
+        ("$500 custom (min)", "$125", "-", "$125"),
+        ("$750 custom + tier 3/4", "$187.50", "+$50", "$237.50"),
+        ("$1,200 custom + tier 3/4", "$300", "+$50", "$350"),
     ]
     for e in earns:
         fill = earns.index(e)%2==0
@@ -301,7 +301,7 @@ def cheatsheet():
         ("\"We already have a Facebook page.\"", "\"That's why I called. A Facebook page is rented land. This is yours - it's what Google reads.\""),
         ("\"Too expensive.\"", "\"Then let's do the 1-pager tonight at $149 and grow it when it pays for itself. I can use a discount if the owner authorized it.\"  (Custom jobs don't drop below $500 - offer a template.)"),
         ("\"I have a website guy.\"", "\"Totally get it. I'm not here to replace him - look at this anyway. If yours is better, you keep it. If this is truer to you, we start tonight.\""),
-        ("\"I need to think about it.\"", "\"Fair - the build I did is yours to look at either way. Can I call Thursday? I ask because if we close today there's a same-day bonus that helps me keep building these for free.\""),
+        ("\"I need to think about it.\"", "\"Fair - the build I did is yours to look at either way. Can I call Thursday? The $50 is tied to a tier 3 or tier 4 monthly plan, not to rushing you today.\""),
         ("\"Can you do {booking/menu/200 photos/second location}?\"", "\"That's past our templates - that's a custom build. Those start at $500. For yours I'd quote ${X}. Same deal: you own every file.\""),
         ("\"Send me info.\"", "\"You got it - I'll text the link right now. What's the best number and when can I swing 4 minutes to walk you through your own site?\""),
     ]
@@ -389,7 +389,7 @@ def checklist():
     pdf.multi_cell(186, 4, "Business        Pages/Kind    Price    25%     +$50    Total    Notes\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________")
     pdf.ln(4)
     pdf.set_font("Helvetica", "", 8)
-    pdf.body("Target: 1 close/day. 2 is a great day. Same-day bonus is flat - close today.")
+    pdf.body("Target: 1 close/day. 2 is a great day. Qualifying monthly-plan bonus: tier 3 or tier 4 only.")
     pdf.output(str(OUT / "Daily-Checklist.pdf"))
     print("checklist done")
 
