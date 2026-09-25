@@ -1,14 +1,12 @@
 import type { Theme } from "../lib/types";
+import { buildTemplateVariant, templateVariantSeeds } from "./templateVariants";
 
-/* Twenty industry template themes. Every theme renders at any page
- * count from 1 to 10 — the page count changes the site plan, the theme
- * changes the look, the brief + AI change the words.
- *
- * Keep in sync: the industry string here is the key into COPY in
- * src/lib/contentEngine.ts, the SAMPLES map in src/pages/Templates.tsx,
- * and the INDUSTRIES table in server/specSite.mjs.                     */
+/* Twenty industry foundations. Each is paired with curated alternate visual
+ * directions in templateVariants.ts; all render at any page count from 1–10.
+ * The industry string remains the key into COPY in contentEngine.ts and the
+ * industry detector tables. New design variants should keep that category. */
 
-export const templates: Theme[] = [
+const baseTemplates: Theme[] = [
   {
     id: "barber",
     name: "The Chair",
@@ -244,6 +242,20 @@ export const templates: Theme[] = [
     mood: "Gentle & bright",
   },
 ];
+
+export const templateVariants: Theme[] = templateVariantSeeds.map((seed) => {
+  const base = baseTemplates.find((theme) => theme.id === seed.baseId);
+  if (!base) throw new Error(`Template variant ${seed.id} references missing base theme: ${seed.baseId}`);
+  return buildTemplateVariant(seed, base);
+});
+
+export const templates: Theme[] = [...baseTemplates, ...templateVariants];
+
+const templateIds = new Set<string>();
+for (const theme of templates) {
+  if (templateIds.has(theme.id)) throw new Error(`Duplicate template id: ${theme.id}`);
+  templateIds.add(theme.id);
+}
 
 export function getTemplate(id: string): Theme {
   return templates.find((t) => t.id === id) ?? templates[0];

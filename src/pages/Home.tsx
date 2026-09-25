@@ -179,8 +179,8 @@ export default function Home() {
       {/* ── TEMPLATE STRIP ── */}
       <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead label="Template gallery" title={<>Twenty industries. <Italic>Any size.</Italic> One to ten pages.</>}>
-            Every template renders as a real, finished website — populated with your name, your address, your words.
+          <SectionHead label="Template gallery" title={<>Twenty industries. <Italic>Five looks each.</Italic> Any size.</>}>
+            Pick from {templates.length} visual directions. Every template renders as a real, finished website — populated with your name, your address, your words.
           </SectionHead>
           <Link to="/templates" className="btn-ghost mb-14 shrink-0">
             See all {templates.length} templates <ArrowRight size={15} />
@@ -188,7 +188,7 @@ export default function Home() {
         </div>
         <div className="-mx-5 overflow-x-auto px-5 pb-4 md:-mx-8 md:px-8">
           <div className="flex gap-5" style={{ width: "max-content" }}>
-            {templates.map((t) => (
+            {templates.slice(0, 20).map((t) => (
               <Link
                 key={t.id}
                 to={`/builder?template=${t.id}`}
