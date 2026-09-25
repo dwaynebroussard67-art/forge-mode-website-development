@@ -14,7 +14,7 @@ All numbers live in **one file**: `src/config/pricing.json` — the site and the
 |------|-------|------------------|
 | **Custom build minimum** | **$500 — no cap** | `src/config/site.ts` → `CUSTOM_MIN` → Pricing page, Builder, Admin → Deals & pay, API enforcement (`server/index.mjs` rejects custom < 500) |
 | **Rep commission** | **25%** of the sale (so $125 minimum on a $500 custom) | `COMMISSION_RATE` → Admin Deals & pay, deal math |
-| **Same-day bonus** | **+$50 flat** (pitch + close same day) | `SAME_DAY_BONUS` → same place — shows before you save, what you see is what gets paid |
+| **Monthly-plan bonus** | **+$50 flat** when the customer signs tier 3 or tier 4 | `MONTHLY_PLAN_BONUS` → same place — the $49 plan, tier 2, and same-day timing do not qualify |
 | **Starter 1–2 pages** | **$149 flat** (flat, not per-page) | `PAGE_PRICING[0..1]` → Pricing table |
 | **Scale** | 3p $249 · 4p $329 · 5p $399 · 6p $469 · 7p $539 · 8p $609 · 9p $679 · 10p $749 | `PAGE_PRICING` → Builder + Pricing |
 | **Membership** | **$49/mo** — unlimited Forge Mode + Sentinel Watch ($29 value) included | `MEMBERSHIP` → Pricing |
@@ -29,9 +29,9 @@ curl -s http://localhost:8787/api/health | jq .pricing
 # both must show: 500, 0.25, 50, 250
 ```
 
-Playbook §4 examples match: $149 → $87.25, $399 → $149.75, $500 custom → $175, $750 → $237.50, $1,200 → $350. If a doc example drifts, `pricing.json` wins.
+Playbook §4 examples match: $149 → $37.25, $399 → $99.75, $500 custom → $125, $750 custom + tier 3/4 plan → $237.50, $1,200 custom + tier 3/4 plan → $350. If a doc example drifts, `pricing.json` wins.
 
-> No pricing code was changed in this pass — it was already correct (commit `f399d2d` “Rep pay + custom builds: $500 minimum, 25% commission, $50 same-day bonus”). This spec just proves it.
+> The pay rule is explicit: the $50 is a tier 3 or tier 4 monthly-plan bonus, never a same-day-close bonus. The server and UI both enforce `monthlyPlanBonusMinTier: 3`.
 
 ---
 

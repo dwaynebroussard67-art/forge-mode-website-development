@@ -367,7 +367,7 @@ function FieldPractice() {
 }
 
 function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => void }) {
-  const [state, setState] = useState<{ modules: TrainingModule[]; progress: ProgressRow[]; counts: { total: number; done: number } } | null>(null);
+  const [state, setState] = useState<{ modules: TrainingModule[]; progress: ProgressRow[]; counts: { total: number; done: number }; offline?: boolean } | null>(null);
   const [gift, setGift] = useState<GiftRecord | null>(null);
   const [err, setErr] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -376,7 +376,7 @@ function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => vo
   async function reload() {
     try {
       const s = await trainingState();
-      setState({ modules: s.modules, progress: s.progress, counts: s.counts });
+      setState({ modules: s.modules, progress: s.progress, counts: s.counts, offline: s.offline });
       const g = await getGift();
       setGift(g.gift);
       refresh();
@@ -476,6 +476,12 @@ function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => vo
           <Link to="/queue" className="btn-ember !py-2.5 !text-xs">Go to your queue →</Link>
         )}
       </div>
+
+      {state.offline && (
+        <p className="mt-6 rounded-xl border border-ember/30 bg-ember/5 px-4 py-3 text-sm text-ink/80">
+          Server unavailable — you can still read the full training copy. Offline completions stay on this device; reconnect before relying on shared progress.
+        </p>
+      )}
 
       <div className="mt-6 fm-card p-5">
         <div className="flex items-baseline justify-between">

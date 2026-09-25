@@ -64,7 +64,7 @@ server both read, exactly like today's rep pay. Nothing hardcoded.
 {
   "customBuildMinimum": 500,        // existing
   "commissionRate": 0.25,           // existing
-  "sameDayBonus": 50,               // existing
+  "monthlyPlanBonus": 50,           // tier 3 or tier 4 monthly plans only
   "traineeSiteValue": 250,          // existing
 
   "appBuildMinimum": 2500,          // any app build starts here, no exceptions
@@ -83,28 +83,28 @@ is a real decision:
 | Question | Option A | Option B | Recommendation |
 |---|---|---|---|
 | **Commission floor** | Reuse `customBuildMinimum` ($500) so the floor stays $125 | New `appBuildMinimum` ($2,500) floor → **$625 minimum** | **A** for now — one rule, one playbook, no retraining. Move to B once app volume justifies it. |
-| **Same-day bonus** | Keep the $50 flat bonus | Scale it | **A.** Apps never close same-day — the bonus just won't fire, and that's fine. |
+| **Monthly-plan bonus** | Keep the $50 for tier 3/4 monthly plans | Scale it | **A.** Apps do not earn it unless the customer signs a qualifying tier 3 or 4 monthly plan. |
 | **Recurring `appCareMonthly`** | Rep gets 25% forever | Rep gets 25% for the first 6 months, then it's house money | **B.** Otherwise the person who closed one app in year one still gets paid in year five. |
 
-**Code impact if approved:** `commissionFor()` in `src/config/site.ts` currently
-reads `commissionFor(amount, sameDay, custom)`. Apps need either a fourth
-argument (`kind: "site" | "custom" | "app"`) or a `minimum` override. That's a
-~6-line change and the server-side re-check in `server/index.mjs` must match, or
-the portal and the server will disagree about money — which is the one bug class
-that must never happen.
+**Code impact if approved:** `commissionFor()` in `src/config/site.ts` reads
+`commissionFor(amount, monthlyTier, custom)`. Apps use the same explicit
+monthly-plan tier input; a tier 3 or tier 4 monthly plan earns the $50 bonus.
+Any app-specific minimum still needs a matching server-side re-check in
+`server/index.mjs`, or the portal and server will disagree about money — which
+is the one bug class that must never happen.
 
 **Worked examples at 25%** (for playbook §4, after approval):
 
-| Deal | Base commission | + same-day | Notes |
+| Deal | Base commission | + tier 3/4 monthly plan | Notes |
 |---|---|---|---|
-| $400 PWA add-on | $100 | $150 | Sold on top of an existing site |
-| $2,500 one-job app | $625 | $675 | App minimum |
-| $5,000 store app | $1,250 | $1,300 | Typical Tier 3 |
-| $12,000 multi-module app | $3,000 | $3,050 | Rare, high-touch |
+| $400 PWA add-on | $100 | — | Sold on top of an existing site |
+| $2,500 one-job app | $625 | — | App minimum |
+| $5,000 store app | $1,250 | +$50 | Typical Tier 3, if a qualifying monthly plan is signed |
+| $12,000 multi-module app | $3,000 | +$50 | Rare, high-touch, if a qualifying monthly plan is signed |
 
-> ⚠️ Careful: the current $50 same-day bonus on a $400 PWA add-on is 12.5% of
-> the sale. If that feels rich, the PWA add-on should be **excluded** from the
-> bonus (one line in the playbook, no code) rather than changing the bonus rule.
+> ⚠️ The $50 bonus is not a same-day-close bonus. It is earned only when the
+> customer signs tier 3 or tier 4 of a monthly plan, so a PWA add-on does not
+> trigger it by itself. This is enforced in the shared commission rule.
 
 ---
 

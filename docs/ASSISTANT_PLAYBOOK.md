@@ -130,7 +130,7 @@ owner won't honor one.
   (Custom jobs don't size down below $500 — offer a template instead.)
 - **"I need to think about it."** — "Totally fair. The site I built is yours to keep
   looking at either way. Can I call you Thursday?" — then call Thursday.
-  Know that walking away costs you the same-day bonus — one more honest push is worth it.
+  Do not manufacture urgency: the $50 is earned only when the customer actually signs tier 3 or tier 4 of a monthly plan.
 
 ### Closing
 
@@ -147,21 +147,18 @@ owner won't honor one.
 
 ### How you get paid
 
-Every closed sale pays you **25% of the sale**, plus a **$50 same-day bonus**
-when you pitch it and close it on the same day. That's it — no tiers, no
-clawbacks, no waiting for the customer's second month.
+Every closed sale pays you **25% of the sale**. Add a **$50 monthly-plan bonus only when the customer signs tier 3 or tier 4**. The $49 plan and tier 2 do not qualify, and closing the same day does not change the pay.
 
-| Sale | 25% base | Same-day bonus | You make |
-| ---- | -------- | -------------- | -------- |
-| $149 starter (1–2 pages) | $37.25 | +$50 | **$87.25** |
-| $399 five-pager | $99.75 | +$50 | **$149.75** |
-| $500 custom (the minimum) | $125 | +$50 | **$175** |
-| $750 custom | $187.50 | +$50 | **$237.50** |
-| $1,200 custom | $300 | +$50 | **$350** |
+| Sale | 25% base | Tier 3/4 monthly plan | You make |
+| ---- | -------- | --------------------- | -------- |
+| $149 starter (1–2 pages) | $37.25 | — | **$37.25** |
+| $399 five-pager | $99.75 | — | **$99.75** |
+| $500 custom (the minimum) | $125 | — | **$125** |
+| $750 custom + tier 3/4 plan | $187.50 | +$50 | **$237.50** |
+| $1,200 custom + tier 3/4 plan | $300 | +$50 | **$350** |
 
 Two things to notice: a **custom build never pays you less than $125**, and the
-**same-day bonus is the same $50 whether the sale is $149 or $1,200** — close it
-today.
+**$50 is tied to the qualifying monthly plan — not the day the sale closes**.
 
 Log every close in **Staff Portal → Deals & pay**. The portal does the math and
 the owner pays from that ledger; the owner flips each line to **paid** when the

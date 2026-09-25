@@ -73,8 +73,9 @@ Everything degrades gracefully without them (offline content engine, demo orders
   from research to close, and discount codes minted by the owner.
 - **Custom builds + rep pay.** Off-template work is **$500 minimum, no cap**.
   Reps earn **25% of every sale** (so $125 minimum on a custom job) plus a flat
-  **$50 same-day bonus**. Closes are logged in Staff Portal → *Deals & pay*; the
-  commission is computed there and re-checked by the server. Every number lives
+  **$50 bonus only when the customer signs a tier 3 or tier 4 monthly plan** —
+  not for a same-day close, and not for the $49 plan or tier 2. Closes are logged
+  in Staff Portal → *Deals & pay*; the commission is computed there and re-checked by the server. Every number lives
   in `src/config/pricing.json` — change it once, it changes everywhere.
 - **Forge Sentinel.** After the build, 9 checks + an integrity ledger in the
   HTML + safe auto-heals. Free scan, then Watch $29 / Auto-Heal $79 / Agency

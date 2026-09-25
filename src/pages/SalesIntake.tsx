@@ -407,7 +407,7 @@ export default function SalesIntake() {
                 <div className="mt-4 space-y-3">
                   {[
                     { n: "01", t: "Who you're partnering with", d: "Belief, heart & soul, why we concentrate on what's good — the partnering walkthrough on the jobs site is the video version of this." },
-                    { n: "02", t: "Business model in one page", d: "Templates $149-$749 by pages, custom $500 min no cap, 25% + $50 same-day, Sentinel $29/$79/$199. Price is the only paywall." },
+                    { n: "02", t: "Business model in one page", d: "Templates $149-$749 by pages, custom $500 min no cap, 25% + $50 only for tier 3/4 monthly plans, Sentinel $29/$79/$199. Price is the only paywall." },
                     { n: "03", t: "Morning: Research", d: "The 3 boxes — privately owned, 5+ years, weak web presence. Where to hunt, how to log FM-XXXX codes." },
                     { n: "04", t: "Midday: Build", d: "Build Studio: pick template, fill brief in their words, Forge, download to show on the call. Quality bar: would you sign it?" },
                     { n: "05", t: "Afternoon: Call & Close", d: "30-second opener, silence, price ladder, 6 objections, Won vs Lost logging." },
@@ -442,7 +442,7 @@ export default function SalesIntake() {
 
                 <div className="rounded-2xl border border-ember/30 bg-ember/5 p-5">
                   <p className="font-display text-sm font-bold flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> The price — so you’re never unsure</p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink/70">Starter 1-2 pages flat $149. 5 pages $399. 10 pages $749. Custom builds $500 minimum, no cap. Your cut 25% every sale + flat $50 same-day bonus. Membership $49/mo includes Sentinel Watch. What you see on /pricing is what the server enforces — numbers live in <code className="font-mono">pricing.json</code>.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-ink/70">Starter 1-2 pages flat $149. 5 pages $399. 10 pages $749. Custom builds $500 minimum, no cap. Your cut is 25% every sale; add $50 only when the customer signs tier 3 or tier 4 of a monthly plan. The $49 plan and tier 2 do not qualify. Membership $49/mo includes Sentinel Watch. What you see on /pricing is what the server enforces — numbers live in <code className="font-mono">pricing.json</code>.</p>
                   <Link to="/pricing" className="btn-ghost mt-3 w-full justify-center !py-2 !text-xs">See full pricing <ArrowRight size={12} /></Link>
                 </div>
 
@@ -489,7 +489,7 @@ export default function SalesIntake() {
             <p className="font-mono text-[11px] uppercase tracking-widest text-muted">Pricing truth — single source</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               All numbers are enforced in <code className="font-mono">src/config/pricing.json</code> and read by both the site and the API server. Change there, change everywhere.
-              Custom minimum <strong className="text-ink">$500</strong>, commission <strong className="text-ink">25%</strong> ($125 minimum on a custom), same-day bonus <strong className="text-ink">$50</strong> flat. Template pages 1–2: <strong className="text-ink">$149</strong> starter flat, 10 pages <strong className="text-ink">$749</strong>, membership <strong className="text-ink">$49/mo</strong>. If a number here disagrees with pricing.json, pricing.json wins.
+              Custom minimum <strong className="text-ink">$500</strong>, commission <strong className="text-ink">25%</strong> ($125 minimum on a custom), plus a <strong className="text-ink">$50</strong> bonus only for tier 3 or tier 4 monthly plans. The $49 plan and tier 2 do not qualify. Template pages 1–2: <strong className="text-ink">$149</strong> starter flat, 10 pages <strong className="text-ink">$749</strong>, membership <strong className="text-ink">$49/mo</strong>. If a number here disagrees with pricing.json, pricing.json wins.
             </p>
           </div>
         </section>

@@ -16,7 +16,7 @@ It serves:
 | `POST /api/stripe-webhook` | Verifies Stripe signatures and marks orders `paid`.        |
 | `POST /api/login`     | Staff login (PBKDF2-hashed passwords in `data/staff.json`).     |
 | `GET/POST /api/orders` `/api/leads` `/api/codes` | Token-protected data for the staff portal. |
-| `GET/POST /api/deals` · `DELETE /api/deals/:id` | Closed sales with rep commission. The server recomputes the math from `src/config/pricing.json` on every write ($500 custom floor, 25% base, $50 same-day bonus) so a client can't book a cheaper custom job or a bigger cut. **Reps** can only log deals under their own name, edit/delete their own *unpaid* deals, and never mark anything paid. **Owner** can log for any rep, mark paid/unpaid, and edit or delete anything. |
+| `GET/POST /api/deals` · `DELETE /api/deals/:id` | Closed sales with rep commission. The server recomputes the math from `src/config/pricing.json` on every write ($500 custom floor, 25% base, $50 only for a tier 3 or tier 4 monthly plan) so a client can't book a cheaper custom job or a bigger cut. The $49 plan, tier 2, and same-day timing do not qualify. **Reps** can only log deals under their own name, edit/delete their own *unpaid* deals, and never mark anything paid. **Owner** can log for any rep, mark paid/unpaid, and edit or delete anything. |
 | `GET /api/pricing` | Public read of the pay structure — handy for sanity-checking the numbers. |
 
 In production it also serves the built frontend from `dist/`.

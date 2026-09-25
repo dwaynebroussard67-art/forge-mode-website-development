@@ -45,7 +45,7 @@ Who you're partnering with: Forge Mode Incorporated, Abbeville, Louisiana. Custo
 - **They own the files.** No hostage hosting, no forever fees. Say this on every call — it's the closer.
 - **Forge Sentinel** — after the build: free scan, Watch $29 / Auto-Heal $79 / Agency $199.
 
-Your pay: **25% of every sale, plus a flat $50 same-day bonus** when you pitch it and close it the same day. A $149 starter pays you $87.25. A $399 five-pager pays $149.75. A $500 custom (the minimum) pays $175. A $1,200 custom pays $350. A custom never pays you less than $125.
+Your pay: **25% of every sale, plus a flat $50 monthly-plan bonus only when you sign the customer onto tier 3 or tier 4 of a monthly plan.** The $49 plan and tier 2 do not qualify. Timing does not qualify. A $149 starter pays you $37.25 base. A $399 five-pager pays $99.75 base. A $500 custom pays $125 base. When a tier 3 or tier 4 monthly plan is signed too, add $50. A custom never pays you less than $125.
 
 Every number lives in one file — \`pricing.json\` — and the server enforces it. What you see on /pricing is what the customer pays.`,
   },
@@ -133,7 +133,7 @@ Never quote a custom job under $500.`,
 
 **"Too expensive."** — Size down. "Then let's do the 1-pager tonight and grow it when it pays for itself." Use a discount code if the owner authorized one. (Custom jobs don't size down below $500 — offer a template instead.)
 
-**"I need to think about it."** — "Totally fair. The site I built is yours to keep looking at either way. Can I call you Thursday?" — then call Thursday. Walking away costs you the same-day bonus; one more honest push is worth it.
+**"I need to think about it."** — "Totally fair. The site I built is yours to keep looking at either way. Can I call you Thursday?" — then call Thursday. Do not manufacture urgency: the $50 is earned only when a tier 3 or tier 4 monthly plan is actually signed.
 
 **Closing:**
 
@@ -152,14 +152,14 @@ Every downloaded target needs an outcome — **sold** or **declined**. Log it ho
     requiresNote: false,
     title: "Codes, money & the rules",
     summary: "How you get paid, the five rules, and your daily checklist.",
-    content: `**How you get paid.** Every closed sale pays **25% of the sale**, plus a **$50 same-day bonus** when you pitch it and close it the same day. No tiers, no clawbacks, no waiting for the customer's second month. The same 25% applies to paid additions on sites you sold — a $75 page pays $18.75, a $150 feature pays $37.50, custom additions pay 25% with no cap.
+    content: `**How you get paid.** Every closed sale pays **25% of the sale**. Add a **$50 monthly-plan bonus only when the customer signs tier 3 or tier 4**. The $49 plan and tier 2 do not qualify, and the day it closes never changes the pay. The same 25% applies to paid additions on sites you sold — a $75 page pays $18.75, a $150 feature pays $37.50, custom additions pay 25% with no cap.
 
-| Sale | 25% base | Same-day | You make |
-| ---- | -------- | -------- | -------- |
-| $149 starter | $37.25 | +$50 | **$87.25** |
-| $399 five-pager | $99.75 | +$50 | **$149.75** |
-| $500 custom (min) | $125 | +$50 | **$175** |
-| $1,200 custom | $300 | +$50 | **$350** |
+| Sale | 25% base | Tier 3/4 monthly plan | You make |
+| ---- | -------- | --------------------- | -------- |
+| $149 starter | $37.25 | — | **$37.25** |
+| $399 five-pager | $99.75 | — | **$99.75** |
+| $500 custom (min) | $125 | — | **$125** |
+| $1,200 custom + tier 3/4 plan | $300 | +$50 | **$350** |
 
 - Every order goes through **Stripe** — no cash deals, no side arrangements.
 - Discount codes come from the owner only. Your 25% is on what the customer actually pays.

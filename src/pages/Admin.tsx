@@ -2,7 +2,8 @@ import { Check, HandCoins, KeyRound, LogOut, Package, Plus, Settings, Tags, Tras
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { MLabel } from "../components/ui";
 import {
-  COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor, SAME_DAY_BONUS,
+  COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor,
+  MONTHLY_PLAN_BONUS, MONTHLY_PLAN_BONUS_MIN_TIER,
 } from "../config/site";
 import {
   addCode, apiUrl, changePassword, dealProblem, health, isAuthed, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
@@ -50,12 +51,12 @@ export default function Admin() {
   const [dKind, setDKind] = useState<DealRecord["kind"]>("template");
   const [dPages, setDPages] = useState(1);
   const [dAmount, setDAmount] = useState<string>(String(CUSTOM_MIN));
-  const [dSameDay, setDSameDay] = useState(true);
+  const [dMonthlyTier, setDMonthlyTier] = useState<number | null>(null);
   const [dNotes, setDNotes] = useState("");
   const [dMsg, setDMsg] = useState("");
   const [dBusy, setDBusy] = useState(false);
   const dealAmount = dKind === "template" ? priceFor(dPages) : Number(dAmount) || 0;
-  const dealPreview = useMemo(() => commissionFor(dealAmount, dSameDay, dKind === "custom"), [dealAmount, dSameDay, dKind]);
+  const dealPreview = useMemo(() => commissionFor(dealAmount, dMonthlyTier, dKind === "custom"), [dealAmount, dMonthlyTier, dKind]);
   const dealErr = dealProblem({ business: dBusiness, kind: dKind, amount: dealAmount });
 
   const [status, setStatus] = useState<HealthStatus | null | undefined>(undefined);
@@ -94,7 +95,7 @@ export default function Admin() {
           kind: dKind,
           pages: dKind === "template" ? dPages : undefined,
           amount: dealAmount,
-          sameDay: dSameDay,
+          monthlyTier: dMonthlyTier,
           rep: sessionName(),
           notes: dNotes,
         })
@@ -105,9 +106,10 @@ export default function Admin() {
         return;
       }
       const d = r.deal; // what the server actually stored — not what we sent
-      setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} to you${d.commissionBonus ? ` (incl. ${money(d.commissionBonus)} same-day)` : ""}.`);
+      setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} to you${d.commissionBonus ? ` (incl. ${money(d.commissionBonus)} tier ${d.monthlyTier} monthly-plan bonus)` : ""}.`);
       setDBusiness("");
       setDLead("");
+      setDMonthlyTier(null);
       setDNotes("");
     } finally {
       setDBusy(false);
@@ -365,8 +367,8 @@ export default function Admin() {
               [
                 ["Custom builds", `${money(CUSTOM_MIN)} min`, "No cap. Quote what the job is worth — never under the floor."],
                 ["Your cut", pct, `Of every sale. A ${money(CUSTOM_MIN)} custom job pays you ${money(CUSTOM_MIN_COMMISSION)} minimum.`],
-                ["Same-day bonus", `+${money(SAME_DAY_BONUS)}`, "Flat, on top. Pitch it and close it the same day."],
-                ["Template builds", `${money(PAGE_PRICING[0].price)}–${money(PAGE_PRICING[PAGE_PRICING.length - 1].price)}`, `Same ${pct} + same-day bonus applies. Price is set by page count.`],
+                ["Monthly-plan bonus", `+${money(MONTHLY_PLAN_BONUS)}`, `Only when a customer signs tier ${MONTHLY_PLAN_BONUS_MIN_TIER} or tier 4 monthly. The $49 plan and tier 2 do not qualify.`],
+                ["Template builds", `${money(PAGE_PRICING[0].price)}–${money(PAGE_PRICING[PAGE_PRICING.length - 1].price)}`, `Base ${pct}; the monthly-plan bonus is separate and only applies to tiers 3–4.`],
               ] as const
             ).map(([label, big, hint]) => (
               <div key={label} className="fm-card p-5">
@@ -441,14 +443,20 @@ export default function Admin() {
                 </label>
               )}
 
-              <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-ink/80">
-                <span
-                  className={cn("grid h-5 w-5 place-items-center rounded border transition-all", dSameDay ? "border-go bg-go text-white" : "border-line bg-white")}
-                  onClick={(e) => { e.preventDefault(); setDSameDay((v) => !v); }}
+              <label className="mt-4 block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Monthly plan sold with this close</span>
+                <select
+                  className="fm-input"
+                  value={dMonthlyTier ?? ""}
+                  onChange={(e) => setDMonthlyTier(e.target.value ? Number(e.target.value) : null)}
                 >
-                  {dSameDay && <Check size={13} />}
-                </span>
-                Closed the same day I pitched it (+{money(SAME_DAY_BONUS)})
+                  <option value="">No monthly plan</option>
+                  <option value="1">Tier 1 — $49/mo plan (no bonus)</option>
+                  <option value="2">Tier 2 monthly plan (no bonus)</option>
+                  <option value="3">Tier 3 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
+                  <option value="4">Tier 4 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
+                </select>
+                <span className="mt-1 block text-[11px] text-muted">The $50 is for signing a tier 3 or tier 4 monthly customer — not for closing the same day.</span>
               </label>
 
               <textarea
@@ -470,7 +478,7 @@ export default function Admin() {
                   <span className="font-display font-bold">{money(dealPreview.base)}</span>
                 </div>
                 <div className="mt-1 flex items-baseline justify-between text-sm">
-                  <span className="text-muted">Same-day bonus</span>
+                  <span className="text-muted">Monthly-plan bonus</span>
                   <span className="font-display font-bold">{dealPreview.bonus ? `+${money(dealPreview.bonus)}` : "—"}</span>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between border-t border-ember/30 pt-2">
@@ -496,7 +504,7 @@ export default function Admin() {
                 <div className="fm-card p-5">
                   <p className="mlabel">My earnings — all time</p>
                   <p className="font-display mt-2 text-3xl font-extrabold text-ember">{money(sum(mine, "commissionTotal"))}</p>
-                  <p className="mt-1 text-xs text-muted">{mine.length} close{mine.length === 1 ? "" : "s"} · {money(sum(mine, "commissionBonus"))} in same-day bonuses</p>
+                  <p className="mt-1 text-xs text-muted">{mine.length} close{mine.length === 1 ? "" : "s"} · {money(sum(mine, "commissionBonus"))} in qualifying monthly-plan bonuses</p>
                 </div>
                 <div className="fm-card p-5">
                   <p className="mlabel">Shop — this month</p>

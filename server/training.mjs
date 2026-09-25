@@ -18,7 +18,21 @@ export function modules() {
     writeJson("training_modules.json", SEED_MODULES);
     return [...SEED_MODULES];
   }
-  return rows;
+
+  // Existing installs may have the original, incorrect same-day wording in
+  // their JSON snapshot. Refresh only those untouched policy modules; custom
+  // modules and normal staff edits remain intact.
+  const seeded = new Map(SEED_MODULES.map((m) => [m.id, m]));
+  let changed = false;
+  const migrated = rows.map((row) => {
+    const source = seeded.get(row.id);
+    const oldPolicy = /same-day bonus|walking away costs you the same-day/i.test(String(row.content || ""));
+    if (!source || !oldPolicy) return row;
+    changed = true;
+    return { ...row, content: source.content, summary: source.summary, title: source.title };
+  });
+  if (changed) writeJson("training_modules.json", migrated);
+  return migrated;
 }
 
 export function sortedModules() {
