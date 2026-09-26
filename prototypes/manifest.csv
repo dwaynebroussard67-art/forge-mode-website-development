@@ -1,0 +1,61 @@
+category,name,folder,headline,layout_variant
+Barbershop,After Hours,after-hours,A better cut after the usual hours.,0
+Barbershop,Neighborhood Cut,neighborhood-cut,Good cuts. Good conversation. Every time.,1
+Barbershop,Lineup,lineup,Come in sharp. Walk out sharper.,2
+Restaurant & Diner,Sunday Gravy,sunday-gravy,Pull up a chair. Stay awhile.,3
+Restaurant & Diner,Counter Seat,counter-seat,Coffee's hot. Breakfast is on.,0
+Restaurant & Diner,Back Porch,back-porch,Made slow. Served with heart.,1
+Salon & Beauty,The Edit,the-edit,"Your look, entirely your own.",2
+Salon & Beauty,Blush Room,blush-room,A little time just for you.,3
+Salon & Beauty,Glow Theory,glow-theory,Good skin starts here.,0
+Contractors & Trades,Built True,built-true,Work that holds up.,1
+Contractors & Trades,House Line,house-line,Make room for what matters.,2
+Contractors & Trades,Iron & Oak,iron-oak,Crafted to be kept.,3
+Auto Detail,Black Label Detail,black-label-detail,Details you can see. Protection you can feel.,0
+Auto Detail,Clean Machine,clean-machine,Get back to looking your best.,1
+Auto Detail,Mirror Finish,mirror-finish,The shine is only the beginning.,2
+Auto Repair,The Garage,the-garage,Straight answers under the hood.,3
+Auto Repair,Wrench Works,wrench-works,Find the problem. Fix it right.,0
+Auto Repair,Road Ready,road-ready,More miles. Less worry.,1
+Meat Market & Butchery,Smokehouse Row,smokehouse-row,"Fire, smoke, and a cut above.",2
+Meat Market & Butchery,The Block,the-block,Good meat has a story.,3
+Meat Market & Butchery,Saturday Market,saturday-market,Your neighborhood butcher is back.,0
+Dental & Medical,Gentle Care,gentle-care,Feel good about coming in.,1
+Dental & Medical,Clear Path,clear-path,Better care starts with clarity.,2
+Dental & Medical,Root & Remedy,root-remedy,Care that sees the whole you.,3
+Law Office,The Brief,the-brief,Clear counsel when it counts.,0
+Law Office,Hometown Counsel,hometown-counsel,A steady hand in your corner.,1
+Law Office,Northstar Legal,northstar-legal,Find your way forward.,2
+Gym & Fitness,Hard Reset,hard-reset,Show up. Put in work. Get stronger.,3
+Gym & Fitness,Local Form,local-form,Your kind of strong.,0
+Gym & Fitness,The Yard,the-yard,Train together. Go further.,1
+Bakery & Café,First Pour,first-pour,Start here. Stay a little.,2
+Bakery & Café,Butter & Crumb,butter-crumb,Made early. Gone by noon.,3
+Bakery & Café,Front Porch Coffee,front-porch-coffee,A good cup and a place to land.,0
+Lawn & Landscaping,Green Line,green-line,A better first impression starts outside.,1
+Lawn & Landscaping,Rooted,rooted,Outdoor spaces worth coming home to.,2
+Lawn & Landscaping,Yard Work,yard-work,Your weekends are yours again.,3
+Church & Ministry,Open Table,open-table,There's a place for you here.,0
+Church & Ministry,The Way Home,the-way-home,Come as you are. Grow as you go.,1
+Church & Ministry,Sunday House,sunday-house,Find your people. Find your place.,2
+Boutique & Retail,Common Thread,common-thread,Pieces you'll reach for again.,3
+Boutique & Retail,The Good Find,the-good-find,You never know what you'll love.,0
+Boutique & Retail,Mercantile No. 8,mercantile-no-8,Thoughtful goods for everyday living.,1
+Tattoo & Piercing,Blackwork,blackwork,Wear the art. Own the story.,2
+Tattoo & Piercing,Flash House,flash-house,See it. Love it. Wear it.,3
+Tattoo & Piercing,True Needle,true-needle,"Good work, done right.",0
+Pet Care & Grooming,The Good Dog,the-good-dog,Good dogs deserve a good day.,1
+Pet Care & Grooming,Paws & Polish,paws-polish,A little extra love for every coat.,2
+Pet Care & Grooming,Trail & Tail,trail-tail,Room to play. People who care.,3
+Seafood & Cajun Kitchen,Boil House,boil-house,Crack in. Dig deep. Come hungry.,0
+Seafood & Cajun Kitchen,Dockside,dockside,Fresh from the coast to your table.,1
+Seafood & Cajun Kitchen,Red Pot,red-pot,Bring the heat. Bring the family.,2
+Bar & Grill,The Taproom,the-taproom,Good food. Cold pours. Your people.,3
+Bar & Grill,Last Call,last-call,One more round. One more song.,0
+Bar & Grill,The Local,the-local,Same booth. New stories.,1
+Cleaning Services,Bright Side,bright-side,Come home to a fresh start.,2
+Cleaning Services,Turnkey Clean,turnkey-clean,Cleaned up. Ready for what's next.,3
+Cleaning Services,White Glove Crew,white-glove-crew,"Every detail, handled.",0
+Childcare & Daycare,Little Sprouts,little-sprouts,A happy place to grow.,1
+Childcare & Daycare,The Playroom,the-playroom,Big days for little people.,2
+Childcare & Daycare,Growing Room,growing-room,Little steps. Big discoveries.,3
