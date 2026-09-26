@@ -31,6 +31,33 @@ export interface Theme {
   radius: string;
   mood: string;
   popular?: boolean;
+  /** Short emotional descriptor — the positioning line ("Moody, black-and-brass, appointment-only"). */
+  vibe?: string;
+  /** Plain-language business use case — who this template is for. */
+  useCase?: string;
+  /** One-page conversion focus — shown as chips on the gallery card. */
+  conversion?: string[];
+  /** Label on the hero's primary CTA ("Book now", "Get a quote", "Order online"…). */
+  cta?: string;
+  /** 3–4 credibility markers for the trust strip under the hero. */
+  trust?: string[];
+  /** Part of the current expansion release (shows the "New" badge). */
+  isNew?: boolean;
+}
+
+/** Shape of one industry's fallback copy in the content engine.
+ *  Individual templates can override any slice of it per vibe — see
+ *  src/data/vibeCopy.ts. */
+export interface IndustryCopy {
+  taglines: string[];
+  services: { name: string; desc: string; price?: string }[];
+  faqs: { q: string; a: string }[];
+  specials: { title: string; desc: string; price?: string }[];
+  about: (name: string) => string;
+  intro: (name: string) => string;
+  team: { name: string; role: string }[];
+  news: { title: string; excerpt: string }[];
+  captions: string[];
 }
 
 export interface Service {

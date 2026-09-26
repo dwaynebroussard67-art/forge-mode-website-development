@@ -11,7 +11,7 @@ import { buildManualContent, generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
 import { apiUrl, health, saveOrder, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
-import { getTemplate, templates } from "../data/templates";
+import { getTemplate, industryList, templates } from "../data/templates";
 import { blankManualBrief, type Brief, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
 import { cn } from "../utils/cn";
 import { createManifest, embedManifestInHtml, type ProvenanceManifest } from "../lib/provenance";
@@ -533,8 +533,14 @@ export default function Builder() {
           </div>
           <div className="ml-auto flex items-center gap-3">
             <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); setManifest(null); }}>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>{t.name} — {t.industry}</option>
+              {industryList().map((ind) => (
+                <optgroup key={ind} label={ind}>
+                  {templates.filter((t) => t.industry === ind).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}{t.isNew ? " ✦ new" : ""} — {t.industry}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             <div className="flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2">

@@ -63,7 +63,7 @@ function heroHtml(t: Theme, c: SiteContent, contactHref: string): string {
     <h1>${esc(c.businessName)}</h1>
     <p class="tagline">${esc(c.tagline)}</p>
     <div class="hero-cta">
-      <a class="btn" href="${contactHref}" data-nav="contact">Get in touch</a>
+      <a class="btn" href="${contactHref}" data-nav="contact">${esc(t.cta ?? "Get in touch")}</a>
       <a class="btn ghost" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>
     </div>
   </div>
@@ -82,7 +82,9 @@ function heroLite(t: Theme, c: SiteContent, label: string): string {
 </section>`;
 }
 
-const introHtml = (c: SiteContent) => `
+const introHtml = (t: Theme, c: SiteContent) => {
+  const chips = t.trust ?? ["Locally owned", "Established & trusted", "Straight prices"];
+  return `
 <section class="sec" data-fm-sec="intro">
   <div class="wrap split">
     <div>
@@ -91,12 +93,11 @@ const introHtml = (c: SiteContent) => `
       <p class="lead">${esc(c.intro)}</p>
     </div>
     <div class="chips">
-      <span class="chip">Locally owned</span>
-      <span class="chip">Established & trusted</span>
-      <span class="chip">Straight prices</span>
+      ${chips.map((chip) => `<span class="chip">${esc(chip)}</span>`).join("")}
     </div>
   </div>
 </section>`;
+};
 
 const servicesHtml = (c: SiteContent) => sec("services", "What we do", "Services", `
   <div class="grid g3">
@@ -243,18 +244,18 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
     const p = opts.onlyPage!;
     bodyPages =
       p === "home"
-        ? `${heroHtml(t, c, contactHref)}${introHtml(c)}${single ? PAGE_ORDER.filter((x) => x !== "home").map((id) => sectionFor(id, t, c)).join("") : sectionFor("services", t, c) + sectionFor("reviews", t, c)}`
+        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${single ? PAGE_ORDER.filter((x) => x !== "home").map((id) => sectionFor(id, t, c)).join("") : sectionFor("services", t, c) + sectionFor("reviews", t, c)}`
         : `${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}`;
   } else if (single) {
     bodyPages =
       heroHtml(t, c, contactHref) +
-      introHtml(c) +
+      introHtml(t, c) +
       PAGE_ORDER.filter((x) => x !== "home").map((id) => sectionFor(id, t, c)).join("");
   } else {
     bodyPages = plan
       .map((p) =>
         p === "home"
-          ? `<div data-page="home">${heroHtml(t, c, contactHref)}${introHtml(c)}${sectionFor("services", t, c)}${sectionFor("reviews", t, c)}</div>`
+          ? `<div data-page="home">${heroHtml(t, c, contactHref)}${introHtml(t, c)}${sectionFor("services", t, c)}${sectionFor("reviews", t, c)}</div>`
           : `<div data-page="${p}" hidden>${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}</div>`
       )
       .join("\n");
