@@ -19,11 +19,56 @@ export interface ThemePalette {
   onDark: string;
 }
 
+/* ── Layout ──────────────────────────────────────────────────────────
+ * A palette and a font pair are not a template; they are a coat of paint.
+ * These are the axes that actually change what the page looks like: how the
+ * hero is built, how the nav sits, how lists of things are arranged, how
+ * sections are separated, and what order the story is told in.
+ * 5 heroes × 4 navs × 5 card styles × 3 rhythms × section order.          */
+
+/** How the top of the page is built. */
+export type HeroStyle =
+  | "fullbleed" // photo behind everything, words on top
+  | "split"     // words on one side, photo in a plate on the other
+  | "centered"  // photo behind, words centred down the middle
+  | "band"      // short dark band, photo hung on one side
+  | "type";     // no photo at all — big type plus a ticker of services
+
+/** How the navigation sits on the page. */
+export type NavStyle =
+  | "bar"      // sticky blurred bar
+  | "pill"     // floating rounded pill
+  | "topline"  // contact strip above a solid bar
+  | "rule";    // brand centred, links on a hairline beneath
+
+/** How a list of things (services, specials, team…) is arranged. */
+export type CardStyle =
+  | "grid"    // even 3-up tiles
+  | "ledger"  // numbered rows, price out to the right
+  | "stack"   // full-width cards with an accent edge
+  | "row"     // horizontal cards, marker on the left
+  | "mosaic"; // uneven spans, first item leads
+
+/** How one section is separated from the next. */
+export type Rhythm = "banded" | "plain" | "ruled";
+
+export interface ThemeLayout {
+  hero: HeroStyle;
+  nav: NavStyle;
+  cards: CardStyle;
+  rhythm: Rhythm;
+  /** Order the one-page scroll tells the story in. Subset of the section
+   *  ids; anything omitted keeps its default place at the end. */
+  order?: readonly string[];
+}
+
 export interface Theme {
   id: string;
   name: string;
   industry: string;
   image: string;
+  /** The page's structure. Omitted means the house default. */
+  layout?: ThemeLayout;
   realImage?: string;
   blurb: string;
   palette: ThemePalette;

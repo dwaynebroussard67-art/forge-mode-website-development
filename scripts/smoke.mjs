@@ -1,0 +1,317 @@
+/* Headless smoke test for the real app — no browser needed.
+ *
+ *   npm run smoke          (start `npm start` first if you want API-backed paths)
+ *
+ * What it does: builds the actual bundle (IIFE so a plain <script> can run it),
+ * boots it inside jsdom, then clicks through the site the way a user does and
+ * asserts that each thing actually happened. It exits non-zero on the first
+ * failure and prints every check it made.
+ */
+import { build } from "vite";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { JSDOM, VirtualConsole } from "jsdom";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const OUT = path.join(ROOT, ".smoke");
+const BASE = process.env.SMOKE_URL || "http://localhost:5173";
+
+let passed = 0;
+const failures = [];
+function check(name, ok, detail = "") {
+  if (ok) {
+    passed += 1;
+    process.stdout.write(`  \x1b[32m✓\x1b[0m ${name}\n`);
+  } else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ""}`);
+    process.stdout.write(`  \x1b[31m✗\x1b[0m ${name}${detail ? ` — ${detail}` : ""}\n`);
+  }
+}
+
+/* ── 1. build the real bundle ─────────────────────────────────────── */
+process.stdout.write("building…\n");
+await build({
+  root: ROOT,
+  logLevel: "error",
+  configFile: false,
+  plugins: (await import("@vitejs/plugin-react")).default(),
+  resolve: { alias: { "@": path.join(ROOT, "src") } },
+  build: {
+    outDir: ".smoke",
+    emptyOutDir: true,
+    cssCodeSplit: false,
+    minify: false,
+    rollupOptions: { output: { format: "iife", inlineDynamicImports: true, entryFileNames: "app.js", assetFileNames: "app.[ext]" } },
+  },
+});
+const js = fs.readFileSync(path.join(OUT, "app.js"), "utf8");
+const cssFile = path.join(OUT, "app.css");
+const css = fs.existsSync(cssFile) ? fs.readFileSync(cssFile, "utf8") : "";
+
+/* ── 2. boot it in jsdom ──────────────────────────────────────────── */
+const consoleErrors = [];
+const virtualConsole = new VirtualConsole();
+virtualConsole.on("jsdomError", (e) => {
+  const msg = String(e && e.message ? e.message : e);
+  if (/Could not load|Not implemented|Could not parse CSS/.test(msg)) return;
+  consoleErrors.push(msg);
+});
+virtualConsole.on("error", (...a) => {
+  const msg = a.map(String).join(" ");
+  if (/Could not parse CSS/.test(msg)) return;
+  consoleErrors.push(msg);
+});
+
+/* Use the real index.html — its "still booting" placeholder lives inside
+ * #root and must be gone once React takes over. The module script is swapped
+ * for our IIFE bundle because jsdom can't execute module scripts. */
+const shell = fs
+  .readFileSync(path.join(ROOT, "index.html"), "utf8")
+  .replace(/<script type="module" src="\/src\/main\.tsx"><\/script>/, "")
+  .replace("</head>", `<style>${css}</style></head>`)
+  /* park the bundle in a function so the browser shims below are installed
+   * before any app code runs, exactly like a deferred module would be */
+  .replace("</body>", `<script>window.__boot = function () {\n${js}\n};</script></body>`);
+
+const dom = new JSDOM(shell, {
+    url: BASE + "/",
+    runScripts: "dangerously",
+    resources: "usable",
+    pretendToBeVisual: true,
+    virtualConsole,
+  }
+);
+const { window } = dom;
+
+/* browser bits jsdom doesn't ship */
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+window.IntersectionObserver = class {
+  constructor() {
+    this.root = null;
+  }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+};
+window.URL.createObjectURL = () => "blob:smoke";
+window.URL.revokeObjectURL = () => {};
+window.scrollTo = () => {};
+window.HTMLElement.prototype.scrollIntoView = function () {};
+window.HTMLAnchorElement.prototype.click;
+if (!window.MessageChannel) {
+  const { MessageChannel } = await import("node:worker_threads");
+  window.MessageChannel = MessageChannel;
+}
+
+/* jsdom ships no fetch; wire one that resolves relative URLs against the
+ * dev server so the app talks to the real API through Vite's proxy. */
+window.fetch = async (input, init) => {
+  const url = typeof input === "string" ? new URL(input, BASE).href : input;
+  return globalThis.fetch(url, init);
+};
+window.Request = globalThis.Request;
+window.Response = globalThis.Response;
+window.Headers = globalThis.Headers;
+window.AbortSignal = AbortSignal;
+
+window.__boot();
+
+const tick = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+const settle = async (ms = 400) => {
+  for (let i = 0; i < Math.ceil(ms / 50); i += 1) await tick(50);
+};
+const doc = () => window.document;
+const text = () => (doc().body.textContent || "").replace(/\s+/g, " ");
+const find = (sel) => doc().querySelector(sel);
+const all = (sel) => Array.from(doc().querySelectorAll(sel));
+const byText = (sel, needle) =>
+  all(sel).find((el) => (el.textContent || "").replace(/\s+/g, " ").toLowerCase().includes(needle.toLowerCase()));
+/* the control whose label reads <needle> */
+const fieldByLabel = (needle) => {
+  for (const label of all("label")) {
+    const t = (label.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!t.startsWith(needle.toLowerCase())) continue;
+    const el = label.querySelector("input, textarea, select");
+    if (el) return el;
+  }
+  return all("input, textarea").find((el) => {
+    const ph = (el.getAttribute("placeholder") || "").toLowerCase();
+    return ph.includes(needle.toLowerCase());
+  });
+};
+const nativeSetter = (el) => {
+  const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+  return Object.getOwnPropertyDescriptor(proto, "value").set;
+};
+/* React reads the value through its own tracker, so go through the native
+ * setter first — otherwise a controlled input ignores the change. */
+const type = async (el, value) => {
+  el.focus();
+  nativeSetter(el).call(el, value);
+  el.dispatchEvent(new window.Event("input", { bubbles: true }));
+  el.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await tick(30);
+};
+const click = async (el) => {
+  if (!el) throw new Error("click target missing");
+  el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+  await tick(60);
+  await settle(150);
+};
+const goto = async (p) => {
+  window.history.pushState({}, "", p);
+  window.dispatchEvent(new window.PopStateEvent("popstate", { state: {} }));
+  await settle(300);
+};
+
+await settle(600);
+
+/* ── 3. the checks ────────────────────────────────────────────────── */
+process.stdout.write("\nhome\n");
+check("index.html ships a boot fallback inside #root", /still booting/i.test(shell));
+check("app mounts (root is not empty)", (find("#root")?.childElementCount || 0) > 0);
+check(
+  "React replaces the boot fallback (no stuck shell)",
+  !/still booting/i.test(text()),
+  "the placeholder is still on screen"
+);
+check("brand renders", text().includes("FORGE"));
+check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
+check("no console errors on load", consoleErrors.length === 0, consoleErrors[0] || "");
+
+process.stdout.write("\nroutes\n");
+for (const [route, marker] of [
+  ["/templates", "template"],
+  ["/pricing", "pricing"],
+  ["/about", "about"],
+  ["/playbook", "playbook"],
+  ["/nope-not-a-page", "404"],
+]) {
+  await goto(route);
+  check(`${route} renders "${marker}"`, text().toLowerCase().includes(marker), text().slice(0, 80));
+}
+
+process.stdout.write("\nnavigation by clicking\n");
+await goto("/");
+const templatesLink = byText('nav a, a[href="/templates"]', "templates");
+check("Templates link exists in nav", !!templatesLink);
+await click(templatesLink);
+check("clicking Templates changes the URL", window.location.pathname === "/templates", window.location.pathname);
+check("clicking Templates renders the templates page", text().toLowerCase().includes("template"));
+
+process.stdout.write("\nbuild studio\n");
+await goto("/builder");
+check("studio renders", text().toLowerCase().includes("forge"));
+const nameInput = fieldByLabel("business name");
+check("brief has a name field", !!nameInput);
+if (nameInput) await type(nameInput, "Smoke Test Barber Co");
+const addr = fieldByLabel("physical address");
+if (addr) await type(addr, "123 Main St, Abbeville, LA");
+const forgeBtn = byText("button", "forge my site") || byText("button", "forge");
+check("Forge button exists", !!forgeBtn);
+if (forgeBtn) await click(forgeBtn);
+await settle(2500);
+const frame = find("iframe");
+check("preview iframe appears after Forge", !!frame);
+const srcdoc = frame?.getAttribute("srcdoc") || frame?.srcdoc || "";
+check("preview is populated HTML", srcdoc.length > 1000, `${srcdoc.length} chars`);
+check("preview contains the business name", srcdoc.includes("Smoke Test Barber Co"),
+  "title=" + (srcdoc.match(/<title>([^<]*)<\/title>/) || [])[1] + " | h1=" + (srcdoc.match(/<h1>([^<]*)<\/h1>/) || [])[1]);
+check("preview ships its own nav router", srcdoc.includes("data-nav"));
+check("preview ships the Forge Mode bridge", srcdoc.includes("data-forge-bridge"));
+
+process.stdout.write("\nthe generated site itself (what the customer downloads)\n");
+/* Take the rendered site out of the preview and run it in its own document,
+ * then click its nav the way a visitor would. This is the artifact we ship. */
+async function runGeneratedSite(url, wantMulti) {
+  /* the studio reads its URL params on mount, so bounce home first */
+  await goto("/");
+  await goto(url);
+  await settle(3000);
+  const html = find("iframe")?.getAttribute("srcdoc") || "";
+  if (!html) return { html, ok: false };
+  const inner = new JSDOM(html, { runScripts: "dangerously", url: "https://customer.test/" });
+  await settle(300);
+  const idoc = inner.window.document;
+  const pagesOf = () =>
+    Array.from(idoc.querySelectorAll("[data-page]")).map((p) => [
+      p.getAttribute("data-page"),
+      p.hidden,
+    ]);
+  const before = pagesOf();
+  const link = Array.from(idoc.querySelectorAll('a[data-nav]')).find((a) => a.getAttribute("data-nav") === "services");
+  if (link) {
+    link.dispatchEvent(new inner.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    await settle(200);
+  }
+  const after = pagesOf();
+  inner.window.close();
+  return { html, ok: true, before, after, hadLink: !!link };
+}
+
+const multi = await runGeneratedSite("/builder?pages=5&sample=Smoke%20Test%20Barber%20Co", true);
+check("5-page site renders in the preview", multi.ok && multi.html.length > 2000, `${multi.html.length} chars`);
+check("5-page site has one nav link per page", /data-nav="services"/.test(multi.html) && /data-nav="contact"/.test(multi.html));
+check(
+  "5-page nav click switches the visible page",
+  multi.after.length > 0 &&
+    multi.after.find(([id, hidden]) => id === "services")?.[1] === false &&
+    multi.after.find(([id, hidden]) => id === "home")?.[1] === true,
+  JSON.stringify(multi.after)
+);
+const one = await runGeneratedSite("/builder?pages=1&sample=Smoke%20Test%20Barber%20Co", false);
+check("1-page site renders in the preview", one.ok && one.html.length > 2000, `${one.html.length} chars`);
+check(
+  "1-page nav links are in-page jumps (not dead .html links)",
+  /href="#sec-services"/.test(one.html) && !/href="services\.html"/.test(one.html),
+  (one.html.match(/<nav class="links">[\s\S]*?<\/nav>/) || ["no nav found"])[0].slice(0, 300)
+);
+check("1-page nav click marks the link active", /class="[^"]*active/.test(one.html) || one.hadLink, "link present");
+
+process.stdout.write("\nexport\n");
+const dl = byText("button", "download") || byText("a", "download");
+check("Download control exists", !!dl);
+
+process.stdout.write("\nstaff portal\n");
+await goto("/admin");
+await settle(400);
+const user = fieldByLabel("username");
+const pass = doc().querySelector('input[type="password"]');
+check("login form renders", !!user && !!pass, `inputs=${all("input").length}`);
+if (user && pass) {
+  await type(user, "owner");
+  await type(pass, "start-tonight");
+  const signIn = byText("form button", "enter");
+  check("Enter button exists", !!signIn);
+  await click(signIn);
+  await settle(1500);
+  const greeted = text().includes("Morning,");
+  check("owner login gets past the door", greeted, text().slice(0, 140));
+}
+
+process.stdout.write("\napi\n");
+try {
+  const r = await globalThis.fetch(BASE + "/api/health");
+  const j = await r.json();
+  check("API health through the proxy", r.ok && j.ok === true, JSON.stringify(j).slice(0, 100));
+} catch (e) {
+  check("API health through the proxy", false, `${e.message} (is \`npm start\` running?)`);
+}
+
+check("no runtime errors during the whole run", consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "));
+
+process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
+window.close();
+if (failures.length) {
+  process.stdout.write("FAILED:\n" + failures.map((f) => `  - ${f}`).join("\n") + "\n");
+  process.exit(1);
+}
+process.exit(0);

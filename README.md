@@ -49,7 +49,12 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Research ingest** — paste the business's research intel, it reads it and fills the brief boxes (auto-picks the template); wired into the Build Studio, Tonight's targets and the queue's "Build in Studio" | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
 | Template themes (20 industries) | `src/data/templates.ts` |
+| **Layout system** — every theme declares a hero, nav, card arrangement, section rhythm and section order; the renderer branches on it, so two templates in one industry are different websites, not one website in two colours | `src/lib/types.ts` (`ThemeLayout`), `src/lib/renderSite.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
+| Variety guard — renders every template and fails if two in the same industry share a DOM shape | `scripts/auditVariety.mjs` (`npm run audit:variety`) |
+| Side-by-side preview of every rendered template | `scripts/previewVariety.mjs` (`npm run preview:variety`) |
+| Headless click-through of the real bundle in jsdom | `scripts/smoke.mjs` (`npm run smoke`) |
+| 60 static one-page prototypes (4 layout variants, no build step) | `prototypes/` |
 | Offline population engine (fallback when no local model) | `src/lib/contentEngine.ts` |
 | Forge Mode DOM editor (click-to-edit anything in the preview, edits bake into export) | `Builder.tsx` + bridge in `renderSite.ts` |
 | Staff portal — pipeline, deals & pay, orders, codes | `src/pages/Admin.tsx` |
@@ -82,6 +87,31 @@ Everything degrades gracefully without them (offline content engine, demo orders
   $199. Not marked patent-pending; hold notes in `docs/PATENT_DRAFT.md`.
 - **The three boxes.** The playbook and portal enforce the target profile:
   privately owned, 5+ years established, little/no web presence.
+
+## What counts as a different template
+
+A palette and a font pair are not a template. If two entries in the gallery
+render the same DOM, a prospect clicking through them is looking at the same
+website twice — and will say so.
+
+Every theme therefore declares a `layout` on five axes:
+
+| Axis | Options |
+| ---- | ------- |
+| `hero` | `fullbleed` · `split` · `centered` · `band` · `type` |
+| `nav` | `bar` · `pill` · `topline` · `rule` |
+| `cards` | `grid` · `ledger` · `stack` · `row` · `mosaic` |
+| `rhythm` | `banded` · `plain` · `ruled` |
+| `order` | the order the one-page scroll tells the story in |
+
+`npm run audit:variety` renders all of them and fails the build if any two
+templates in the same industry produce the same DOM shape. `npm run
+preview:variety` renders them all to `dist/variety/` with an index that puts
+each industry's templates side by side, so a clone shows up as two identical
+columns.
+
+A new template is not finished until it differs from its siblings on
+**layout, copy and photography** — not just name and colour.
 
 ## Staff logins (demo)
 

@@ -1,10 +1,17 @@
-import type { SiteContent, Theme } from "./types";
+import type { SiteContent, Theme, ThemeLayout } from "./types";
+import type { CardStyle, HeroStyle, NavStyle, Rhythm } from "./types";
 
 /* Renders a complete, standalone website from a theme + content.
  *  - 1 page  → long-scroll single page
  *  - 2–10    → hash-routed multi-page plan
  *  - onlyPage (internal) → one physical .html file for zip export
- *  - edit:true → injects the Forge Mode selection bridge            */
+ *  - edit:true → injects the Forge Mode selection bridge
+ *
+ * The theme carries a `layout` (hero / nav / cards / rhythm / order). That
+ * is what makes two templates in the same industry look like different
+ * websites instead of the same website in a different colour — a palette
+ * swap leaves the DOM identical, and identical DOMs are what a prospect
+ * notices when they click through five of them. */
 
 export interface RenderOpts {
   pageCount: number;
@@ -18,16 +25,56 @@ export const PAGE_ORDER = [
 ] as const;
 export type PageId = (typeof PAGE_ORDER)[number];
 
+/** Everything after the hero, in the order the house tells the story. */
+export const SECTION_ORDER = PAGE_ORDER.filter((p) => p !== "home");
+
 export const LABEL: Record<PageId, string> = {
   home: "Home", services: "Services", about: "About", gallery: "Gallery",
   reviews: "Reviews", specials: "Specials", faq: "FAQ", team: "Team",
   news: "News", contact: "Contact",
 };
 
-export function planPages(pageCount: number): PageId[] {
+const DEFAULT_LAYOUT: Required<ThemeLayout> = {
+  hero: "fullbleed",
+  nav: "bar",
+  cards: "grid",
+  rhythm: "banded",
+  order: SECTION_ORDER,
+};
+
+/** A theme with no layout gets the house default; a theme with a partial
+ *  one gets the missing axes filled in, so a template can declare just the
+ *  hero it wants and inherit the rest. */
+export function layoutOf(t: Theme): Required<ThemeLayout> {
+  const l = t.layout;
+  if (!l) return DEFAULT_LAYOUT;
+  const order = l.order?.length
+    ? orderedSections(l.order)
+    : DEFAULT_LAYOUT.order;
+  return {
+    hero: l.hero ?? DEFAULT_LAYOUT.hero,
+    nav: l.nav ?? DEFAULT_LAYOUT.nav,
+    cards: l.cards ?? DEFAULT_LAYOUT.cards,
+    rhythm: l.rhythm ?? DEFAULT_LAYOUT.rhythm,
+    order,
+  };
+}
+
+/** Put the ids named in `order` first (in that order), then the rest in
+ *  house order. Unknown ids are ignored, so a typo can't drop a section. */
+function orderedSections(order: readonly string[]): PageId[] {
+  const wanted = order.filter((id): id is PageId =>
+    (SECTION_ORDER as readonly string[]).includes(id)
+  );
+  const rest = SECTION_ORDER.filter((id) => !wanted.includes(id));
+  return [...wanted, ...rest];
+}
+
+export function planPages(pageCount: number, order?: readonly string[]): PageId[] {
   const n = Math.min(Math.max(pageCount, 1), 10);
   if (n === 1) return ["home"];
-  const head = PAGE_ORDER.filter((p) => p !== "contact").slice(0, n - 1);
+  const seq = order?.length ? orderedSections(order) : SECTION_ORDER;
+  const head = seq.filter((p) => p !== "contact").slice(0, n - 1);
   return [...head, "contact"];
 }
 
@@ -53,26 +100,106 @@ const sec = (id: string, title: string, kicker: string, inner: string) => `
   </div>
 </section>`;
 
-function heroHtml(t: Theme, c: SiteContent, contactHref: string): string {
-  return `
-<section class="hero" id="sec-home" data-fm-sec="hero">
+/* ── heroes ───────────────────────────────────────────────────────── */
+
+const heroCta = (t: Theme, c: SiteContent, contactHref: string) => `
+    <div class="hero-cta">
+      <a class="btn" href="${contactHref}" data-nav="contact">${esc(t.cta ?? "Get in touch")}</a>
+      <a class="btn ghost" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>
+    </div>`;
+
+/** Photo behind everything, words on top. The house original. */
+const heroFullbleed = (t: Theme, c: SiteContent, contactHref: string) => `
+<section class="hero fullbleed" id="sec-home" data-fm-sec="hero">
   <div class="hero-bg" style="background-image:url('${t.image}')"></div>
   <div class="hero-veil"></div>
   <div class="wrap hero-in">
     <p class="kicker on-dark">${esc(c.industry)} — ${esc(town(c))}</p>
     <h1>${esc(c.businessName)}</h1>
     <p class="tagline">${esc(c.tagline)}</p>
-    <div class="hero-cta">
-      <a class="btn" href="${contactHref}" data-nav="contact">${esc(t.cta ?? "Get in touch")}</a>
-      <a class="btn ghost" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>
+    ${heroCta(t, c, contactHref)}
+  </div>
+</section>`;
+
+/** Words on one side, the photo hung in a plate on the other. Reads
+ *  editorial rather than billboard. */
+const heroSplit = (t: Theme, c: SiteContent, contactHref: string) => `
+<section class="hero split" id="sec-home" data-fm-sec="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="kicker">${esc(c.industry)} — ${esc(town(c))}</p>
+      <h1>${esc(c.businessName)}</h1>
+      <p class="tagline">${esc(c.tagline)}</p>
+      ${heroCta(t, c, contactHref)}
+    </div>
+    <figure class="hero-plate">
+      <img src="${t.image}" alt="${esc(c.businessName)}">
+    </figure>
+  </div>
+</section>`;
+
+/** Photo behind, words centred down the middle. Formal, symmetrical. */
+const heroCentered = (t: Theme, c: SiteContent, contactHref: string) => `
+<section class="hero centered" id="sec-home" data-fm-sec="hero">
+  <div class="hero-bg" style="background-image:url('${t.image}')"></div>
+  <div class="hero-veil"></div>
+  <div class="wrap hero-in">
+    <p class="kicker on-dark">${esc(c.industry)}</p>
+    <h1>${esc(c.businessName)}</h1>
+    <p class="tagline mid">${esc(c.tagline)}</p>
+    <p class="hero-town">${esc(town(c))}</p>
+    ${heroCta(t, c, contactHref)}
+  </div>
+</section>`;
+
+/** A short dark band with the photo hung off to one side. Compact —
+ *  gets to the content faster than a full-screen opener. */
+const heroBand = (t: Theme, c: SiteContent, contactHref: string) => `
+<section class="hero band" id="sec-home" data-fm-sec="hero">
+  <div class="wrap band-in">
+    <div class="band-copy">
+      <p class="kicker on-dark">${esc(c.industry)} — ${esc(town(c))}</p>
+      <h1>${esc(c.businessName)}</h1>
+      <p class="tagline">${esc(c.tagline)}</p>
+      ${heroCta(t, c, contactHref)}
+    </div>
+    <div class="band-shot" style="background-image:url('${t.image}')"></div>
+  </div>
+</section>`;
+
+/** No photo at all — the name set huge, with the services running past
+ *  underneath. For businesses whose work is the words, not the storefront. */
+const heroType = (t: Theme, c: SiteContent, contactHref: string) => `
+<section class="hero type" id="sec-home" data-fm-sec="hero">
+  <div class="wrap hero-in">
+    <p class="kicker">${esc(c.industry)} — ${esc(town(c))}</p>
+    <h1 class="display-xl">${esc(c.businessName)}</h1>
+    <p class="tagline">${esc(c.tagline)}</p>
+    ${heroCta(t, c, contactHref)}
+  </div>
+  <div class="ticker">
+    <div class="ticker-run">
+      ${c.services.map((s) => `<span>${esc(s.name)}</span>`).join('<i aria-hidden="true">◆</i>')}
     </div>
   </div>
 </section>`;
+
+const HEROES: Record<HeroStyle, (t: Theme, c: SiteContent, href: string) => string> = {
+  fullbleed: heroFullbleed,
+  split: heroSplit,
+  centered: heroCentered,
+  band: heroBand,
+  type: heroType,
+};
+
+function heroHtml(t: Theme, c: SiteContent, contactHref: string): string {
+  return HEROES[layoutOf(t).hero](t, c, contactHref);
 }
 
 function heroLite(t: Theme, c: SiteContent, label: string): string {
+  const style = layoutOf(t).hero;
   return `
-<section class="hero lite" data-fm-sec="hero">
+<section class="hero lite ${style}" data-fm-sec="hero">
   <div class="hero-bg" style="background-image:url('${t.image}')"></div>
   <div class="hero-veil"></div>
   <div class="wrap hero-in">
@@ -99,24 +226,117 @@ const introHtml = (t: Theme, c: SiteContent) => {
 </section>`;
 };
 
-const servicesHtml = (c: SiteContent) => sec("services", "What we do", "Services", `
+/* ── list arrangements ────────────────────────────────────────────── */
+
+/** Services / specials: five genuinely different ways to set the same
+ *  list. `cards` comes from the theme, so two templates in one industry
+ *  can price the same work and still not look alike. */
+function offerList(
+  raw: { name?: string; title?: string; desc: string; price?: string }[],
+  cards: CardStyle,
+  accentClass: string
+): string {
+  /* Services call it `name`, specials call it `title` — same list shape,
+   * two vocabularies. Normalise once here rather than forking the markup. */
+  const items = raw.map((s) => ({ name: s.name ?? s.title ?? "", desc: s.desc, price: s.price }));
+  switch (cards) {
+    case "ledger":
+      return `
+  <ol class="ledger">
+    ${items.map((s, i) => `
+      <li class="ledger-row">
+        <span class="ledger-n">${String(i + 1).padStart(2, "0")}</span>
+        <div class="ledger-main">
+          <h3>${esc(s.name)}</h3>
+          <p>${esc(s.desc)}</p>
+        </div>
+        ${s.price ? `<span class="ledger-price">${esc(s.price)}</span>` : ""}
+      </li>`).join("")}
+  </ol>`;
+    case "stack":
+      return `
+  <div class="stack">
+    ${items.map((s) => `
+      <article class="card stack-card">
+        <h3>${esc(s.name)}</h3>
+        <p>${esc(s.desc)}</p>
+        ${s.price ? `<span class="price">${esc(s.price)}</span>` : ""}
+      </article>`).join("")}
+  </div>`;
+    case "row":
+      return `
+  <div class="rows">
+    ${items.map((s) => `
+      <article class="card row-card">
+        <span class="row-mark" aria-hidden="true"></span>
+        <div class="row-main">
+          <h3>${esc(s.name)}</h3>
+          <p>${esc(s.desc)}</p>
+        </div>
+        ${s.price ? `<span class="price">${esc(s.price)}</span>` : ""}
+      </article>`).join("")}
+  </div>`;
+    case "mosaic":
+      return `
+  <div class="mosaic">
+    ${items.map((s, i) => `
+      <article class="card mosaic-cell ${i === 0 ? "lead" : ""} ${accentClass}">
+        <h3>${esc(s.name)}</h3>
+        <p>${esc(s.desc)}</p>
+        ${s.price ? `<span class="price">${esc(s.price)}</span>` : ""}
+      </article>`).join("")}
+  </div>`;
+    default:
+      return `
   <div class="grid g3">
-    ${c.services.map((s) => `
-      <div class="card">
+    ${items.map((s) => `
+      <div class="card ${accentClass}">
         <h3>${esc(s.name)}</h3>
         <p>${esc(s.desc)}</p>
         ${s.price ? `<span class="price">${esc(s.price)}</span>` : ""}
       </div>`).join("")}
-  </div>`);
+  </div>`;
+  }
+}
 
-const galleryHtml = (c: SiteContent) => sec("gallery", "The work", "Gallery", `
+const servicesHtml = (c: SiteContent, cards: CardStyle) =>
+  sec("services", "What we do", "Services", offerList(c.services, cards, ""));
+
+const specialsHtml = (c: SiteContent, cards: CardStyle) =>
+  sec("specials", "Specials & offers", "This month", offerList(c.specials, cards, "accent-edge"));
+
+/** Gallery: mosaic and ledger don't suit photographs, so those fall to
+ *  the two arrangements that do. */
+function galleryHtml(c: SiteContent, cards: CardStyle): string {
+  const inner =
+    cards === "mosaic"
+      ? `
+  <div class="mosaic shots">
+    ${c.gallery.map((g, i) => `
+      <figure class="shot ${i === 0 ? "lead" : ""}">
+        <img src="${g.src}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
+        <figcaption>${esc(g.caption)}</figcaption>
+      </figure>`).join("")}
+  </div>`
+      : cards === "row"
+        ? `
+  <div class="rows shots">
+    ${c.gallery.map((g) => `
+      <figure class="shot wide">
+        <img src="${g.src}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
+        <figcaption>${esc(g.caption)}</figcaption>
+      </figure>`).join("")}
+  </div>`
+        : `
   <div class="grid g3">
     ${c.gallery.map((g) => `
       <figure class="shot">
         <img src="${g.src}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
         <figcaption>${esc(g.caption)}</figcaption>
       </figure>`).join("")}
-  </div>`);
+  </div>`;
+  return sec("gallery", "The work", "Gallery", inner);
+}
 
 const aboutHtml = (c: SiteContent) => sec("about", "About us", "Our story", `
   <div class="split">
@@ -132,7 +352,19 @@ const aboutHtml = (c: SiteContent) => sec("about", "About us", "Our story", `
     </div>
   </div>`);
 
-const reviewsHtml = (c: SiteContent) => sec("reviews", "Word of mouth", "Reviews", `
+function reviewsHtml(c: SiteContent, cards: CardStyle): string {
+  const inner =
+    cards === "ledger" || cards === "stack"
+      ? `
+  <div class="stack">
+    ${c.testimonials.map((r) => `
+      <blockquote class="card review stack-card">
+        <span class="st">${stars(r.stars)}</span>
+        <p>${esc(r.text)}</p>
+        <footer>— ${esc(r.name)}</footer>
+      </blockquote>`).join("")}
+  </div>`
+      : `
   <div class="grid g3">
     ${c.testimonials.map((r) => `
       <blockquote class="card review">
@@ -140,17 +372,9 @@ const reviewsHtml = (c: SiteContent) => sec("reviews", "Word of mouth", "Reviews
         <p>${esc(r.text)}</p>
         <footer>— ${esc(r.name)}</footer>
       </blockquote>`).join("")}
-  </div>`);
-
-const specialsHtml = (c: SiteContent) => sec("specials", "Specials & offers", "This month", `
-  <div class="grid g3">
-    ${c.specials.map((s) => `
-      <div class="card accent-edge">
-        <h3>${esc(s.title)}</h3>
-        <p>${esc(s.desc)}</p>
-        ${s.price ? `<span class="price">${esc(s.price)}</span>` : ""}
-      </div>`).join("")}
-  </div>`);
+  </div>`;
+  return sec("reviews", "Word of mouth", "Reviews", inner);
+}
 
 const faqHtml = (c: SiteContent) => sec("faq", "Questions, answered", "FAQ", `
   <div class="faqs">
@@ -161,7 +385,21 @@ const faqHtml = (c: SiteContent) => sec("faq", "Questions, answered", "FAQ", `
       </details>`).join("")}
   </div>`);
 
-const teamHtml = (c: SiteContent) => sec("team", "The people", "Team", `
+function teamHtml(c: SiteContent, cards: CardStyle): string {
+  const inner =
+    cards === "row" || cards === "ledger"
+      ? `
+  <div class="rows">
+    ${c.team.map((m) => `
+      <article class="card row-card">
+        <span class="avatar">${esc(m.name.slice(0, 1))}</span>
+        <div class="row-main">
+          <h3>${esc(m.name)}</h3>
+          <p class="muted">${esc(m.role)}</p>
+        </div>
+      </article>`).join("")}
+  </div>`
+      : `
   <div class="grid g3">
     ${c.team.map((m) => `
       <div class="card center">
@@ -169,7 +407,9 @@ const teamHtml = (c: SiteContent) => sec("team", "The people", "Team", `
         <h3>${esc(m.name)}</h3>
         <p class="muted">${esc(m.role)}</p>
       </div>`).join("")}
-  </div>`);
+  </div>`;
+  return sec("team", "The people", "Team", inner);
+}
 
 const newsHtml = (c: SiteContent) => sec("news", "News & notes", "Happening now", `
   <div class="grid g2">
@@ -201,25 +441,70 @@ const contactHtml = (c: SiteContent) => sec("contact", "Come see us", "Contact",
     </form>
   </div>`);
 
-function sectionFor(id: PageId, _t: Theme, c: SiteContent): string {
+function sectionFor(id: PageId, t: Theme, c: SiteContent): string {
+  const { cards } = layoutOf(t);
   switch (id) {
     case "home": return "";
-    case "services": return servicesHtml(c);
+    case "services": return servicesHtml(c, cards);
     case "about": return aboutHtml(c);
-    case "gallery": return galleryHtml(c);
-    case "reviews": return reviewsHtml(c);
-    case "specials": return specialsHtml(c);
+    case "gallery": return galleryHtml(c, cards);
+    case "reviews": return reviewsHtml(c, cards);
+    case "specials": return specialsHtml(c, cards);
     case "faq": return faqHtml(c);
-    case "team": return teamHtml(c);
+    case "team": return teamHtml(c, cards);
     case "news": return newsHtml(c);
     case "contact": return contactHtml(c);
   }
 }
 
+/* ── navigation ───────────────────────────────────────────────────── */
+
+const NAVS: Record<NavStyle, (p: {
+  brand: string; brandHref: string; links: string; phone: string; address: string;
+}) => string> = {
+  bar: ({ brand, brandHref, links, phone }) => `
+<header class="top nav-bar">
+  <div class="wrap nav">
+    <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
+    <nav class="links">${links}</nav>
+    <a class="btn small" href="tel:${phone}">${phone}</a>
+  </div>
+</header>`,
+  pill: ({ brand, brandHref, links, phone }) => `
+<header class="top nav-pill">
+  <div class="wrap nav">
+    <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
+    <nav class="links pillbox">${links}</nav>
+    <a class="btn small" href="tel:${phone}">${phone}</a>
+  </div>
+</header>`,
+  topline: ({ brand, brandHref, links, phone, address }) => `
+<header class="top nav-topline">
+  <div class="wrap topline">
+    <span>${address}</span>
+    <a href="tel:${phone}">${phone}</a>
+  </div>
+  <div class="wrap nav">
+    <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
+    <nav class="links">${links}</nav>
+    <a class="btn small" href="tel:${phone}">Call</a>
+  </div>
+</header>`,
+  rule: ({ brand, brandHref, links, phone }) => `
+<header class="top nav-rule">
+  <div class="wrap nav stacked-nav">
+    <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
+    <nav class="links">${links}</nav>
+    <a class="btn small" href="tel:${phone}">${phone}</a>
+  </div>
+</header>`,
+};
+
 /* ── assemble ─────────────────────────────────────────────────────── */
 
 export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
-  const plan = planPages(opts.pageCount);
+  const layout = layoutOf(t);
+  const plan = planPages(opts.pageCount, layout.order);
   const single = plan.length === 1;
   const physical = !!opts.onlyPage; // one .html file per page (zip export)
 
@@ -239,18 +524,22 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
 
   const navLinks = navIds.map((p) => `<a href="${hrefFor(p)}" data-nav="${p}">${LABEL[p]}</a>`).join("");
 
+  /* The one-page scroll tells the story in the theme's order, not the
+   * house order — a diner leads with the menu, a law office with the story. */
+  const scrollSections = single ? orderedSections(layout.order) : SECTION_ORDER;
+
   let bodyPages: string;
   if (physical) {
     const p = opts.onlyPage!;
     bodyPages =
       p === "home"
-        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${single ? PAGE_ORDER.filter((x) => x !== "home").map((id) => sectionFor(id, t, c)).join("") : sectionFor("services", t, c) + sectionFor("reviews", t, c)}`
+        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${single ? scrollSections.map((id) => sectionFor(id, t, c)).join("") : sectionFor("services", t, c) + sectionFor("reviews", t, c)}`
         : `${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}`;
   } else if (single) {
     bodyPages =
       heroHtml(t, c, contactHref) +
       introHtml(t, c) +
-      PAGE_ORDER.filter((x) => x !== "home").map((id) => sectionFor(id, t, c)).join("");
+      scrollSections.map((id) => sectionFor(id, t, c)).join("");
   } else {
     bodyPages = plan
       .map((p) =>
@@ -260,6 +549,14 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
       )
       .join("\n");
   }
+
+  const header = NAVS[layout.nav]({
+    brand: esc(c.businessName),
+    brandHref: physical && !single ? "index.html" : single ? "#sec-home" : "#home",
+    links: navLinks,
+    phone: esc(c.phone),
+    address: esc(c.address),
+  });
 
   return `<!doctype html>
 <html lang="en">
@@ -273,14 +570,8 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
 <link href="https://fonts.googleapis.com/css2?family=${fam(t.fonts.display)}:wght@500;600;700;800&family=${fam(t.fonts.body)}:wght@400;500;600&display=swap" rel="stylesheet">
 <style>${css(t)}</style>
 </head>
-<body>
-<header class="top">
-  <div class="wrap nav">
-    <a class="brand" href="${physical && !single ? "index.html" : single ? "#sec-home" : "#home"}" data-nav="home">${esc(c.businessName)}</a>
-    <nav class="links">${navLinks}</nav>
-    <a class="btn small" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>
-  </div>
-</header>
+<body class="r-${layout.rhythm} hero-${layout.hero} nav-${layout.nav} cards-${layout.cards}">
+${header}
 <main>
 ${bodyPages}
 </main>
@@ -320,14 +611,14 @@ function routerJs(): string {
       a.classList.toggle('active',a.getAttribute('data-nav')===id);
     });
   }
-  function fromHash(){var h=(location.hash||'').replace(/^#/,'').replace(/^sec-/,'');return h||'home';}
+  function fromHash(){var h=(location.hash||'').replace(/^#/,'').replace(/^#sec-/,'');return h||'home';}
   document.addEventListener('click',function(e){
     var a=e.target&&e.target.closest?e.target.closest('a[data-nav]'):null;
     if(!a)return;
     var href=a.getAttribute('href')||'';
     if(href.charAt(0)!=='#')return;
     e.preventDefault();
-    var id=href.replace(/^#/,'').replace(/^sec-/,'');
+    var id=href.replace(/^#/,'').replace(/^#sec-/,'');
     if(pages.length){show(id);return;}
     var target=document.getElementById(href.replace(/^#/,''))||document.querySelector('[data-fm-sec="'+id+'"]');
     if(target&&target.scrollIntoView)target.scrollIntoView({behavior:'smooth',block:'start'});
@@ -387,6 +678,7 @@ function bridgeJs(): string {
 
 function css(t: Theme): string {
   const p = t.palette;
+  const layout = layoutOf(t);
   return `
 :root{--bg:${p.bg};--surface:${p.surface};--text:${p.text};--muted:${p.muted};--accent:${p.accent};--on-accent:${p.onAccent};--dark:${p.dark};--on-dark:${p.onDark};--radius:${t.radius};--display:'${t.fonts.display}',sans-serif;--body:'${t.fonts.body}',sans-serif;}
 *{box-sizing:border-box;margin:0}
@@ -419,7 +711,6 @@ h3{font-size:1.15rem;margin-bottom:.4em}
 .tagline{font-size:clamp(1.05rem,2.2vw,1.5rem);max-width:34ch;margin:.6em 0 1.4em;opacity:.92}
 .hero-cta{display:flex;gap:12px;flex-wrap:wrap}
 .sec{padding:72px 0}
-.sec:nth-of-type(even){background:var(--surface)}
 .split{display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:start}
 @media(max-width:820px){.split{grid-template-columns:1fr}.links{display:none}}
 .grid{display:grid;gap:20px}
@@ -428,7 +719,6 @@ h3{font-size:1.15rem;margin-bottom:.4em}
 @media(max-width:900px){.g3{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.g3,.g2{grid-template-columns:1fr}}
 .card{background:var(--surface);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);border-radius:var(--radius);padding:24px}
-.sec:nth-of-type(even) .card{background:var(--bg)}
 .card.solid{background:var(--surface)}
 .card.center{text-align:center}
 .card.accent-edge{border-top:3px solid var(--accent)}
@@ -459,6 +749,7 @@ form input,form textarea{width:100%;margin-top:.3em;padding:.65em .8em;border-ra
 .brand-foot{font-family:var(--display);font-weight:700;font-size:1.2rem}
 .foot a{color:var(--accent)}
 .built{font-size:.8rem;opacity:.75}
+${layoutCss(layout)}
 [data-fm-sel]{outline:2px solid #ff4d12!important;outline-offset:2px}
 [data-fm-hov]{outline:1px dashed color-mix(in srgb,#ff4d12 70%,transparent);outline-offset:2px}
 html.fm-edit [data-fm-hov]{cursor:crosshair}
@@ -466,9 +757,123 @@ html.fm-edit a,html.fm-edit button,html.fm-edit summary{cursor:crosshair}
 `;
 }
 
+/** Everything that differs between layouts. Kept in one place so the base
+ *  sheet above stays readable and a new axis is a new block, not a rewrite. */
+function layoutCss(layout: Required<ThemeLayout>): string {
+  const hero: Record<HeroStyle, string> = {
+    fullbleed: "",
+    split: `
+.hero.split:not(.lite){min-height:auto;background:var(--bg);color:var(--text);padding:72px 0 64px}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.hero.split:not(.lite) .tagline{opacity:1;color:var(--muted)}
+.hero.split:not(.lite) .btn.ghost{color:var(--text);border-color:color-mix(in srgb,var(--text) 30%,transparent)}
+.hero-plate{border-radius:var(--radius);overflow:hidden;border:1px solid color-mix(in srgb,var(--text) 10%,transparent);box-shadow:0 24px 60px color-mix(in srgb,var(--dark) 22%,transparent)}
+.hero-plate img{aspect-ratio:4/5;object-fit:cover;width:100%}
+@media(max-width:820px){.hero-grid{grid-template-columns:1fr}.hero-plate img{aspect-ratio:4/3}}`,
+    centered: `
+.hero.centered:not(.lite) .hero-in{text-align:center;display:flex;flex-direction:column;align-items:center}
+.hero.centered:not(.lite) .tagline.mid{max-width:44ch}
+.hero.centered:not(.lite) .hero-cta{justify-content:center}
+.hero-town{font-family:var(--display);letter-spacing:.28em;text-transform:uppercase;font-size:.78rem;opacity:.8;margin-bottom:1.6rem}`,
+    band: `
+.hero.band:not(.lite){min-height:auto;background:var(--dark);padding:64px 0}
+.band-in{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center}
+.band-shot{height:280px;border-radius:var(--radius);background-size:cover;background-position:center;border:1px solid color-mix(in srgb,var(--on-dark) 14%,transparent)}
+@media(max-width:820px){.band-in{grid-template-columns:1fr}.band-shot{height:200px}}`,
+    type: `
+.hero.type:not(.lite){min-height:auto;background:var(--bg);color:var(--text);padding:96px 0 0;flex-direction:column;align-items:stretch}
+.hero.type:not(.lite) .display-xl{font-size:clamp(3rem,10vw,7.5rem);letter-spacing:-.02em;line-height:.95}
+.hero.type:not(.lite) .tagline{opacity:1;color:var(--muted);font-size:clamp(1.1rem,2.4vw,1.6rem)}
+.hero.type:not(.lite) .btn.ghost{color:var(--text);border-color:color-mix(in srgb,var(--text) 30%,transparent)}
+.ticker{border-top:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden;margin-top:56px}
+.ticker-run{display:flex;gap:28px;padding:14px 0;white-space:nowrap;font-family:var(--display);text-transform:uppercase;letter-spacing:.16em;font-size:.82rem;color:var(--muted);animation:tick 32s linear infinite}
+.ticker-run i{color:var(--accent);font-style:normal}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.ticker-run{animation:none;flex-wrap:wrap;white-space:normal}}`,
+  };
+
+  const nav: Record<NavStyle, string> = {
+    bar: "",
+    pill: `
+.nav-pill{background:transparent;border-bottom:0;padding-top:14px;backdrop-filter:none}
+.nav-pill .nav{background:var(--surface);border:1px solid color-mix(in srgb,var(--text) 10%,transparent);border-radius:999px;padding:10px 18px;box-shadow:0 12px 30px color-mix(in srgb,var(--dark) 14%,transparent)}
+.nav-pill .pillbox{gap:6px}
+.nav-pill .pillbox a{padding:.4em .9em;border-radius:999px}
+.nav-pill .pillbox a:hover,.nav-pill .pillbox a.active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}`,
+    topline: `
+.nav-topline{backdrop-filter:none;background:var(--bg)}
+.topline{display:flex;justify-content:space-between;gap:18px;padding:8px 24px;font-size:.78rem;color:var(--muted);border-bottom:1px solid color-mix(in srgb,var(--text) 8%,transparent);text-transform:uppercase;letter-spacing:.12em}
+.topline a{text-decoration:none;color:var(--accent);font-weight:600}
+.nav-topline .nav{border-top:0}`,
+    rule: `
+.nav-rule{backdrop-filter:none;background:var(--bg);border-bottom:0}
+.nav-rule .stacked-nav{flex-direction:column;gap:12px;text-align:center;padding:22px 24px 0}
+.nav-rule .brand{font-size:1.5rem}
+.nav-rule .links{border-top:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent);padding:10px 0;width:100%;justify-content:center;letter-spacing:.1em;text-transform:uppercase;font-size:.76rem}`,
+  };
+
+  const cards: Record<CardStyle, string> = {
+    grid: "",
+    ledger: `
+.ledger{list-style:none;padding:0;counter-reset:l}
+.ledger-row{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:baseline;padding:22px 0;border-bottom:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+.ledger-row:first-child{border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+.ledger-n{font-family:var(--display);color:var(--accent);font-size:.9rem;letter-spacing:.1em}
+.ledger-main h3{margin-bottom:.2em}
+.ledger-main p{color:var(--muted);font-size:.95rem}
+.ledger-price{font-family:var(--display);font-weight:700;color:var(--accent);white-space:nowrap}
+@media(max-width:640px){.ledger-row{grid-template-columns:auto 1fr}.ledger-price{grid-column:2}}`,
+    stack: `
+.stack{display:grid;gap:14px;max-width:820px}
+.stack-card{border-left:4px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start}
+.stack-card p{color:var(--muted)}
+.stack-card .price{margin-top:0;align-self:center}`,
+    row: `
+.rows{display:grid;gap:12px}
+.row-card{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:18px 22px}
+.row-mark{width:10px;height:10px;border-radius:2px;background:var(--accent);display:block}
+.row-main h3{margin-bottom:.15em}
+.row-main p{color:var(--muted);font-size:.93rem}
+.row-card .price{margin-top:0}
+.row-card .avatar{margin:0;width:48px;height:48px;font-size:1.2rem}
+@media(max-width:640px){.row-card{grid-template-columns:auto 1fr}.row-card .price{grid-column:2}}`,
+    mosaic: `
+.mosaic{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.mosaic-cell{grid-column:span 2}
+.mosaic-cell.lead{grid-column:span 6;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+.mosaic-cell.lead h3{font-size:1.6rem}
+.mosaic.shots .shot{grid-column:span 2}
+.mosaic.shots .shot.lead{grid-column:span 4}
+.mosaic.shots .shot.lead img{aspect-ratio:16/9}
+@media(max-width:900px){.mosaic-cell,.mosaic.shots .shot{grid-column:span 3}.mosaic-cell.lead,.mosaic.shots .shot.lead{grid-column:span 6}}
+@media(max-width:640px){.mosaic-cell,.mosaic.shots .shot,.mosaic-cell.lead,.mosaic.shots .shot.lead{grid-column:span 6}}`,
+  };
+
+  const rhythm: Record<Rhythm, string> = {
+    banded: `
+.r-banded .sec:nth-of-type(even){background:var(--surface)}
+.r-banded .sec:nth-of-type(even) .card{background:var(--bg)}`,
+    plain: `
+.r-plain .sec{background:var(--bg)}
+.r-plain .card{box-shadow:0 10px 30px color-mix(in srgb,var(--dark) 8%,transparent)}`,
+    ruled: `
+.r-ruled .sec{background:var(--bg);border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}
+.r-ruled .sec:first-of-type{border-top:0}
+.r-ruled .card{background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:0;padding:18px 0}`,
+  };
+
+  const wide = `
+.shots.wide .shot img,.rows.shots .shot img{aspect-ratio:16/7}
+.rows.shots{gap:16px}`;
+
+  return [hero[layout.hero], nav[layout.nav], cards[layout.cards], rhythm[layout.rhythm], wide]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Zip export: one physical HTML file per page. */
 export function renderMulti(t: Theme, c: SiteContent, pageCount: number): Record<string, string> {
-  const plan = planPages(pageCount);
+  const plan = planPages(pageCount, layoutOf(t).order);
   const out: Record<string, string> = {};
   for (const p of plan) {
     out[plan.indexOf(p) === 0 ? "index.html" : `${p}.html`] = renderSite(t, c, {
