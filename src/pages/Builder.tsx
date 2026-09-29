@@ -1,10 +1,12 @@
 import {
   ArrowDown, ArrowUp, CreditCard, Download, EyeOff, FileArchive, FileCheck, Hammer,
-  Loader2, Monitor, PenLine, Plus, ShieldCheck, Smartphone, Sparkles, Trash2, X,
+  Loader2, Monitor, PenLine, Plus, Share2, ShieldCheck, Shirt, Smartphone, Sparkles, Trash2, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import IntelIngest, { type IntelFilledRow } from "../components/IntelIngest";
+import FeatureCloset from "../components/FeatureCloset";
+import { DEFAULT_FEATURES } from "../data/featureCloset";
 import { INTEL_FIELD_LABELS, parseIntel, templateIdFromIntel, type IntelResult } from "../lib/intel";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent } from "../lib/contentEngine";
@@ -246,6 +248,14 @@ export default function Builder() {
   const [editText, setEditText] = useState("");
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [closetOpen, setClosetOpen] = useState(false);
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(DEFAULT_FEATURES);
+  const [growOpen, setGrowOpen] = useState(false);
+  const [socialTitle, setSocialTitle] = useState("");
+  const [socialDescription, setSocialDescription] = useState("");
+  const [socialImage, setSocialImage] = useState("");
+  const [canonicalUrl, setCanonicalUrl] = useState("");
+  const [campaign, setCampaign] = useState("website-launch");
   const [stripeLive, setStripeLive] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
   const [customerName, setCustomerName] = useState("");
@@ -417,7 +427,9 @@ export default function Builder() {
   }
   function exportZip() {
     if (!content) return;
-    let files = renderMulti(theme, content, pages);
+    let files = renderMulti(theme, content, pages, {
+      title: socialTitle, description: socialDescription, image: socialImage, canonicalUrl, campaign,
+    });
     if (manifest) {
       // Embed manifest in each file + add manifest.json
       const withManifest: Record<string, string> = {};
@@ -505,13 +517,17 @@ export default function Builder() {
   const srcDoc = useMemo(() => {
     if (!content) return "";
     try {
-      const raw = renderSite(theme, content, { pageCount: pages, edit: true });
+      const raw = renderSite(theme, content, {
+        pageCount: pages,
+        edit: true,
+        social: { title: socialTitle, description: socialDescription, image: socialImage, canonicalUrl, campaign },
+      });
       if (manifest) return embedManifestInHtml(raw, manifest);
       return raw;
     } catch {
       return "";
     }
-  }, [content, theme, pages, manifest]);
+  }, [content, theme, pages, manifest, socialTitle, socialDescription, socialImage, canonicalUrl, campaign]);
 
   /* keep the preview in sync with the Forge Mode switch */
   useEffect(() => {
@@ -723,6 +739,22 @@ export default function Builder() {
               </span>
               <div className="ml-auto flex items-center gap-2">
                 <button
+                  onClick={() => setClosetOpen(true)}
+                  className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 font-display text-xs font-bold text-white/80 hover:bg-white/20 hover:text-white"
+                  title="Open the Feature Closet"
+                >
+                  <Shirt size={13} /> Features <span className="rounded-full bg-ember px-1.5 py-0.5 text-[9px] text-white">{selectedFeatures.length}</span>
+                </button>
+                {content && (
+                  <button
+                    onClick={() => setGrowOpen(true)}
+                    className="flex items-center gap-1.5 rounded-full bg-go px-3.5 py-1.5 font-display text-xs font-bold text-white hover:brightness-110"
+                    title="Create the social preview and campaign share kit"
+                  >
+                    <Share2 size={13} /> Grow
+                  </button>
+                )}
+                <button
                   onClick={() => setDevice(device === "desktop" ? "mobile" : "desktop")}
                   className="grid h-8 w-8 place-items-center rounded-lg text-white/70 hover:bg-ink-3 hover:text-white"
                   title="Toggle device"
@@ -769,6 +801,38 @@ export default function Builder() {
           </div>
         </div>
       </div>
+
+      <FeatureCloset open={closetOpen} onClose={() => setClosetOpen(false)} selected={selectedFeatures} onSelected={setSelectedFeatures} />
+
+      {/* Growth Share System — metadata, campaign link and public share drawer */}
+      {growOpen && content && (
+        <div className="modal fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/70 p-4 backdrop-blur-sm" onClick={() => setGrowOpen(false)}>
+          <div className="fm-card my-8 w-full max-w-2xl p-7" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4">
+              <div><p className="mlabel ember flex items-center gap-2"><Share2 size={12} /> Growth Share System</p><h3 className="font-display mt-2 text-2xl font-extrabold">Turn this page into a campaign</h3><p className="mt-1 text-sm text-muted">Preview → share → tagged visit. A share initiation is never reported as a visit.</p></div>
+              <button onClick={() => setGrowOpen(false)} aria-label="Close Growth Share System" className="text-muted hover:text-ink"><X size={20} /></button>
+            </div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Field label="Social title"><input className="fm-input" value={socialTitle} onChange={(e) => setSocialTitle(e.target.value)} placeholder={`${content.businessName} — ${content.tagline}`} /></Field>
+              <Field label="Campaign name"><input className="fm-input" value={campaign} onChange={(e) => setCampaign(e.target.value.replace(/\s+/g, "-").toLowerCase())} placeholder="website-launch" /></Field>
+              <div className="sm:col-span-2"><Field label="Social description"><textarea className="fm-input" rows={2} value={socialDescription} onChange={(e) => setSocialDescription(e.target.value)} placeholder={`${content.tagline} ${content.address}`} /></Field></div>
+              <Field label="Canonical live URL"><input type="url" className="fm-input" value={canonicalUrl} onChange={(e) => setCanonicalUrl(e.target.value)} placeholder="https://yourbusiness.com/" /></Field>
+              <Field label="Social image URL"><input type="url" className="fm-input" value={socialImage} onChange={(e) => setSocialImage(e.target.value)} placeholder={theme.image} /></Field>
+            </div>
+            <div className="mt-5 rounded-xl border border-line bg-paper-2 p-4">
+              <p className="font-display text-sm font-bold">Social preview health</p>
+              <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                <li className={socialTitle.trim() || content.businessName ? "text-go" : "text-ember"}>✓ Page-specific title</li>
+                <li className={socialDescription.trim() || content.tagline ? "text-go" : "text-ember"}>✓ Description</li>
+                <li className={socialImage.trim() || theme.image ? "text-go" : "text-ember"}>✓ Share image</li>
+                <li className={/^https:\/\//i.test(canonicalUrl) ? "text-go" : "text-ember"}>{/^https:\/\//i.test(canonicalUrl) ? "✓" : "○"} Published canonical URL</li>
+              </ul>
+              {!canonicalUrl && <p className="mt-2 text-[11px] text-muted">Add the final HTTPS address before publishing so social networks identify and preview the right page.</p>}
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-3"><button className="btn-ghost" onClick={() => setGrowOpen(false)}>Keep editing</button><button className="btn-ember" onClick={() => setGrowOpen(false)}><Share2 size={15} /> Apply share kit</button></div>
+          </div>
+        </div>
+      )}
 
       {/* checkout modal */}
       {checkoutOpen && (

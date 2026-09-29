@@ -13,10 +13,19 @@ import type { CardStyle, HeroStyle, NavStyle, Rhythm } from "./types";
  * swap leaves the DOM identical, and identical DOMs are what a prospect
  * notices when they click through five of them. */
 
+export interface SocialConfig {
+  title?: string;
+  description?: string;
+  image?: string;
+  canonicalUrl?: string;
+  campaign?: string;
+}
+
 export interface RenderOpts {
   pageCount: number;
   edit?: boolean;
   onlyPage?: PageId;
+  social?: SocialConfig;
 }
 
 export const PAGE_ORDER = [
@@ -515,6 +524,11 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
    * links that went nowhere. */
   const hrefFor = (id: PageId) => (single ? `#sec-${id}` : physical ? fileFor(id) : `#${id}`);
   const contactHref = hrefFor("contact");
+  const socialTitle = opts.social?.title?.trim() || `${c.businessName} — ${c.industry} in ${town(c)}`;
+  const socialDescription = opts.social?.description?.trim() || `${c.tagline} ${c.businessName}, ${c.address}.`;
+  const socialImage = opts.social?.image?.trim() || t.image;
+  const canonicalUrl = opts.social?.canonicalUrl?.trim() || "";
+  const campaign = opts.social?.campaign?.trim() || "website-share";
 
   const navIds = (
     single
@@ -563,8 +577,18 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(c.businessName)} — ${esc(c.industry)} in ${esc(town(c))}</title>
-<meta name="description" content="${esc(c.tagline)} ${esc(c.businessName)}, ${esc(c.address)}.">
+<title>${esc(socialTitle)}</title>
+<meta name="description" content="${esc(socialDescription)}">
+${canonicalUrl ? `<link rel="canonical" href="${esc(canonicalUrl)}">` : ""}
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(socialTitle)}">
+<meta property="og:description" content="${esc(socialDescription)}">
+<meta property="og:image" content="${esc(socialImage)}">
+<meta property="og:url" content="${esc(canonicalUrl)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(socialTitle)}">
+<meta name="twitter:description" content="${esc(socialDescription)}">
+<meta name="twitter:image" content="${esc(socialImage)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=${fam(t.fonts.display)}:wght@500;600;700;800&family=${fam(t.fonts.body)}:wght@400;500;600&display=swap" rel="stylesheet">
@@ -584,10 +608,54 @@ ${bodyPages}
     <p class="built">Site built with <strong>Forge Mode</strong></p>
   </div>
 </footer>
+<button class="fm-share-trigger" type="button" aria-haspopup="dialog" aria-controls="fm-share-drawer">Share</button>
+<div class="fm-share-backdrop" id="fm-share-drawer" hidden>
+  <section class="fm-share-drawer" role="dialog" aria-modal="true" aria-labelledby="fm-share-title">
+    <button class="fm-share-close" type="button" aria-label="Close share menu">×</button>
+    <p class="fm-share-kicker">Help this business grow</p>
+    <h2 id="fm-share-title">Share ${esc(c.businessName)}</h2>
+    <p>Choose a channel. Campaign links are tagged so visits can be measured without claiming a share became a visit.</p>
+    <div class="fm-share-grid">
+      <button type="button" data-share="native">Share from this device</button>
+      <button type="button" data-share="copy">Copy campaign link</button>
+      <a data-share="email" href="#">Email</a><a data-share="linkedin" href="#" target="_blank" rel="noopener">LinkedIn</a>
+      <a data-share="x" href="#" target="_blank" rel="noopener">X</a><a data-share="facebook" href="#" target="_blank" rel="noopener">Facebook</a>
+      <a data-share="whatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    </div>
+    <p class="fm-share-status" role="status" aria-live="polite"></p>
+  </section>
+</div>
 ${!physical ? routerJs() : ""}
+${shareJs(socialTitle, socialDescription, campaign)}
 ${opts.edit ? bridgeJs() : ""}
 </body>
 </html>`;
+}
+
+function shareJs(title: string, description: string, campaign: string): string {
+  return `<script data-forge-share>
+(function(){
+  var trigger=document.querySelector('.fm-share-trigger'),backdrop=document.querySelector('.fm-share-backdrop');
+  if(!trigger||!backdrop)return;
+  var close=backdrop.querySelector('.fm-share-close'),status=backdrop.querySelector('.fm-share-status');
+  function campaignUrl(){
+    var u;
+    try{u=new URL(location.href);if(u.protocol==='about:')u=new URL('https://example.com/');}catch(e){u=new URL('https://example.com/');}
+    u.searchParams.set('utm_source','share');u.searchParams.set('utm_medium','referral');u.searchParams.set('utm_campaign',${JSON.stringify(campaign)});return u.href;
+  }
+  function setLinks(){var u=campaignUrl(),t=${JSON.stringify(title)},d=${JSON.stringify(description)};
+    var links={email:'mailto:?subject='+encodeURIComponent(t)+'&body='+encodeURIComponent(d+' '+u),linkedin:'https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(u),x:'https://twitter.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(u),facebook:'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(u),whatsapp:'https://wa.me/?text='+encodeURIComponent(t+' '+u)};
+    Object.keys(links).forEach(function(k){var a=backdrop.querySelector('[data-share="'+k+'"]');if(a)a.href=links[k];});
+  }
+  function open(){setLinks();backdrop.hidden=false;document.body.classList.add('fm-share-open');close.focus();}
+  function shut(){backdrop.hidden=true;document.body.classList.remove('fm-share-open');trigger.focus();}
+  trigger.addEventListener('click',function(){var data={title:${JSON.stringify(title)},text:${JSON.stringify(description)},url:campaignUrl()};if(navigator.share){navigator.share(data).then(function(){status.textContent='Share sheet closed. Visits are measured separately.';}).catch(function(e){if(e&&e.name!=='AbortError')open();});}else open();});
+  close.addEventListener('click',shut);backdrop.addEventListener('click',function(e){if(e.target===backdrop)shut();});
+  backdrop.querySelector('[data-share="native"]').addEventListener('click',function(){if(navigator.share)navigator.share({title:${JSON.stringify(title)},text:${JSON.stringify(description)},url:campaignUrl()});else status.textContent='Device sharing is not available here. Choose a channel below.';});
+  backdrop.querySelector('[data-share="copy"]').addEventListener('click',function(){var u=campaignUrl();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(function(){status.textContent='Campaign link copied.';});else{var x=document.createElement('textarea');x.value=u;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();status.textContent='Campaign link copied.';}});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!backdrop.hidden)shut();});
+})();
+</script>`;
 }
 
 function routerJs(): string {
@@ -749,6 +817,12 @@ form input,form textarea{width:100%;margin-top:.3em;padding:.65em .8em;border-ra
 .brand-foot{font-family:var(--display);font-weight:700;font-size:1.2rem}
 .foot a{color:var(--accent)}
 .built{font-size:.8rem;opacity:.75}
+.fm-share-trigger{position:fixed;right:20px;bottom:20px;z-index:40;border:0;border-radius:999px;padding:12px 20px;background:var(--accent);color:var(--on-accent);font:700 .9rem var(--body);box-shadow:0 12px 30px color-mix(in srgb,var(--dark) 28%,transparent);cursor:pointer}
+.fm-share-backdrop{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--dark) 72%,transparent);padding:20px;display:grid;place-items:end center}
+.fm-share-backdrop[hidden]{display:none}.fm-share-open{overflow:hidden}
+.fm-share-drawer{width:min(560px,100%);background:var(--bg);color:var(--text);border-radius:calc(var(--radius) + 8px);padding:28px;position:relative;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.fm-share-drawer h2{margin:.15em 0 .35em}.fm-share-drawer>p{color:var(--muted)}.fm-share-kicker{font-size:.72rem;text-transform:uppercase;letter-spacing:.16em;color:var(--accent)!important;font-weight:700}.fm-share-close{position:absolute;right:18px;top:14px;border:0;background:transparent;color:var(--text);font-size:1.8rem;cursor:pointer}
+.fm-share-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.fm-share-grid a,.fm-share-grid button{border:1px solid color-mix(in srgb,var(--text) 15%,transparent);border-radius:10px;padding:11px;background:var(--surface);color:var(--text);font:600 .9rem var(--body);text-align:center;text-decoration:none;cursor:pointer}.fm-share-grid a:hover,.fm-share-grid button:hover{border-color:var(--accent);color:var(--accent)}.fm-share-status{min-height:1.5em;margin-top:14px;font-size:.82rem}
 ${layoutCss(layout)}
 [data-fm-sel]{outline:2px solid #ff4d12!important;outline-offset:2px}
 [data-fm-hov]{outline:1px dashed color-mix(in srgb,#ff4d12 70%,transparent);outline-offset:2px}
@@ -872,13 +946,14 @@ function layoutCss(layout: Required<ThemeLayout>): string {
 }
 
 /** Zip export: one physical HTML file per page. */
-export function renderMulti(t: Theme, c: SiteContent, pageCount: number): Record<string, string> {
+export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?: SocialConfig): Record<string, string> {
   const plan = planPages(pageCount, layoutOf(t).order);
   const out: Record<string, string> = {};
   for (const p of plan) {
     out[plan.indexOf(p) === 0 ? "index.html" : `${p}.html`] = renderSite(t, c, {
       pageCount,
       onlyPage: p,
+      social,
     });
   }
   return out;

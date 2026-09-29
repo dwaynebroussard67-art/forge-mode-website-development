@@ -6,8 +6,8 @@ import { CUSTOM_MIN, MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SITE } from "../co
 export default function Pricing() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
-      <SectionHead label="Pricing — Builds + Sentinel" title={<>One price, up front. <Italic>No paywalls after.</Italic> Sentinel keeps it alive.</>}>
-        Pay for the build, own the files with an integrity ledger. Or join Sentinel and never worry about link rot, SEO drift, or http downgrade again.
+      <SectionHead label="Pricing — Builds + Sentinel" title={<>A clear build price. <Italic>A feature plan you can see.</Italic></>}>
+        Pay for the build and own the files. Member website features are included; advanced Builder, Partner and Founder capabilities are labeled in the Feature Closet before you order—never discovered as a surprise after checkout.
       </SectionHead>
 
       <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
