@@ -25,3 +25,8 @@ server/data/training_progress.json
 server/data/gifts.json
 server/data/pipeline_runs.json
 server/data/spec-sites/
+
+# Temp test harnesses and archives
+.smoke/
+.journey/
+archives/

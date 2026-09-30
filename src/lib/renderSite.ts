@@ -441,7 +441,7 @@ const contactHtml = (c: SiteContent) => sec("contact", "Come see us", "Contact",
         ${c.hours.map((h) => `<tr><td>${esc(h.days)}</td><td>${esc(h.time)}</td></tr>`).join("")}
       </table>
     </div>
-    <form class="card solid" onsubmit="var f=this;location.href='mailto:${esc(c.email)}?subject='+encodeURIComponent('Inquiry from '+f.name.value)+'&body='+encodeURIComponent(f.message.value+' — '+f.name.value+', '+f.phone.value);return false;">
+    <form class="card solid" onsubmit="var f=this,btn=f.querySelector('button');btn.disabled=true;btn.textContent='Sending...';fetch('/api/leads/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value,phone:f.phone.value,email:'${esc(c.email)}',message:f.message.value,site:'${esc(c.businessName)}'})}).then(function(r){if(r.ok){f.innerHTML='<div style=\'padding:1.5rem;text-align:center;\'><h3 style=\'margin:0 0 0.5rem 0;\'>Message Sent!</h3><p style=\'margin:0;opacity:0.85;\'>Thanks for reaching out. We received your note and will be in touch shortly.</p></div>';}else{throw new Error();}}).catch(function(){location.href='mailto:${esc(c.email)}?subject='+encodeURIComponent('Inquiry from '+f.name.value)+'&body='+encodeURIComponent(f.message.value+' — '+f.name.value+', '+f.phone.value);btn.disabled=false;btn.textContent='Send it';});return false;">
       <h3>Send a message</h3>
       <label>Name <input name="name" required placeholder="Your name"></label>
       <label>Phone <input name="phone" placeholder="(555) 555-5555"></label>

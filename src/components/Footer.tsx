@@ -25,6 +25,7 @@ export default function Footer() {
               ["/builder", "Build your site"],
               ["/sentinel", "Forge Sentinel"],
               ["/pricing", "Pricing"],
+              ["/portal", "Customer portal"],
               ["/about", "Our story"],
               ["/playbook", "Staff playbook"],
               ["/admin", "Staff portal"],

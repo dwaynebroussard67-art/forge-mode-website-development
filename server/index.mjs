@@ -275,6 +275,8 @@ void (async () => {
       { t: mk({ businessName: "Coco's Barbershop", city: "Abbeville", industry: "barber", notes: "22 years in, Facebook page only, owner's son runs it", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
       { t: mk({ businessName: "Maw Maw's Plate Lunch", city: "Abbeville", industry: "diner", notes: "Google listing with a phone number and nothing else", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
       { t: mk({ businessName: "Boudreaux Auto Detail", city: "Kaplan", industry: "auto detail", notes: "posts before/afters in a Facebook group, books in comments", phone: "337-555-0147", owner: "Boudreaux", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "downloaded" },
+      { t: mk({ businessName: "Vidrine Motor Works", city: "New Iberia", industry: "auto repair", notes: "hand-written hours taped to the door, Facebook only, 18 years on the same block", phone: "337-555-0192", owner: "Vidrine", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
+      { t: mk({ businessName: "Arnaud's Meat Market", city: "Church Point", industry: "butcher", notes: "phone number on a bass pro hat sign, no website, boucherie season rush", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
       { t: mk({ businessName: "Thibodeaux Family Dental", city: "Erath", industry: "dental", notes: "old site says under construction since 2009", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "no_contact" },
       { t: mk({ businessName: "Guidroo's Lawn & Garden", city: "Maurice", industry: "lawn", notes: "trailer with a wrap, no web presence at all", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "queued" },
     ];
@@ -1254,6 +1256,37 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { scanned, totalHistory: history.length });
     }
 
+    if (p === "/api/leads/submit" && req.method === "POST") {
+      const data = await body(req);
+      const name = String(data?.name || "").trim().slice(0, 100);
+      const phone = String(data?.phone || "").trim().slice(0, 50);
+      const email = String(data?.email || "").trim().slice(0, 100);
+      const message = String(data?.message || "").trim().slice(0, 2000);
+      const site = String(data?.site || "").trim().slice(0, 100);
+      if (!name || (!phone && !email)) {
+        return send(res, 400, { error: "Name and contact info required" });
+      }
+      const leads = readJson("leads.json", []);
+      const leadRec = {
+        id: `LD-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+        code: `WEB-${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
+        business: site || name,
+        city: "",
+        industry: "inquiry",
+        privatelyOwned: true,
+        established5yr: false,
+        weakWebPresence: false,
+        notes: `From: ${name} | Phone: ${phone} | Email: ${email} | Note: ${message}`,
+        stage: "researched",
+        owner: "website",
+        createdAt: new Date().toISOString(),
+      };
+      leads.unshift(leadRec);
+      if (leads.length > 500) leads.splice(500);
+      writeJson("leads.json", leads);
+      return send(res, 200, { ok: true, id: leadRec.id });
+    }
+
     if (p === "/api/checkout" && req.method === "POST") {
       const o = await body(req);
       const result = await stripeCheckout(o);
@@ -1266,6 +1299,22 @@ const server = http.createServer(async (req, res) => {
         pages: Number(o.pages) || 1,
         plan: o.plan === "membership" ? "membership" : "onetime",
         amount: Number(o.amount) || 0,
+        buildAmount: Number(o.buildAmount) || 0,
+        /* the Feature Closet choice — what the customer actually asked for.
+         * Normalised to {id,name,price,includedIn} so a bad payload can
+         * never smuggle an arbitrary object into the order desk. */
+        features: Array.isArray(o.features)
+          ? o.features
+              .filter((f) => f && typeof f.id === "string")
+              .slice(0, 200)
+              .map((f) => ({
+                id: String(f.id).slice(0, 64),
+                name: String(f.name || f.id).slice(0, 120),
+                price: Number(f.price) || 0,
+                includedIn: String(f.includedIn || "").slice(0, 60),
+              }))
+          : [],
+        nextStep: typeof o.nextStep === "string" ? o.nextStep.slice(0, 300) : undefined,
         discountCode: o.discountCode,
         form: o.form || {},
         status: result.url ? "pending" : "demo",
@@ -1807,6 +1856,47 @@ const server = http.createServer(async (req, res) => {
       const all = readJson("codes.json", []);
       const hit = (all || []).find((c) => String(c.code || "").toLowerCase() === code.toLowerCase() && c.kind === "discount");
       return send(res, 200, hit || null);
+    }
+
+    /* ── customer self-service lookup ──────────────────────────────────
+     * A paying customer has no login, so this is how they see their own
+     * order. It is deliberately narrow: you need the order id AND a detail
+     * that was captured on the order itself. Guessing an id alone returns
+     * nothing, and the response is trimmed to what that customer is
+     * entitled to see — never the staff list, never other orders. */
+    if (p === "/api/orders/lookup" && req.method === "GET") {
+      const id = String(url.searchParams.get("id") || "").trim().toLowerCase();
+      const who = String(url.searchParams.get("email") || url.searchParams.get("phone") || "").trim().toLowerCase();
+      if (!id || !who) return send(res, 400, { error: "id-and-contact-required" });
+      const all = readJson("orders.json", []) || [];
+      const norm = (v) => String(v || "").replace(/[^\d+]/g, "").slice(-10);
+      const hit = all.find((o) => {
+        if (String(o.id || "").toLowerCase() !== id) return false;
+        const form = o.form || {};
+        const email = String(form.email || "").toLowerCase();
+        const phone = String(form.phone || "");
+        return (
+          (email && email === who) ||
+          (phone && who && (phone.toLowerCase() === who || (norm(phone) && norm(phone) === norm(who))))
+        );
+      });
+      if (!hit) return send(res, 404, { error: "no-match" });
+      return send(res, 200, {
+        id: hit.id,
+        status: hit.status,
+        plan: hit.plan,
+        pages: hit.pages,
+        templateName: hit.templateName,
+        amount: hit.amount,
+        buildAmount: hit.buildAmount,
+        features: Array.isArray(hit.features) ? hit.features : [],
+        createdAt: hit.createdAt,
+        nextStep: hit.nextStep,
+        businessName: (hit.form || {}).businessName || "",
+        customerName: (hit.form || {}).customerName || "",
+        chainRoot: hit.chainRoot,
+        manifestId: hit.manifestId,
+      });
     }
 
     /* authenticated collections */

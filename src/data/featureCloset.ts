@@ -108,3 +108,46 @@ export const FEATURE_CLOSET: ClosetFeature[] = [
 ];
 
 export const DEFAULT_FEATURES = FEATURE_CLOSET.filter((f) => f.tier === "core" && f.state === "ready").map((f) => f.id);
+
+/* ── What a feature costs ───────────────────────────────────────────
+ * A closet with no prices is a wishlist. These reuse the shop's own
+ * addition pricing (pricing.json) rather than inventing a second scale:
+ *
+ *   core + ready   → included in every build          $0
+ *   growth + live  → the standard feature add-on      $150
+ *   pro / founder  → scoped work, custom-build floor  $500
+ *   roadmap        → not sellable at any price
+ *
+ * `includedIn` is the sentence the customer reads on the card and in the
+ * portal, so the same words are used everywhere.                     */
+
+export const FEATURE_ADDON_PRICE = 150;
+export const FEATURE_CUSTOM_FLOOR = 500;
+
+export interface FeaturePrice {
+  /** dollars added to the order (0 = included) */
+  price: number;
+  /** the card's price line, e.g. "Included in every build" */
+  label: string;
+  /** can this be added to an order right now? */
+  orderable: boolean;
+}
+
+export function featurePrice(f: ClosetFeature): FeaturePrice {
+  if (f.state === "roadmap") {
+    return { price: 0, label: "Coming — not sold yet", orderable: false };
+  }
+  if (f.tier === "core") {
+    return { price: 0, label: "Included in every build", orderable: true };
+  }
+  if (f.tier === "growth") {
+    return { price: FEATURE_ADDON_PRICE, label: `$${FEATURE_ADDON_PRICE} add-on`, orderable: true };
+  }
+  return { price: FEATURE_CUSTOM_FLOOR, label: `Custom — from $${FEATURE_CUSTOM_FLOOR}`, orderable: true };
+}
+
+export function featureIncludedIn(f: ClosetFeature): string {
+  if (f.tier === "core") return "every build";
+  const t = FEATURE_TIERS.find((x) => x.id === f.tier);
+  return t ? `${t.name} plan` : "Builder plan";
+}

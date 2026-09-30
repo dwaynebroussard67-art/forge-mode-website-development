@@ -1,20 +1,20 @@
 import {
-  ArrowDown, ArrowUp, CreditCard, Download, EyeOff, FileArchive, FileCheck, Hammer,
-  Loader2, Monitor, PenLine, Plus, Share2, ShieldCheck, Shirt, Smartphone, Sparkles, Trash2, X,
+  ArrowDown, ArrowRight, ArrowUp, CheckCircle, CreditCard, Download, EyeOff, FileArchive, FileCheck, Hammer,
+  Loader2, Monitor, PenLine, Plus, Share2, ShieldCheck, Shirt, Smartphone, Sparkles, Store, Trash2, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import IntelIngest, { type IntelFilledRow } from "../components/IntelIngest";
 import FeatureCloset from "../components/FeatureCloset";
-import { DEFAULT_FEATURES } from "../data/featureCloset";
-import { INTEL_FIELD_LABELS, parseIntel, templateIdFromIntel, type IntelResult } from "../lib/intel";
+import { DEFAULT_FEATURES, FEATURE_CLOSET, featureIncludedIn, featurePrice } from "../data/featureCloset";
+import { INTEL_FIELD_LABELS, detectIndustryKey, parseIntel, templateIdFromIntel, type IntelResult } from "../lib/intel";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
 import { apiUrl, health, saveOrder, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, industryList, templates } from "../data/templates";
-import { blankManualBrief, type Brief, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
+import { blankManualBrief, type Brief, type FeaturePick, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
 import { cn } from "../utils/cn";
 import { createManifest, embedManifestInHtml, type ProvenanceManifest } from "../lib/provenance";
 import { runAudit, type AuditReport } from "../lib/sentinel";
@@ -33,7 +33,6 @@ export default function Builder() {
   });
   const theme = getTemplate(templateId);
   const genId = useRef(0);
-
   const [brief, setBrief] = useState<Brief>({
     businessName: params.get("sample") || "",
     address: "",
@@ -43,6 +42,14 @@ export default function Builder() {
     words: "",
     notes: "",
   });
+
+  /* What the brief says this business *is*. Never applied silently — the
+     picker shows the match and waits for a click, because guessing wrong is
+     how a tyre shop ends up on a barber template with no warning. */
+  const industryHint = useMemo(
+    () => detectIndustryKey(brief.businessName, brief.vibe, `${brief.words} ${brief.notes}`),
+    [brief.businessName, brief.vibe, brief.words, brief.notes]
+  );
 
   /* fill mode: "smart" (brief → engine fills the rest) or
    * "manual" (customer types every word, zero AI involved) */
@@ -211,8 +218,7 @@ export default function Builder() {
 
   /** Manual fill: typed words drop straight into the template. No AI. */
   function applyManual() {
-    const result = buildManualContent(theme, manual);
-    const eng = "typed-by-you · no-AI";
+    const result = buildManualContent(theme, manual);    const eng = "typed-by-you · no-AI";
     setContent(result);
     setEngine(eng);
     setSel(null);
@@ -249,7 +255,35 @@ export default function Builder() {
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [closetOpen, setClosetOpen] = useState(false);
-  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(DEFAULT_FEATURES);
+  /* The closet used to live in component state only: pick features, close
+   * the drawer, and they evaporated — never reaching the order, the API, or
+   * the staff desk. Now they persist across reloads and travel on the
+   * order as a priced, named list. */
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("fm_feature_set");
+      if (!raw) return DEFAULT_FEATURES;
+      const saved = JSON.parse(raw) as unknown;
+      const known = new Set(FEATURE_CLOSET.map((f) => f.id));
+      const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string" && known.has(id)) : [];
+      return ids.length ? ids : DEFAULT_FEATURES;
+    } catch {
+      return DEFAULT_FEATURES;
+    }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("fm_feature_set", JSON.stringify(selectedFeatures)); } catch { /* private mode */ }
+  }, [selectedFeatures]);
+
+  /* freeze the choice into the shape the order and portal speak */
+  const featurePicks: FeaturePick[] = useMemo(
+    () => selectedFeatures
+      .map((id) => FEATURE_CLOSET.find((f) => f.id === id))
+      .filter((f): f is (typeof FEATURE_CLOSET)[number] => !!f)
+      .map((f) => ({ id: f.id, name: f.name, price: featurePrice(f).price, includedIn: featureIncludedIn(f) })),
+    [selectedFeatures]
+  );
+  const featureAddOns = featurePicks.reduce((n, f) => n + f.price, 0);
   const [growOpen, setGrowOpen] = useState(false);
   const [socialTitle, setSocialTitle] = useState("");
   const [socialDescription, setSocialDescription] = useState("");
@@ -454,9 +488,17 @@ export default function Builder() {
   }
 
   const gross = plan === "membership" ? MEMBERSHIP.price : priceFor(pages);
-  const amount = Math.round(gross * (1 - discount / 100));
+  /* add-ons ride on top of either plan — the build price never silently
+   * absorbs them, and the order keeps the two apart so the staff desk can
+   * see "site $249 + features $300" at a glance. */
+  const grossTotal = gross + featureAddOns;
+  const amount = Math.round(grossTotal * (1 - discount / 100));
 
   async function placeOrder() {
+    if (!customerName.trim()) {
+      setOrderResult("We need a name to put the order under — one more box, then we're in.");
+      return;
+    }
     const order: OrderRecord = {
       id: manifest?.siteId || `FM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
       kind: "customer",
@@ -465,6 +507,9 @@ export default function Builder() {
       pages,
       plan,
       amount,
+      buildAmount: gross,
+      features: featurePicks,
+      nextStep: "We read the brief and start the build. You'll get a call within the hour to confirm the details.",
       discountCode: discount ? code : undefined,
       form: mode === "manual"
         ? {
@@ -505,11 +550,11 @@ export default function Builder() {
         return;
       }
       setOrderResult(
-        `Order ${order.id} saved (${plan === "membership" ? "membership" : "one-time"}, $${amount}). Stripe isn't connected on this server yet — drop your API key in server/.env and this button will hand straight to Stripe Checkout. We'll call you within the hour: ${SITE.phone}.`
+        `Order ${order.id} is in — ${plan === "membership" ? "membership" : "one-time"}, $${amount}. Stripe isn't connected on this server yet, so we've logged it and will take payment by phone within the hour: ${SITE.phone}. Track it any time at /portal.`
       );
     } catch {
       setOrderResult(
-        `Order ${order.id} saved in demo mode (${plan === "membership" ? "membership" : "one-time"}, $${amount}). Connect Stripe in server/.env to take live payment. Call us anytime: ${SITE.phone}.`
+        `Order ${order.id} is in — ${plan === "membership" ? "membership" : "one-time"}, $${amount}. Saved in demo mode; connect Stripe in server/.env to take live payment. Track it any time at /portal, or call ${SITE.phone}.`
       );
     }
   }
@@ -571,6 +616,17 @@ export default function Builder() {
         <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
           {/* left: brief */}
           <div className="space-y-5">
+            {/* ── Step 1: what kind of business is this? ──────────────
+                Wix asks this before anything else and uses the answer to
+                drive every screen after it. The studio used to skip
+                straight to a form and quietly hand a tyre shop a barbershop
+                template, so this is now a real, visible first step. */}
+            <IndustryPicker
+              value={templateId}
+              hint={industryHint}
+              onPick={(id) => { setTemplateId(id); setContent(null); setManifest(null); setAudit(null); }}
+            />
+
             {/* research ingest — paste the intel, boxes fill themselves */}
             <IntelIngest
               text={intelText}
@@ -721,9 +777,11 @@ export default function Builder() {
                   <FileArchive size={14} /> Download full site .zip + manifest.json ({pages} page{pages > 1 ? "s" : ""})
                 </button>
                 <button onClick={() => setCheckoutOpen(true)} className="btn-ember w-full justify-center">
-                  <CreditCard size={15} /> Order this build — ${priceFor(pages)}
+                  <CreditCard size={15} /> Order this build — ${grossTotal}
                 </button>
-                <p className="text-center text-[11px] text-muted">includes integrity ledger + Sentinel free scan. Membership adds $29/mo Watch</p>
+                <p className="text-center text-[11px] text-muted">
+                  {priceFor(pages)} build{featureAddOns > 0 ? ` + ${featureAddOns} in features you've equipped` : ""} · integrity ledger + Sentinel free scan included
+                </p>
               </div>
             )}
           </div>
@@ -891,25 +949,174 @@ export default function Builder() {
             </div>
             {codeMsg && <p className="mt-2 text-xs text-muted">{codeMsg}</p>}
 
+            {/* features are chosen BEFORE the card is charged, and the
+                running total above updates the moment they are */}
+            <button
+              onClick={() => setClosetOpen(true)}
+              className="mt-3 flex w-full items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-left transition hover:border-ember"
+            >
+              <span className="flex items-center gap-2.5">
+                <Shirt size={15} className="text-ember" />
+                <span>
+                  <span className="block font-display text-sm font-bold">Features — {selectedFeatures.length} equipped</span>
+                  <span className="block text-[11px] text-muted">
+                    {featureAddOns > 0 ? `${featureAddOns} dollar${featureAddOns === 1 ? "" : "s"} of add-ons` : "everything included so far"}
+                  </span>
+                </span>
+              </span>
+              <span className="font-display text-sm font-bold text-ember">Edit</span>
+            </button>
+
             <label className="mt-4 block">
               <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your name (for the order)</span>
               <input className="fm-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Coco" />
             </label>
 
-            <div className="mt-6 flex items-center justify-between rounded-xl bg-paper-2 px-5 py-4">
-              <span className="font-display text-sm font-bold">Total {plan === "membership" ? "today" : "due"}</span>
-              <span className="font-display text-2xl font-extrabold text-ember">
-                ${amount}
-                {plan === "membership" && <span className="text-sm font-medium text-muted">/mo</span>}
-              </span>
+            <div className="mt-6 rounded-xl bg-paper-2 px-5 py-4">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted">{plan === "membership" ? "Membership" : `${pages}-page build`}</span>
+                <span className="font-display font-bold">${gross}</span>
+              </div>
+              {featureAddOns > 0 && (
+                <div className="mt-2 flex items-start justify-between gap-3 text-sm">
+                  <span className="text-muted">
+                    Features ({featurePicks.filter((f) => f.price > 0).length} add-on{featurePicks.filter((f) => f.price > 0).length === 1 ? "" : "s"})
+                    <span className="mt-0.5 block text-[10px] leading-snug text-muted/80">
+                      {featurePicks.filter((f) => f.price > 0).map((f) => f.name).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-display font-bold">${featureAddOns}</span>
+                </div>
+              )}
+              {featurePicks.some((f) => f.price === 0) && (
+                <p className="mt-2 text-[10px] leading-snug text-go">
+                  <CheckCircle size={10} className="mr-1 inline" />
+                  {featurePicks.filter((f) => f.price === 0).length} included with every build:{" "}
+                  {featurePicks.filter((f) => f.price === 0).map((f) => f.name).join(", ")}
+                </p>
+              )}
+              {discount > 0 && (
+                <div className="mt-2 flex items-center justify-between text-sm">
+                  <span className="text-muted">Discount ({code})</span>
+                  <span className="font-display font-bold text-go">−{grossTotal - amount}</span>
+                </div>
+              )}
+              <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
+                <span className="font-display text-sm font-bold">Total {plan === "membership" ? "today" : "due"}</span>
+                <span className="font-display text-2xl font-extrabold text-ember">
+                  ${amount}
+                  {plan === "membership" && <span className="text-sm font-medium text-muted">/mo</span>}
+                </span>
+              </div>
             </div>
 
             <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
               <CreditCard size={16} /> Pay with Stripe + get Sentinel
             </button>
-            {orderResult && <p className="mt-4 rounded-xl border border-go/40 bg-go/10 p-4 text-xs leading-relaxed text-ink/80">{orderResult}</p>}
+            {orderResult && (
+              <div className="mt-4 rounded-xl border border-go/40 bg-go/10 p-4">
+                <p className="text-xs leading-relaxed text-ink/80">{orderResult}</p>
+                <Link
+                  to={`/portal?order=${encodeURIComponent(manifest?.siteId || "")}&contact=${encodeURIComponent(customerName)}`}
+                  className="mt-3 inline-flex items-center gap-1.5 font-display text-xs font-bold text-go hover:underline"
+                >
+                  Open your order portal <ArrowRight size={12} />
+                </Link>
+              </div>
+            )}
             <p className="mt-3 text-center text-[11px] text-muted">Secure checkout via Stripe. Includes provenance ledger. Questions? {SITE.phone}.</p>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Step 1: the business type, chosen before anything is built ──────
+ * The single highest-value question in the whole flow. Twenty industries,
+ * one tap each, plus a "we think you're X" match from the brief so the
+ * right answer is already highlighted when the name is typed. */
+function IndustryPicker({
+  value,
+  hint,
+  onPick,
+}: {
+  value: string;
+  hint: string | null;
+  onPick: (templateId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = getTemplate(value);
+  const industries = industryList();
+  const hintIndustry = hint ? templates.find((t) => t.id === hint) : undefined;
+
+  return (
+    <div className="fm-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="mlabel">Step 1 — what do you do?</p>
+          <p className="mt-1 text-sm text-muted">
+            This picks the layout, the words and the photography. Everything else is built on top.
+          </p>
+        </div>
+      </div>
+
+      {hintIndustry && hintIndustry.id !== value && (
+        <button
+          onClick={() => onPick(hintIndustry.id)}
+          className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl border border-ember bg-ember/5 px-4 py-3 text-left transition hover:bg-ember/10"
+        >
+          <span className="text-xs text-ink/80">
+            From your brief, this looks like a{" "}
+            <strong className="font-display">{hintIndustry.industry.toLowerCase()}</strong> business.
+          </span>
+          <span className="shrink-0 font-display text-xs font-bold text-ember">Use it</span>
+        </button>
+      )}
+
+      <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-paper-2 px-4 py-3">
+        <Store size={15} className="shrink-0 text-ember" />
+        <span className="min-w-0 flex-1 truncate text-sm">
+          <span className="text-muted">Building as</span>{" "}
+          <strong className="font-display">{current.name}</strong>{" "}
+          <span className="text-muted">· {current.industry}</span>
+        </span>
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="shrink-0 font-display text-xs font-bold text-ember hover:underline"
+          aria-expanded={open}
+        >
+          {open ? "Close" : "Change"}
+        </button>
+      </div>
+
+      {open && (
+        <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-line bg-white p-2">
+          <div className="flex flex-wrap gap-1.5">
+            {industries.map((ind) => {
+              const first = templates.find((t) => t.industry === ind);
+              if (!first) return null;
+              const active = first.industry === current.industry;
+              return (
+                <button
+                  key={ind}
+                  onClick={() => { onPick(first.id); setOpen(false); }}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 font-display text-[11px] font-bold transition",
+                    active ? "border-ember bg-ember text-white" : "border-line text-muted hover:border-ember hover:text-ember"
+                  )}
+                >
+                  {ind}
+                  {hintIndustry?.industry === ind && !active && <span className="ml-1 text-go">●</span>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 px-1 text-[10px] leading-relaxed text-muted">
+            {templates.filter((t) => t.industry === current.industry).length} design
+            {templates.filter((t) => t.industry === current.industry).length === 1 ? "" : "s"} in{" "}
+            {current.industry} — you can switch look after the build in Forge Mode.
+          </p>
         </div>
       )}
     </div>
