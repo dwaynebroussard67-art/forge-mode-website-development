@@ -12,6 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
+    "journey": "node scripts/customer-journey.mjs",
     "audit:variety": "node scripts/auditVariety.mjs --strict",
     "preview:variety": "node scripts/previewVariety.mjs --serve"
   },

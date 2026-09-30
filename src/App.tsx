@@ -8,6 +8,7 @@ import Builder from "./pages/Builder";
 import Contact from "./pages/Contact";
 import Home from "./pages/Home";
 import Playbook from "./pages/Playbook";
+import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
 import Sentinel from "./pages/Sentinel";
@@ -102,6 +103,9 @@ export default function App() {
             <Route path="/builder" element={<Builder />} />
             <Route path="/sentinel" element={<Sentinel />} />
             <Route path="/pricing" element={<Pricing />} />
+            <Route path="/portal" element={<Portal />} />
+            <Route path="/account" element={<Portal />} />
+            <Route path="/order" element={<Portal />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/playbook" element={<Playbook />} />

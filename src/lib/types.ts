@@ -215,6 +215,20 @@ export interface PageDef {
   label: string;
 }
 
+/** A feature the customer actually picked in the Feature Closet, frozen at
+ *  the moment they hit order. The id is the closet's; the name and price are
+ *  copied so the order still reads correctly after the catalog changes, and
+ *  so the staff portal never has to join against today's prices to answer
+ *  "what did this person ask for?". */
+export interface FeaturePick {
+  id: string;
+  name: string;
+  /** what it added to the order, in dollars (0 = included) */
+  price: number;
+  /** which plan or tier covers it, for the portal's own language */
+  includedIn: string;
+}
+
 export interface OrderRecord {
   id: string;
   kind: "customer" | "staff";
@@ -229,6 +243,14 @@ export interface OrderRecord {
   createdAt: string;
   manifestId?: string;
   chainRoot?: string;
+  /** what the customer chose in the Feature Closet, and what it cost.
+   *  Without this the studio collects a decision and throws it away. */
+  features?: FeaturePick[];
+  /** build total before any feature add-ons — lets the portal and the
+   *  staff desk show "site $249 + features $300" instead of one opaque sum */
+  buildAmount?: number;
+  /** what the customer has to do next, surfaced on /portal */
+  nextStep?: string;
 }
 
 export interface LeadRecord {

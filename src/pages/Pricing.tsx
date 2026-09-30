@@ -10,10 +10,81 @@ export default function Pricing() {
         Pay for the build and own the files. Member website features are included; advanced Builder, Partner and Founder capabilities are labeled in the Feature Closet before you order—never discovered as a surprise after checkout.
       </SectionHead>
 
+      {/* ── which one do I need? ──────────────────────────────────────
+          The page used to present six priced products at once and never
+          say who should buy which. Wix/Squarespace both reduce the choice
+          to three questions first, then show the plan table. Same idea,
+          in this shop's own words. */}
+      <Reveal>
+        <div className="mt-4 rounded-[18px] border border-line bg-white p-6 md:p-8">
+          <p className="mlabel">Start here — which of these is you?</p>
+          <h3 className="font-display mt-2 text-xl font-bold">Three questions, three answers.</h3>
+          <p className="mt-1 text-sm text-muted">
+            Pick the one that sounds like your business. You can change your mind later — nothing here
+            locks you in, and a one-time build is never charged twice.
+          </p>
+          <div className="mt-6 grid gap-3 md:grid-cols-3">
+            {[
+              {
+                id: "build",
+                q: "I just need a website",
+                a: "One price, built tonight, the files are yours.",
+                price: `from $${PAGE_PRICING[0].price}`,
+                anchor: "one-time",
+                points: ["1–2 pages flat $149", "One Forge pass", "You own every file", "No subscription"],
+              },
+              {
+                id: "membership",
+                q: "I'll be changing it a lot",
+                a: "Unlimited edits, whenever you want them.",
+                price: `$${MEMBERSHIP.price}/mo`,
+                anchor: "membership",
+                points: ["Forge Mode forever", "New pages on 24h turnaround", "Sentinel Watch included", "Cancel anytime"],
+              },
+              {
+                id: "watch",
+                q: "I want someone keeping an eye on it",
+                a: "We scan it, and fix what breaks.",
+                price: "$29/mo",
+                anchor: "sentinel",
+                points: ["Daily autonomous scans", "Email when something fails", "Drift history", "Safe auto-heals on Auto-Heal"],
+              },
+            ].map((c) => (
+              <a
+                key={c.id}
+                href={`#${c.anchor}`}
+                className="group flex flex-col rounded-2xl border border-line bg-paper-2/40 p-5 transition-all hover:border-ember hover:bg-ember/5"
+              >
+                <p className="font-display text-sm font-bold">{c.q}</p>
+                <p className="mt-1 text-xs text-muted">{c.a}</p>
+                <p className="mt-3 font-display text-2xl font-extrabold text-ember">{c.price}</p>
+                <ul className="mt-3 space-y-1.5">
+                  {c.points.map((p) => (
+                    <li key={p} className="flex items-start gap-1.5 text-[11px] text-ink/75">
+                      <Check size={11} className="mt-0.5 shrink-0 text-go" /> {p}
+                    </li>
+                  ))}
+                </ul>
+                <span className="mt-4 inline-flex items-center gap-1 font-display text-[11px] font-bold text-ember">
+                  Show me <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </a>
+            ))}
+          </div>
+          <p className="mt-5 text-center text-xs text-muted">
+            None of them? Bookings, a live menu, 200 photos, a second location — that's a{" "}
+            <a href={SITE.phoneHref} className="font-display font-bold text-ember hover:underline">
+              custom build from ${CUSTOM_MIN}
+            </a>
+            . Same 25% rep rate, no cap on the top end.
+          </p>
+        </div>
+      </Reveal>
+
       <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
         {/* one-time table */}
         <Reveal>
-          <div className="fm-card overflow-hidden">
+          <div id="one-time" className="fm-card scroll-mt-28 overflow-hidden">
             <div className="border-b border-line bg-paper-2/60 px-7 py-5">
               <h3 className="font-display text-xl font-bold">One-time builds — now with an integrity ledger</h3>
               <p className="mt-1 text-sm text-muted">
@@ -75,7 +146,7 @@ export default function Pricing() {
           </div>
 
           {/* Sentinel tiers */}
-          <div className="mt-8 grid gap-4 md:grid-cols-3 lg:grid-cols-3">
+          <div id="sentinel" className="mt-8 grid scroll-mt-28 gap-4 md:grid-cols-3 lg:grid-cols-3">
             {[
               { name: "Sentinel Watch", price: "$29", cadence: "/mo", perks: ["Daily autonomous scans", "9-dimensional audit", "Email alerts on fail", "Provenance verification", "Drift history (30 days)"], cta: "Start Watch" },
               { name: "Sentinel Auto-Heal", price: "$79", cadence: "/mo", perks: ["Everything in Watch", "Auto-patch safe fixes", "Re-chain provenance ledger", "Deploy hook (Netlify/Vercel)", "Slack + webhook alerts"], cta: "Auto-Heal", popular: true },
@@ -97,7 +168,7 @@ export default function Pricing() {
         {/* membership */}
         <Reveal delay={0.1}>
           <div className="space-y-6">
-            <div className="grain relative overflow-hidden rounded-[18px] bg-ink p-8 text-white">
+            <div id="membership" className="grain relative scroll-mt-28 overflow-hidden rounded-[18px] bg-ink p-8 text-white">
               <p className="mlabel on-dark">The membership — now Sentinel included</p>
               <p className="font-display mt-4 text-5xl font-extrabold">
                 ${MEMBERSHIP.price}

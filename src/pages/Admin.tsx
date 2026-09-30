@@ -588,32 +588,104 @@ export default function Admin() {
 
       {/* ── orders ── */}
       {tab === "orders" && (
-        <div className="fm-card mt-8 overflow-x-auto">
-          <table className="fm-table w-full min-w-[640px]">
-            <thead>
-              <tr><th>Order</th><th>Template</th><th>Pages</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td className="font-mono text-xs">{o.id}</td>
-                  <td>{o.templateName}</td>
-                  <td>{o.pages}</td>
-                  <td>{o.plan}</td>
-                  <td className="font-display font-bold">${o.amount}</td>
-                  <td>
-                    <span className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase", o.status === "paid" ? "border-go/40 bg-go/10 text-go" : o.status === "demo" ? "border-line bg-paper-2 text-muted" : "border-ember/40 bg-ember/10 text-ember")}>
-                      {o.status}
-                    </span>
-                  </td>
-                  <td className="text-xs text-muted">{new Date(o.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-              {orders.length === 0 && (
-                <tr><td colSpan={7} className="py-8 text-center text-muted">No orders yet — they'll land here the moment checkout runs.</td></tr>
+        <div className="space-y-4">
+          <div className="fm-card overflow-x-auto">
+            <table className="fm-table w-full min-w-[640px]">
+              <thead>
+                <tr><th>Order</th><th>Business</th><th>Template</th><th>Pages</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr>
+              </thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id}>
+                    <td className="font-mono text-xs">{o.id}</td>
+                    <td className="font-display text-sm font-bold">{o.form?.businessName || o.form?.customerName || "—"}</td>
+                    <td>{o.templateName}</td>
+                    <td>{o.pages}</td>
+                    <td>{o.plan}</td>
+                    <td className="font-display font-bold">${o.amount}</td>
+                    <td>
+                      <span className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase", o.status === "paid" ? "border-go/40 bg-go/10 text-go" : o.status === "demo" ? "border-line bg-paper-2 text-muted" : "border-ember/40 bg-ember/10 text-ember")}>
+                        {o.status}
+                      </span>
+                    </td>
+                    <td className="text-xs text-muted">{new Date(o.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+                {orders.length === 0 && (
+                  <tr><td colSpan={8} className="py-8 text-center text-muted">No orders yet — they'll land here the moment checkout runs.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* ── the build sheet ────────────────────────────────────────
+              An order without its feature list is a guess. Each row below
+              is the literal brief the desk has to work from: who, which
+              template, what they paid for on top, and what they want next.
+              This used to be invisible, so the build started from a guess. */}
+          <div className="fm-card p-6">
+            <p className="mlabel ember">Build sheets</p>
+            <p className="mt-1 text-xs text-muted">
+              What each customer actually asked for. Open the portal link in a new tab to see it exactly as they do.
+            </p>
+            <div className="mt-4 space-y-3">
+              {orders.filter((o) => o.features?.length).length === 0 && (
+                <p className="py-6 text-center text-sm text-muted">
+                  No orders carry a feature set yet.
+                </p>
               )}
-            </tbody>
-          </table>
+              {orders.filter((o) => o.features?.length).map((o) => {
+                const addOns = (o.features || []).reduce((n, f) => n + (f.price || 0), 0);
+                const contact = o.form?.email || o.form?.phone || "";
+                return (
+                  <details key={o.id} className="rounded-xl border border-line bg-paper-2/50 px-4 py-3">
+                    <summary className="cursor-pointer list-none">
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-mono text-xs">{o.id}</span>
+                        <span className="font-display text-sm font-bold">
+                          {o.form?.businessName || o.form?.customerName || o.id}
+                        </span>
+                        <span className="text-xs text-muted">{o.templateName} · {o.pages}p</span>
+                        <span className="ml-auto text-xs font-bold text-ember">
+                          {addOns > 0 ? `+$${addOns} features` : "all included"}
+                        </span>
+                      </span>
+                    </summary>
+                    <div className="mt-3 border-t border-line pt-3">
+                      <ul className="flex flex-wrap gap-1.5">
+                        {(o.features || []).map((f) => (
+                          <li
+                            key={f.id}
+                            className={cn(
+                              "rounded-full border px-2.5 py-1 text-[11px]",
+                              f.price ? "border-ember/40 bg-ember/5 text-ember" : "border-line bg-white text-muted"
+                            )}
+                          >
+                            {f.name}{f.price ? ` · $${f.price}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted">
+                        {o.form?.phone && <span>📞 {o.form.phone}</span>}
+                        {o.form?.email && <span>✉ {o.form.email}</span>}
+                        {o.form?.address && <span>📍 {o.form.address}</span>}
+                        {contact && (
+                          <a
+                            className="font-display font-bold text-ember hover:underline"
+                            href={`/portal?order=${encodeURIComponent(o.id)}&contact=${encodeURIComponent(contact)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            See their portal →
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
