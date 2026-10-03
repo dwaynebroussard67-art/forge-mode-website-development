@@ -240,3 +240,29 @@ input[type="range"] {
   text-transform: uppercase;
   color: var(--color-muted);
 }
+
+/* ── Template book: page turns ──────────────────────────────────────
+ * The reader flips a spread rather than swapping state instantly. The
+ * animation is short and mirrored so "next" and "previous" feel
+ * different under the finger, the same way a real page does.        */
+@keyframes pageNext {
+  from { opacity: 0.35; transform: perspective(1600px) rotateY(-9deg) translateX(18px); }
+  to   { opacity: 1;    transform: perspective(1600px) rotateY(0deg) translateX(0); }
+}
+@keyframes pagePrev {
+  from { opacity: 0.35; transform: perspective(1600px) rotateY(9deg) translateX(-18px); }
+  to   { opacity: 1;    transform: perspective(1600px) rotateY(0deg) translateX(0); }
+}
+.animate-page-next { animation: pageNext 0.42s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.animate-page-prev { animation: pagePrev 0.42s cubic-bezier(0.22, 0.61, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-next, .animate-page-prev { animation: none; }
+}
+
+/* the book's rack and shelf tiles clip long copy rather than growing rows */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

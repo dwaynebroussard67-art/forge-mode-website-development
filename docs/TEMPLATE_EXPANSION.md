@@ -1,5 +1,18 @@
 # Forge Mode — Template Expansion Roadmap
 
+> **Status update (this release):** Release 2 shipped, and the catalog grew
+> again with **expansion wave 2** — 30 more templates including six
+> categories the catalog had never touched: **Dog Breeders & Kennels,
+> Cat Breeders & Catteries, Poultry & Chicken Breeders, Rare & Exotic
+> Animal Breeders, Animal Rescue & Shelter, and Livestock & Ranch.**
+>
+> The catalog is now **74 templates across 26 categories**, shelved as
+> departments → books → pages and browsed with a flip-through reader.
+> For the current shape, the rules for adding a template, and the plan to
+> 1,000, read **`docs/TEMPLATE_LIBRARY.md`** — this file remains the
+> release history for the first 74. The count tables below are the
+> original 20-category plan and are kept for that record.
+
 The gallery keeps its 20 categories and gains depth inside them: three
 distinct one-page templates per category, 60 total, treated as separate
 visual directions — never color swaps. Every template stays recognizable

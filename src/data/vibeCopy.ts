@@ -1,13 +1,20 @@
 import type { IndustryCopy } from "../lib/types";
+import { VIBE_COPY_EXPANSION } from "./vibeCopyExpansion";
+import { VIBE_COPY_FILL } from "./vibeCopyFill";
 
 /* ── Per-vibe copy overrides ──────────────────────────────────────────
  * The content engine fills any theme from its industry copy (COPY in
  * src/lib/contentEngine.ts). Expansion templates need to read like
  * different businesses, not color swaps — so each launch template can
  * override any slice of its industry's copy here, keyed by theme id.
- * Whatever is omitted falls through to the industry copy.             */
+ * Whatever is omitted falls through to the industry copy.
+ *
+ * The two imported maps extend it: VIBE_COPY_FILL adds a third voice to
+ * categories the base catalog already had, and VIBE_COPY_EXPANSION
+ * writes the animal-category voices. Imported entries win on conflict,
+ * so a template id is owned by exactly one file.                       */
 
-export const VIBE_COPY: Record<string, Partial<IndustryCopy>> = {
+const VIBE_COPY_BASE: Record<string, Partial<IndustryCopy>> = {
   /* ── Barbershop ── */
   "barber-after-hours": {
     taglines: ["One chair. One hour. All yours.", "By appointment. By razor. By reputation.", "The city sleeps. The chair doesn't."],
@@ -748,4 +755,10 @@ export const VIBE_COPY: Record<string, Partial<IndustryCopy>> = {
     ],
     captions: ["The checklist, initialed", "Kitchen, before", "Kitchen, after", "The caddy, stocked", "Move-out detail", "Keys, handled with care"],
   },
+};
+
+export const VIBE_COPY: Record<string, Partial<IndustryCopy>> = {
+  ...VIBE_COPY_BASE,
+  ...VIBE_COPY_FILL,
+  ...VIBE_COPY_EXPANSION,
 };

@@ -14,6 +14,7 @@ import { renderMulti, renderSite } from "../lib/renderSite";
 import { apiUrl, health, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, industryList, templates } from "../data/templates";
+import { loadIntake, resolveIntake } from "../lib/intake";
 import { blankManualBrief, type Brief, type FeaturePick, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
 import { cn } from "../utils/cn";
 import { createManifest, embedManifestInHtml, newSiteId, type ProvenanceManifest } from "../lib/provenance";
@@ -32,20 +33,35 @@ function newSecureOrderId(): string {
 
 export default function Builder() {
   const [params] = useSearchParams();
-  const [templateId, setTemplateId] = useState(params.get("template") || templates[0].id);
+
+  /* ── the five answers, if the visitor gave them ──
+   * The landing quiz resolves answers → template + size + headline. The
+   * Builder reads that same resolution, so arriving here from /start or
+   * from the home-page quiz means the form is already filled and the
+   * preview is one click from being live. A URL parameter always wins
+   * over a remembered answer — a rep's link is more specific than a
+   * visitor's last session. */
+  const intake = useMemo(() => loadIntake(), []);
+  const intakeResult = useMemo(() => (intake ? resolveIntake(intake) : null), [intake]);
+  const fromQuiz = params.has("intake") || (!params.has("template") && !!intakeResult);
+
+  const [templateId, setTemplateId] = useState(
+    params.get("template") || intakeResult?.theme.id || templates[0].id,
+  );
   const [pages, setPages] = useState(() => {
-    const n = Number(params.get("pages") || 3);
+    const raw = params.get("pages");
+    const n = raw ? Number(raw) : (intakeResult?.pages ?? 3);
     return Number.isFinite(n) ? Math.min(10, Math.max(1, Math.round(n))) : 3;
   });
   const theme = getTemplate(templateId);
   const genId = useRef(0);
   const [brief, setBrief] = useState<Brief>({
-    businessName: params.get("sample") || "",
+    businessName: params.get("sample") || intake?.name || "",
     address: "",
     phone: "",
     email: "",
-    vibe: "",
-    words: "",
+    vibe: fromQuiz ? (intakeResult?.brief.vibe ?? "") : "",
+    words: fromQuiz ? (intake?.words ?? "") : "",
     notes: "",
   });
 
@@ -317,7 +333,9 @@ export default function Builder() {
   const frameRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    if (params.get("sample")) void generate();
+    /* a quiz answer set is a brief: generate the site on arrival instead
+       of asking the customer to press the same button twice */
+    if (params.get("sample") || (fromQuiz && intake?.name)) void generate();
     const checkout = params.get("checkout");
     if (checkout) {
       setCheckoutOpen(true);
@@ -687,6 +705,15 @@ export default function Builder() {
         {/* top bar */}
         <div className="mb-5 flex flex-wrap items-center gap-4">
           <div>
+            {fromQuiz && intake && (
+              <p className="mb-2 flex flex-wrap items-center gap-2 rounded-full border border-ember/40 bg-ember/10 px-3 py-1.5 text-[11px] text-ink">
+                <Sparkles size={12} className="text-ember" />
+                Filled from your five answers — {intake.name || "sample business"}, {intake.pages} page{intake.pages > 1 ? "s" : ""}, {intake.goal} goal.
+                <Link to="/start" className="font-display font-bold text-ember underline">
+                  Change an answer
+                </Link>
+              </p>
+            )}
             <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with an integrity ledger</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
               Template → your words → <span className="text-ember">site preview + manifest</span>

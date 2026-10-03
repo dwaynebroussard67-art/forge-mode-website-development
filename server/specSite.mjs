@@ -116,6 +116,37 @@ const INDUSTRIES = {
     palette: { bg: "#fffaf2", surface: "#ffffff", text: "#33302a", muted: "#837868", accent: "#e8833a", onAccent: "#2a1608", dark: "#33231a", onDark: "#f7ecdd" },
     fonts: ["Fredoka", "Karla"],
   },
+  /* ── expansion categories (mirrors src/data/templatesExpansion.ts) ── */
+  "dog-breeder-kennel-club": {
+    name: "Dog Breeders & Kennels", image: "/images/ind-dog-kennel.jpg",
+    palette: { bg: "#f6f4ee", surface: "#fffdf8", text: "#1e2a22", muted: "#63705f", accent: "#1f5c3f", onAccent: "#f3fbf5", dark: "#132018", onDark: "#e8f0e6" },
+    fonts: ["Libre Baskerville", "Karla"],
+  },
+  "cat-breeder-quiet-house": {
+    name: "Cat Breeders & Catteries", image: "/images/ind-cat-cattery.jpg",
+    palette: { bg: "#f7f6f2", surface: "#ffffff", text: "#2f3730", muted: "#6f7a70", accent: "#6b7f63", onAccent: "#f6faf4", dark: "#232b24", onDark: "#e9efe7" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "poultry-hatch-day": {
+    name: "Poultry & Chicken Breeders", image: "/images/ind-poultry.jpg",
+    palette: { bg: "#fffdf4", surface: "#ffffff", text: "#3a3220", muted: "#857a5f", accent: "#d99a1f", onAccent: "#2c2207", dark: "#2f2717", onDark: "#fbf3dc" },
+    fonts: ["Baloo 2", "Nunito Sans"],
+  },
+  "rare-breeder-rare-air": {
+    name: "Rare & Exotic Animal Breeders", image: "/images/ind-exotic-breeder.jpg",
+    palette: { bg: "#0b0f12", surface: "#141b20", text: "#ecf2f5", muted: "#8b9aa3", accent: "#48c2c9", onAccent: "#06161a", dark: "#070a0c", onDark: "#ecf2f5" },
+    fonts: ["Chakra Petch", "Inter"],
+  },
+  "rescue-second-chance": {
+    name: "Animal Rescue & Shelter", image: "/images/ind-animal-rescue.jpg",
+    palette: { bg: "#fdf8f4", surface: "#ffffff", text: "#33291f", muted: "#83735f", accent: "#d4552f", onAccent: "#fff6f1", dark: "#241812", onDark: "#f8ebe0" },
+    fonts: ["Archivo Black", "Inter"],
+  },
+  "ranch-open-range": {
+    name: "Livestock & Ranch", image: "/images/ind-livestock-ranch.jpg",
+    palette: { bg: "#f8f4e9", surface: "#fffdf6", text: "#2e2a1c", muted: "#776f57", accent: "#8a6a1f", onAccent: "#fdf6e4", dark: "#222014", onDark: "#f2ecd8" },
+    fonts: ["Anton", "Zilla Slab"],
+  },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
     palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
@@ -124,6 +155,14 @@ const INDUSTRIES = {
 };
 
 const INDUSTRY_KEYWORDS = [
+  /* breeders, poultry, rescues and ranches come before "pets" — a kennel
+   * is a breeding program, and "puppy"/"kitten" alone would misfile it. */
+  ["cat-breeder-quiet-house", ["cat breeder", "cattery", "kitten", "kittens", "ragdoll", "maine coon", "sphynx", "persian cat", "bengal cat"]],
+  ["dog-breeder-kennel-club", ["dog breeder", "breeder", "kennel", "litter", "puppies", "puppy", "stud service", "doodle", "poodle", "retriever", "bulldog", "shepherd"]],
+  ["poultry-hatch-day", ["poultry", "chicken", "chick", "hatchery", "incubator", "pullet", "rooster", " hen ", "laying", "hatching egg", "coop"]],
+  ["rare-breeder-rare-air", ["exotic animal", "rare breed", "reptile", "amphibian", "venomous", "captive-bred", "terrarium", "exotic"]],
+  ["rescue-second-chance", ["animal rescue", "rescue", "shelter", "animal adoption", "adopt a", "humane society", "spca", "rehom", "foster animal"]],
+  ["ranch-open-range", ["ranch", "cattle", "livestock", "sale barn", "hay", "pasture", "grazing", "cow ", "calf", "herd"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

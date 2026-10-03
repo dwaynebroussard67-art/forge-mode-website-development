@@ -15,6 +15,7 @@ import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
 import Sentinel from "./pages/Sentinel";
 import SalesIntake from "./pages/SalesIntake";
+import Start from "./pages/Start";
 import Training from "./pages/Training";
 import Queue from "./pages/Queue";
 import AddTarget from "./pages/AddTarget";
@@ -72,6 +73,9 @@ function NotFound() {
         <Link to="/" className="btn-ember">
           Home
         </Link>
+        <Link to="/start" className="btn-ghost">
+          Start here
+        </Link>
         <Link to="/templates" className="btn-ghost">
           Templates
         </Link>
@@ -101,6 +105,7 @@ export default function App() {
           <RouteErrorGate>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/start" element={<Start />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/builder" element={<Builder />} />
             <Route path="/sentinel" element={<Sentinel />} />

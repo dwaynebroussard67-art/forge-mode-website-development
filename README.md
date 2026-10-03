@@ -46,11 +46,17 @@ The offline content engine still works without a model; one-time live checkout a
 | Public site (home, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
-| Template themes (20 industries) | `src/data/templates.ts` |
+| Template themes — 74 templates across 26 categories (base in `templates.ts`, expansion wave in `templatesExpansion.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion.ts` |
+| **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
+| **The book reader** — flip through a category with arrows, keys or a swipe; every page opens as the real, clickable site | `src/components/TemplateBook.tsx` |
+| **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |
+| Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
+| **Library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
 | **Layout system** — every theme declares a hero, nav, card arrangement, section rhythm and section order; the renderer branches on it, so two templates in one industry are different websites, not one website in two colours | `src/lib/types.ts` (`ThemeLayout`), `src/lib/renderSite.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Variety guard — renders every template and fails if two in the same industry share a DOM shape | `scripts/auditVariety.mjs` (`npm run audit:variety`) |
 | Side-by-side preview of every rendered template | `scripts/previewVariety.mjs` (`npm run preview:variety`) |
+| One way to build a preview, so the book, the quiz and the Builder can't disagree | `src/lib/preview.ts` |
 | Headless click-through of the real bundle in jsdom | `scripts/smoke.mjs` (`npm run smoke`) |
 | 60 static one-page prototypes (4 layout variants, no build step) | `prototypes/` |
 | Offline population engine (fallback when no local model) | `src/lib/contentEngine.ts` |
@@ -114,6 +120,11 @@ columns.
 
 A new template is not finished until it differs from its siblings on
 **layout, copy and photography** — not just name and colour.
+
+The catalog is browsed as **departments → books → pages** (see
+`docs/TEMPLATE_LIBRARY.md`): a category is a book you can open and flip
+through, and every page in it renders the actual site — clickable,
+1–10 pages deep, never a screenshot.
 
 ## Staff accounts and password recovery
 
