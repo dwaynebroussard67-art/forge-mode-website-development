@@ -130,7 +130,7 @@
   <div class="stamp" id="stampBar" style="display:none">
     <div>
       <div class="k">Your stamp — carry it to intake</div>
-      <div class="code" id="stampCode">FM-APP-XXXXXX</div>
+      <div class="code" id="stampCode">FM-APP-[32 HEX CHARACTERS]</div>
     </div>
     <button id="copyStamp" type="button">Copy</button>
   </div>
@@ -185,16 +185,16 @@
 
   <div class="cta" id="ctaBox">
     <p style="font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ff8a6b;font-weight:700;margin-bottom:8px">Next step — your key opens the door</p>
-    <p style="font-size:16px;color:#fff;margin-bottom:14px">We stamped your application the moment you hit submit. That stamp <code style="background:#1a1d1f;padding:2px 6px;border-radius:4px;border:1px solid #3a4246">FM-APP-XXXXXX</code> is the only key that opens the private training on the main site. Same key that lines you up — earliest stamp is first.</p>
+    <p style="font-size:16px;color:#fff;margin-bottom:14px">The application server issued your stamp <code style="background:#1a1d1f;padding:2px 6px;border-radius:4px;border:1px solid #3a4246">FM-APP-[32 HEX CHARACTERS]</code>. Keep it private: the intake portal checks it against your application record and uses it to find your place in the queue.</p>
     <a id="toIntake" class="btn btn-ember" href="#">Enter sales intake → Get training →</a>
-    <p class="meta" style="color:#aeb4b8">If the link fails, paste your stamp at <code>forgemode.com/intake</code> — or try the demo key <code>FM-APP-DEMO01</code></p>
+    <p class="meta" style="color:#aeb4b8">If the link fails, paste your stamp at <code>forgemodedevelopment.com/intake</code> or check the confirmation email.</p>
     <div style="margin-top:14px;display:flex;gap:8px">
       <a href="./thanks.html" class="btn btn-ghost" style="flex:1">← Back to queue</a>
       <a id="altIntake" class="btn btn-ghost" href="#" style="flex:1;background:#1a1d1f;color:#fff;border-color:#3a4246">Open intake</a>
     </div>
   </div>
 
-  <div class="foot">Forge Mode Incorporated</div>
+  <div class="foot">Forge Mode Development</div>
 
 </div>
 <script>
@@ -214,12 +214,13 @@
     }catch{}
     return "";
   }
-  var FORGE_API = (
-    qs.get("api") ||
-    localStorage.getItem("forge_api") ||
-    (location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "http://localhost:8787" : "https://forge-mode-website-development-iv5rl97bb.vercel.app")
-  ).replace(/\/$/, "");
-  var FORGE_INTAKE = FORGE_API + "/intake";
+  var isLocalForge = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  // The static Vercel frontend does not run server/index.mjs. Point this at
+  // the separately hosted API; the applicant portal itself stays on the .com.
+  var FORGE_API = (isLocalForge ? "http://localhost:8787" : "https://api.forgemodedevelopment.com").replace(/\/$/, "");
+  var FORGE_INTAKE = isLocalForge
+    ? "http://localhost:5173/intake"
+    : "https://forgemodedevelopment.com/intake";
   var code = getCode();
   var bar = document.getElementById("stampBar");
   var codeEl = document.getElementById("stampCode");
@@ -235,8 +236,6 @@
   }
   function intakeUrl(){
     var u = FORGE_INTAKE + (code ? "?code=" + encodeURIComponent(code) : "");
-    var api = qs.get("api");
-    if(api) u += (u.indexOf("?")>=0?"&":"?") + "api=" + encodeURIComponent(api);
     return u;
   }
   document.getElementById("toIntake").href = intakeUrl();
@@ -253,7 +252,6 @@
     if(back && code){
       var u = new URL(back.href, location.href);
       u.searchParams.set("code", code);
-      if(qs.get("api")) u.searchParams.set("api", qs.get("api"));
       back.href = u.pathname + (u.search || "") + (u.hash || "");
     }
   }catch{}

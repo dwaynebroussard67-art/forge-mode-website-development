@@ -10,7 +10,7 @@ class Doc(FPDF):
         if hasattr(self, '_no_header'): return
         self.set_font("Helvetica", "B", 8)
         self.set_text_color(120,120,120)
-        self.cell(0, 6, "FORGE MODE INCORPORATED  -  Abbeville, Louisiana  -  If the price is right, we'll start tonight.", align="C")
+        self.cell(0, 6, "FORGE MODE DEVELOPMENT  -  Abbeville, Louisiana  -  Scope and timing confirmed per project.", align="C")
         self.ln(8)
         self.set_draw_color(200,81,46)
         self.set_line_width(0.6)
@@ -20,7 +20,7 @@ class Doc(FPDF):
         self.set_y(-15)
         self.set_font("Helvetica", "I", 7)
         self.set_text_color(130,130,130)
-        self.cell(0, 10, f"Page {self.page_no()}/{{nb}}  |  Forge Mode Sales Training - confidential for approved partners only", align="C")
+        self.cell(0, 10, f"Page {self.page_no()}/{{nb}}  |  Forge Mode Development sales training", align="C")
     def chapter_title(self, title, subtitle=""):
         self.set_font("Helvetica", "B", 17)
         self.set_text_color(26,29,31)
@@ -84,7 +84,7 @@ def guide():
     pdf.set_y(36)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(200,81,46)
-    pdf.cell(0, 6, "FORGE MODE INCORPORATED", align="C")
+    pdf.cell(0, 6, "FORGE MODE DEVELOPMENT", align="C")
     pdf.ln(7)
     pdf.set_font("Helvetica", "", 8)
     pdf.set_text_color(255,255,255)
@@ -99,17 +99,17 @@ def guide():
     pdf.ln(14)
     pdf.set_font("Helvetica", "I", 11)
     pdf.set_text_color(255,255,255)
-    pdf.cell(0, 6, '"If the price is right, we\'ll start tonight."', align="C")
+    pdf.cell(0, 6, '"If the price is right, we\'ll start tonight." - Slogan, not a delivery guarantee.', align="C")
     pdf.ln(10)
     pdf.set_font("Helvetica", "", 8)
     pdf.set_text_color(180,180,180)
-    pdf.cell(0, 5, "For approved sales partners only  -  Key required: FM-APP-XXXXXX", align="C")
+    pdf.cell(0, 5, "For approved sales partners only  -  Stamp required: FM-APP-[stamp]", align="C")
     pdf.ln(5)
-    pdf.cell(0, 5, "Version 1.0  -  Confidential", align="C")
+    pdf.cell(0, 5, "Version 1.0  -  Sales partner training", align="C")
     pdf.ln(18)
     pdf.set_font("Helvetica", "", 7)
     pdf.set_text_color(140,140,140)
-    pdf.multi_cell(0, 4, "This guide is your key-opened download from the gated intake at forge-mode.com/intake.\nKeep this file private. Do not distribute outside Forge Mode.", align="C")
+    pdf.multi_cell(0, 4, "The intake portal verifies a server-issued application stamp at forgemodedevelopment.com/intake. These PDFs are public static files; do not include personal or client-sensitive information in them.", align="C")
     pdf.ln(12)
     pdf.set_draw_color(200,81,46)
     pdf.set_line_width(0.8)
@@ -117,19 +117,19 @@ def guide():
     pdf.ln(6)
     pdf.set_font("Helvetica", "B", 8)
     pdf.set_text_color(255,255,255)
-    pdf.cell(0, 5, "24-hour builds  -  You own the files  -  Sentinel watches after", align="C")
+    pdf.cell(0, 5, "Project-specific timing  -  Exportable files  -  Free manual audit preview", align="C")
     del pdf._no_header
     # TOC
     pdf.add_page()
     pdf.chapter_title("What's inside", "Read once. Then work it every day.")
     pdf.h2("The 6 modules")
-    pdf.body("This is not a motivational pamphlet. It's the system our staff uses - research in the morning, build at midday, call & close in the afternoon - compressed so you can start tonight.")
+    pdf.body("This guide describes internal sales workflows and product limits. Source-check target notes, review draft concepts, get permission before sharing them, and confirm project scope and timing individually.")
     for i, (t, d) in enumerate([
         ("1 - Who you're partnering with", "Belief, heart & soul, why we concentrate on what's good."),
-        ("2 - The business model, in one page", "Templates 1-10 pages ($149-$749), custom minimum $500, 25% + $50 for tier 3/4 monthly plans."),
-        ("3 - Morning: Research (8am-12pm)", "The 3 boxes: privately owned, 5+ years, weak web presence. Where to hunt and how to log."),
-        ("4 - Midday: Build (12pm-3pm)", "Build Studio: pick template, fill brief in their words, Forge, download."),
-        ("5 - Afternoon: Call & Close (3pm-6pm)", "The script, objections, when to size down, when to quote custom, how to log the close."),
+        ("2 - The business model, in one page", "Templates 1-10 pages ($149-$749), custom minimum $500, 25% base commission; no tiered-plan bonus on new sales."),
+        ("3 - Source-check target notes", "Rep assertions are not verified by the pipeline. Record sources and dates; do not invent facts."),
+        ("4 - Draft concept sites", "Use only details you can support; generated copy is illustrative until verified and approved."),
+        ("5 - Permission-based outreach", "The disclosure, project scope, current pricing, contact rules, and how to log an outcome."),
         ("6 - Codes, money & what happens next", "Deal pipeline, commission math, discount codes, next steps."),
     ]):
         pdf.bullet(d, f"{t} -")
@@ -146,7 +146,7 @@ def guide():
     # Module 2
     pdf.chapter_title("Module 2 - The business model, in one page", "Pay for the build, own the files. No hostage hosting.")
     pdf.h2("Templates: 1 to 10 pages")
-    pdf.body("Every theme renders at any page count. Pricing scales with size - one flat price, no subscriptions unless they choose membership.")
+    pdf.body("Current template pricing covers 1-10 pages. Customers receive exported files; hosting and domains are separate. A displayed membership price is not a promise that recurring checkout is available.")
     # pricing table
     pdf.set_font("Helvetica", "B", 7)
     pdf.set_fill_color(44,58,74)
@@ -154,7 +154,7 @@ def guide():
     pdf.cell(24, 7, "  PAGES", border=1, fill=True)
     pdf.cell(72, 7, "  BEST FOR", border=1, fill=True)
     pdf.cell(24, 7, "  PRICE", border=1, fill=True, align="C")
-    pdf.cell(70, 7, "  YOUR CUT (25% + $50 tier 3/4 monthly)", border=1, fill=True)
+    pdf.cell(70, 7, "  YOUR CUT (25% BASE)", border=1, fill=True)
     pdf.ln()
     pdf.set_font("Helvetica", "", 7.5)
     pdf.set_text_color(33,33,33)
@@ -164,6 +164,9 @@ def guide():
         ("4", "Growing shops", "$329", "$82.25 base"),
         ("5", "Established local businesses", "$399", "$99.75 base"),
         ("6", "Teams, galleries", "$469", "$117.25 base"),
+        ("7", "Expanded sections", "$539", "$134.75 base"),
+        ("8", "Larger local sites", "$609", "$152.25 base"),
+        ("9", "Multi-service sites", "$679", "$169.75 base"),
         ("10", "Full operations", "$749", "$187.25 base"),
     ]
     for r in rows:
@@ -175,73 +178,77 @@ def guide():
         pdf.cell(70, 6, f"  {r[3]}", border=1, fill=fill)
         pdf.ln()
     pdf.ln(2)
-    pdf.h2("Custom builds: $500 minimum, no cap")
-    pdf.body("Off-template work - booking flows, daily menus, 200-photo galleries, second locations - is scoped and quoted by what the job actually takes. Never quote a custom job under $500. The portal won't let you log it, and the owner won't honor it. A $500 custom pays you $125 minimum (25%). A $1,200 custom with a tier 3 or tier 4 monthly plan pays you $300 + $50 = $350. The $50 is for the qualifying monthly plan, not for closing the same day.")
+    pdf.h2("Custom builds: $500 minimum; owner-approved quote")
+    pdf.body("Off-template work requires an owner-approved scope and quote. The configured custom-build minimum is $500; a $500 sale yields $125 at the 25% base rate. The former $50 tier-3/4 monthly-plan bonus is inactive for new sales. Do not promise features, price, start, or delivery before approval.")
     pdf.callout("Your 25% is on what the customer actually pays after any discount code the owner authorized. Custom jobs don't discount below $500 - offer a template instead.")
     pdf.h2("Membership: $49/mo")
-    pdf.body("One-time buy includes a single Forge Mode pass (tweak anything, then extract & own it). Membership is unlimited Forge Mode editing forever, priority 24h turnaround on new pages, free hosting walkthrough, and Sentinel Watch ($29 value) included daily scans. Exports are the customer's files - no hostage hosting.")
-    pdf.h2("Forge Sentinel: $29 / $79 / $199")
-    pdf.body("Free scan (paste HTML or URL) -> full 9-check report is the lead magnet.\nWatch $29/mo: daily scans, alerts, 30-day history, ledger check.\nAuto-Heal $79/mo: Watch + auto-patch safe fixes, re-chain provenance, deploy hook.\nAgency $199/mo: 20 sites, white-label certificate, API, priority heal queue.")
+    pdf.body("One-time builds include an export of the agreed files; supported text and styling edits are available in the Builder. The public site lists Forge Membership at $49/month, but recurring checkout is disabled unless the owner has configured and verified fulfillment, renewal, cancellation, and production payment handling. Do not offer it as available until the owner confirms. Hosting and domain costs are separate. Sentinel monitoring is not included.")
+    pdf.h2("Forge Sentinel: free manual beta")
+    pdf.body("The current Sentinel page runs a manual 9-check audit on pasted HTML and previews a local repair copy. A public URL scan requires the separate API. Scheduled monitoring, email alerts, subscription checkout, hosted auto-patches, and deployment hooks are not live. Proposed $29 / $79 / $199 plans are not for sale; do not promise them.")
     # Module 3
     pdf.add_page()
-    pdf.chapter_title("Module 3 - Morning (8am-12pm): Research", "Hunt businesses that check all three boxes.")
-    pdf.h2("The 3 boxes (sacred)")
-    pdf.bullet("Privately owned. Not a chain, not a franchise. Somebody's name is on the door.", "1.")
-    pdf.bullet("In business 5+ years. Established = proven. They've survived, so they're good.", "2.")
-    pdf.bullet("Little to no web presence. A tired Facebook page. A Google listing with just a phone. A 2009 \"under construction.\" Severely underserved is the sweet spot.", "3.")
-    pdf.body("A lead that fails a box is a wasted call. Tick them honestly in Staff Portal -> Pipeline.")
+    pdf.chapter_title("Module 3 - Source-check the target", "The scheduled pipeline drafts from submitted notes; it does not research the web.")
+    pdf.h2("Qualification notes (rep assertions, not verification)")
+    pdf.bullet("Privately owned: record the source you checked; do not guess from a name or storefront.", "1.")
+    pdf.bullet("Established 5+ years: include a dated, reliable source or leave this unconfirmed.", "2.")
+    pdf.bullet("Web presence: check current public pages and record what you saw. Search results may be stale.", "3.")
+    pdf.body("These fields are operator assertions. The pipeline does not independently verify them, and the local model does not browse the web. Do not mark a box yes without a current source.")
     pdf.h2("Where to look")
-    pdf.bullet("Google Maps: industry + nearby towns, sort by reviews, open their links. No website = lead. Old website = better lead.")
-    pdf.bullet("Facebook: business pages that post once a month and take bookings in comments.")
-    pdf.bullet("Chamber of commerce / parade sponsor / fair vendor lists.")
-    pdf.bullet("Drive the town. The best research is a windshield and a notebook.")
+    pdf.bullet("Use current public business listings and the business's own public pages; note the source and date.")
+    pdf.bullet("Check whether a website exists and whether the business is still operating before outreach.")
+    pdf.bullet("Do not guess private contact details, ownership, founding dates, or service claims.")
+    pdf.bullet("Follow applicable contact rules and honor opt-out or do-not-contact requests.")
     pdf.h2("Logging the lead")
-    pdf.body("Staff Portal -> Pipeline -> New lead. Fill business name, city, industry, tick the three boxes, one line of notes: \"22 years in, Facebook page only, owner's son runs it.\" The portal gives the lead a code like FM-8Q2T that follows it from research to win. Target: 6-10 qualified leads per morning.")
+    pdf.body("Staff Portal -> Pipeline -> New target. Enter only information you have a legitimate basis to use; add brief source notes and mark unknown items unconfirmed. The pipeline turns submitted details into an unofficial concept page and draft call notes. It does not conduct external research, verify claims, or establish a relationship with the business. Development demo targets are fictional examples; never contact or log a sale against them.")
     # Module 4
-    pdf.chapter_title("Module 4 - Midday (12pm-3pm): Build", "Build 2-3 finished sites for your best leads.")
-    pdf.body("1. Log into Forge Mode with YOUR account (the owner gave you the password; never share it).\n2. Open Build Studio. Pick the template that matches the business (barbershop, diner, salon, trades...).\n3. Size the site: tiny operation = 1-3 pages. Bigger operation with crews/galleries/history = 5-10 pages. Match the business, don't upsell yet.\n4. Fill the brief from your research:\n   - Name and physical address exactly as they use it\n   - Their own words: lift a sentence from their Facebook or a review (\"walk in a stranger, walk out family.\") That becomes the tagline.\n   - The vibe they give off in photos and reviews\n5. Hit \"Forge my site.\" Read it top to bottom. Fix anything that isn't true about THIS business - wrong is worse than plain.\n6. Turn on Forge Mode for small fixes: swap a color, kill a section, change a price label. Then Download a copy so you can show it on the call.\n\nQuality bar: if you wouldn't be proud to say \"we made this,\" keep editing.")
-    pdf.callout("Your first week you build a real site for a real local business - a $250+ value site, done to the same quality bar. That's your audition. Not a sale price, not commissioned.")
+    pdf.chapter_title("Module 4 - Review an unofficial concept", "Use the Builder for a draft, not an approved customer site.")
+    pdf.body("1. Use your own authorized staff account; never share credentials.\n2. Open Build Studio and choose a template that fits the prospect's stated needs.\n3. Enter only relevant details supported by current, lawful sources. The queue pipeline uses information supplied by staff; it does not browse or verify businesses.\n4. Treat all generated text as unverified. Remove invented hours, prices, service areas, credentials, testimonials, staff names, booking promises, and other factual claims. Use explicit placeholders when facts are unknown.\n5. Review every page, contact detail, link, accessibility issue, and feature claim. The generated site is an unofficial concept; it is not affiliated with or approved by the business.\n6. Do not publish or send a prospect's personalized concept without appropriate permission. If approved for a conversation, identify it clearly as a sample and ask the prospect to confirm facts before any paid order.\n\nQuality bar: never present a draft as the business's real or approved website. Keep every claim supportable.")
+    pdf.callout("Training access or a gift-site request does not make a prospect concept authentic. Confirm deliverables and timing with the owner; do not promise an unverified dollar value or delivery date.")
     # Module 5
-    pdf.chapter_title("Module 5 - Afternoon (3pm-6pm): Call & Close", "\"I already built one for you. Can I text you the link?\"")
-    pdf.h2("When to call")
-    pdf.body("Call between 3 and 6. Never during their rush hours (you know their hours - you researched them).")
-    pdf.h2("The script")
+    pdf.chapter_title("Module 5 - Permission-based outreach", "Introduce the draft honestly; never imply approval or guaranteed delivery.")
+    pdf.h2("Before outreach")
+    pdf.body("Use only permitted, business-appropriate contact methods and times. Confirm the business is active; identify yourself and Forge Mode Development clearly. Do not contact development demo targets. Stop and record a do-not-contact request.")
+    pdf.h2("The opener")
     pdf.set_font("Helvetica", "I", 8.5)
     pdf.set_text_color(44,58,74)
-    pdf.multi_cell(0, 5, "\"Hey, is this {owner}? My name's {you} with Forge Mode out of Abbeville. I'll keep this short - we build websites for local businesses, and I already built one for {business name}. Can I text you the link? I'd rather show you than describe it.\"\n\nThen walk them through THEIR site on the phone: their name, their address, their words. Let the silence work.\n\n\"This is a {1/3/10}-page site, built from our {template} template, live inside 24 hours. One-time price is ${price} - you own the files, no hostage fees. Or it's $49 a month and you can edit anything yourself forever with Forge Mode. If the price is right, we start tonight.\"")
+    pdf.multi_cell(0, 5, "\"Hello, I'm {you} with Forge Mode Development. I put together an unofficial website concept using limited public information. It is not approved by your business and may contain errors. Would you be open to a brief look?\"\n\nIf they agree, share only the clearly labeled concept. Do not send a personalized page or unsolicited texts without appropriate permission.")
+    pdf.ln(3)
+    pdf.h2("Explain price and scope")
+    pdf.set_font("Helvetica", "I", 8.5)
+    pdf.multi_cell(0, 5, "\"A one- or two-page build is $149; three pages are $249. We'll confirm the pages, features, price, and expected timing for your project before you order. You receive exported files; hosting and domain costs are separate. Any optional recurring service must be confirmed available by the owner; explain its price, scope, renewal, and cancellation terms before enrollment.\"")
     pdf.ln(3)
     pdf.h2("When they want something the templates don't do")
-    pdf.body("Booking flow, menu that changes daily, gallery of 200 photos, second location - that's a custom build.\n\"What you're describing is past our templates - that's a custom build. Those start at $500 and I'd quote this one at ${quote}. Same deal: you own every file, and if the price is right, we start tonight.\"")
+    pdf.body("A request outside the current Ready features or templates may require a custom scope. Do not imply a booking integration, daily menu, or other feature exists until confirmed.\n\"That may need a custom scope. Custom builds start at $500. I can confirm the exact deliverables, price, and expected timing with the owner before you decide.\"")
     pdf.h2("Objections")
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.set_text_color(33,33,33)
     pdf.cell(0,5, '"I already have a Facebook page."'); pdf.ln(5)
     pdf.set_font("Helvetica", "", 8.5)
-    pdf.multi_cell(0,5, '"That\'s exactly why I called. A Facebook page is rented land. This is yours, and it\'s what Google reads."')
+    pdf.multi_cell(0,5, '"A social page can help, and a separate website may serve a different purpose. What would you want a website to do for your business?"')
     pdf.ln(2)
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.cell(0,5, '"Too expensive."'); pdf.ln(5)
     pdf.set_font("Helvetica", "", 8.5)
-    pdf.multi_cell(0,5, '"Then let\'s do the 1-pager tonight and grow it when it pays for itself." Use a discount code if the owner authorized one. (Custom jobs don\'t size down below $500 - offer a template instead.)')
+    pdf.multi_cell(0,5, '"Understood. We can review a smaller scope against current pricing, or you can take time to decide. Any discount must be authorized, and custom work starts at $500."')
     pdf.ln(2)
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.cell(0,5, '"I need to think about it."'); pdf.ln(5)
     pdf.set_font("Helvetica", "", 8.5)
-    pdf.multi_cell(0,5, '"Totally fair. The site I built is yours to keep looking at either way. Can I call you Thursday?" - then call Thursday. Do not manufacture urgency: the $50 is earned only when the customer signs tier 3 or tier 4 of a monthly plan.')
+    pdf.multi_cell(0,5, '"Of course. Would you like any follow-up? I will only contact you again if you agree. There is no need to decide today." Do not manufacture urgency; no tiered monthly-plan bonus is available on new sales.')
     pdf.ln(3)
     pdf.h2("Closing")
-    pdf.body("Won: create their order, send the Stripe payment link, set stage to WON, then log the close in Staff Portal -> Deals & pay. Your commission is computed on the spot - what you see there is what you're paid.\nLost: set stage to LOST with one line why. Lost data makes us smarter.\nTarget: 1 close per day. Two is a great day.")
+    pdf.body("Won: create an order only after the customer approves scope and price. Use only a payment method the owner has confirmed is active; a browser return is not proof of payment. Then log the close and review the recorded commission.\nLost or declined: log the outcome and a brief, factual reason. Respect any request not to contact them again.")
     # Module 6
     pdf.add_page()
     pdf.chapter_title("Module 6 - Codes, money & what happens next", "How you get paid, and how the intake key works.")
     pdf.h2("How you get paid")
-    pdf.body("Every closed sale pays you 25% of the sale. Add $50 only when the customer signs tier 3 or tier 4 of a monthly plan. The $49 plan, tier 2 and same-day timing do not qualify.")
+    pdf.body("New sales pay 25% base commission on the approved sale amount. The former $50 tier-3/4 monthly-plan bonus is inactive for new sales; client-supplied monthly tiers are ignored.")
     pdf.set_font("Helvetica", "B", 7)
     pdf.set_fill_color(44,58,74)
     pdf.set_text_color(255,255,255)
     pdf.cell(42, 7, "  SALE", border=1, fill=True)
     pdf.cell(36, 7, "  25% BASE", border=1, fill=True, align="C")
-    pdf.cell(36, 7, "  + TIER 3/4", border=1, fill=True, align="C")
+    pdf.cell(36, 7, "  NEW BONUS", border=1, fill=True, align="C")
     pdf.cell(76, 7, "  YOU MAKE", border=1, fill=True, align="C")
     pdf.ln()
     pdf.set_font("Helvetica", "", 7.5)
@@ -250,8 +257,8 @@ def guide():
         ("$149 starter (1-2 pp)", "$37.25", "-", "$37.25"),
         ("$399 five-pager", "$99.75", "-", "$99.75"),
         ("$500 custom (min)", "$125", "-", "$125"),
-        ("$750 custom + tier 3/4", "$187.50", "+$50", "$237.50"),
-        ("$1,200 custom + tier 3/4", "$300", "+$50", "$350"),
+        ("$750 custom", "$187.50", "-", "$187.50"),
+        ("$1,200 custom", "$300", "-", "$300"),
     ]
     for e in earns:
         fill = earns.index(e)%2==0
@@ -264,11 +271,11 @@ def guide():
         pdf.set_font("Helvetica", "", 7.5)
         pdf.ln()
     pdf.ln(2)
-    pdf.body("Log every close in Deals & pay. The portal does the math and the owner flips each line to PAID when money hits your account. Discount codes live in Staff Portal -> Codes. Only the owner creates them; you apply them when authorized. Your 25% is on what the customer actually pays. Every order goes through Stripe - no cash, no side arrangements.")
+    pdf.body("Log approved deals in Deals & pay. The server calculates the 25% base and the owner marks a sale paid when payment is confirmed. Only the owner authorizes discount codes. Use only the payment flow the owner has verified in the live environment; do not treat an order, checkout return, or pending record as paid.")
     pdf.h2("The intake key system (why you needed a code to get this file)")
-    pdf.body("forge-mode-jobs (the application) mints every applicant a stamp like FM-APP-X7K9Q2 the moment they hit Submit. That code is emailed to them and embedded in the redirect to the walkthrough:\n\nApplication -> Thanks (\"you're in the queue\") -> Partnering walkthrough (\"who you're partnering with\") -> Button -> this site's gated intake at /intake?code=FM-APP-...\n\nThis site's API verifies the code against applications.json. No code = no training download. The key opens only one door - the one cut for that application. It also lines partners up by application time, so the earliest app is the earliest in line.\n\nYou used your key to get here. Keep it. You'll need it to re-enter training and, later, to claim your staff login once approved.")
+    pdf.body("forge-mode-jobs submits each application to the API, which issues a unique 128-bit stamp. That stamp is emailed to the applicant and carried through the walkthrough:\n\nApplication -> Thanks -> Partnering walkthrough -> Main-site intake at forgemodedevelopment.com/intake?code=FM-APP-...\n\nThe production intake portal checks the stamp against applications.json. If the API is unavailable, the portal does not accept a well-formed or cached code as proof. The PDF URLs themselves are public static files, so the stamp protects the intake interface and access tracking, not file confidentiality.\n\nKeep your application link private. You will need the stamp to re-enter the intake portal and, later, to claim your staff login once approved.")
     pdf.h2("Your next 48 hours")
-    pdf.body("1. Read this guide once, straight through.\n2. Pick ONE local business you know. Research it properly and build a 2-page site in Build Studio using their real name and words.\n3. Text the link to someone you trust and practice the script out loud.\n4. Read the Playbook at /playbook - it's the live, daily version of this guide.\n5. Check your email. When the owner approves your app, you'll get a staff login (owner / start-tonight pattern) and a lead code to start the pipeline.\n\nIf the price is right, we start tonight. And Sentinel watches it after.\n\n- D, Forge Mode")
+    pdf.body("1. Read this guide and check the live Playbook at /playbook.\n2. Practice with a fictional sample; do not create or share an unsolicited personalized concept for a real business.\n3. Do not offer recurring membership until the owner confirms production checkout and lifecycle handling.\n4. Use your own authorized staff login. Never share credentials or access another person's account.\n5. Before an order, confirm approved scope, current price, expected timing, customer-provided facts, and hosting/domain responsibilities.\n\nForge Sentinel currently offers a free manual audit of supplied HTML and a local repair preview. Do not promise scheduled monitoring.\n\n- D, Forge Mode")
     pdf.output(str(OUT / "Forge-Mode-Sales-Training-Guide.pdf"))
     print("guide done", OUT / "Forge-Mode-Sales-Training-Guide.pdf")
 
@@ -277,33 +284,33 @@ def cheatsheet():
     pdf.alias_nb_pages()
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_page()
-    pdf.chapter_title("Call Scripts & Objection Cheatsheet", "One page to keep open on the call. Tape it to the wall.")
+    pdf.chapter_title("Call Scripts & Objection Cheatsheet", "Two-page call reference. Keep it open while you work the conversation.")
     pdf.h2("Opener (30 seconds)")
     pdf.set_font("Helvetica", "I", 9)
     pdf.set_text_color(44,58,74)
-    pdf.multi_cell(0, 5, "\"Hey, is this {owner}? My name's {you} with Forge Mode out of Abbeville. I'll keep this short - we build websites for local businesses, and I already built one for {business name}. Can I text you the link? I'd rather show you than describe it.\"")
+    pdf.multi_cell(0, 5, "\"Hello, I'm {you} with Forge Mode Development. I put together an unofficial website concept using limited public information. It is not approved by your business and may contain errors. Would you be open to a brief look?\"")
     pdf.ln(2)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(33,33,33)
-    pdf.multi_cell(0,5, "-> Text the Build Studio preview link immediately. Then: \"I'm looking at it with you - see your name at the top? Your address? That's your sentence from your Facebook about '{tagline}.'\" Let silence work.")
+    pdf.multi_cell(0,5, "Share a personalized concept only with appropriate permission. Label it as a sample; ask the business to confirm all facts before an order or publication.")
     pdf.ln(2)
     pdf.h2("Walkthrough (60 seconds)")
-    pdf.bullet("Scroll top to bottom. Name three things that are specifically THEM, not generic.")
-    pdf.bullet("\"This is a {N}-page site on our {template} theme. Live inside 24 hours.\"")
-    pdf.bullet("\"One-time is ${price} - you own the files. Or $49/mo and you can change anything yourself forever with Forge Mode.\"")
-    pdf.bullet("\"If the price is right, we start tonight.\"  Then shut up.")
+    pdf.bullet("Review the pages, links, contact details, and factual claims together.")
+    pdf.bullet("Confirm the exact scope, features, current price, and expected timing before checkout.")
+    pdf.bullet("One-time builds include exported files; hosting and domain costs are separate.")
+    pdf.bullet("The $49/month membership price is listed, but recurring checkout is not available unless the owner confirms production payment, fulfillment, renewal, and cancellation handling.")
     pdf.h2("Price ladder (say it, then pause)")
-    for line in ["1-2 pages: $149 starter - flat. The foot-in-door.", "3 pages $249, 4 pages $329, 5 pages $399, 10 pages $749", "Custom (off-template): $500 minimum, no cap - quote what it's worth.", "Membership $49/mo includes Sentinel Watch ($29 value)."]:
+    for line in ["Pages: 1-2 $149; 3 $249; 4 $329; 5 $399; 6 $469; 7 $539; 8 $609; 9 $679; 10 $749.", "Custom builds start at $500; confirm scope and price before checkout.", "Membership is listed at $49/month; do not offer it until the owner verifies recurring checkout and lifecycle handling.", "Hosting, domains, Sentinel monitoring, and unlisted services are separate unless expressly included."]:
         pdf.bullet(line)
     pdf.add_page()
     pdf.h2("Objections - word for word")
     objs = [
-        ("\"We already have a Facebook page.\"", "\"That's why I called. A Facebook page is rented land. This is yours - it's what Google reads.\""),
-        ("\"Too expensive.\"", "\"Then let's do the 1-pager tonight at $149 and grow it when it pays for itself. I can use a discount if the owner authorized it.\"  (Custom jobs don't drop below $500 - offer a template.)"),
-        ("\"I have a website guy.\"", "\"Totally get it. I'm not here to replace him - look at this anyway. If yours is better, you keep it. If this is truer to you, we start tonight.\""),
-        ("\"I need to think about it.\"", "\"Fair - the build I did is yours to look at either way. Can I call Thursday? The $50 is tied to a tier 3 or tier 4 monthly plan, not to rushing you today.\""),
-        ("\"Can you do {booking/menu/200 photos/second location}?\"", "\"That's past our templates - that's a custom build. Those start at $500. For yours I'd quote ${X}. Same deal: you own every file.\""),
-        ("\"Send me info.\"", "\"You got it - I'll text the link right now. What's the best number and when can I swing 4 minutes to walk you through your own site?\""),
+        ("\"We already have a Facebook page.\"", "\"That may already meet your needs. What would you want a separate website to do?\""),
+        ("\"Too expensive.\"", "\"Understood. We can review a smaller scope against current pricing, or you can take time to decide. Any discount must be authorized; custom builds start at $500.\""),
+        ("\"I have a website provider.\"", "\"Thanks for letting me know. I won't ask you to replace a service you are happy with.\""),
+        ("\"I need to think about it.\"", "\"Of course. Would you like any follow-up? I'll only contact you again if you agree. There is no need to decide today.\""),
+        ("\"Can you do {booking/menu/gallery/second location}?\"", "\"That needs a scope check. I can confirm whether it is supported, the price, and expected timing before you decide.\""),
+        ("\"Send me info.\"", "\"Certainly. May I send it to you at this address/number? I will label any draft as an unofficial concept.\""),
     ]
     for q,a in objs:
         pdf.set_font("Helvetica", "B", 8.5)
@@ -314,14 +321,14 @@ def cheatsheet():
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.cell(0,5,"Won:"); pdf.ln(5)
     pdf.set_font("Helvetica", "", 8.5)
-    pdf.multi_cell(0,5, "1) Create order in portal. 2) Send Stripe link. 3) Set lead stage WON. 4) Log close in Deals & pay - verify your commission before you hit Save. 5) Text: \"You're in. We start tonight - you'll have a draft by morning.\"")
+    pdf.multi_cell(0,5, "1) Confirm approved scope, price, facts, and expected timing. 2) Use only an owner-approved payment flow verified as active. 3) Treat payment as complete only when the server confirms it. 4) Log the sale and review commission. Do not promise unconfirmed start or delivery dates.")
     pdf.ln(2)
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.cell(0,5,"Lost:"); pdf.ln(5)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.multi_cell(0,5, "Set LOST with one line why. That's not failure - that's data. Review it Monday.")
     pdf.ln(2)
-    pdf.callout("Remember the 3 AM rule: somebody answers. If not, we check messages often. Sentinel watches the site after we ship - but the human on the phone is the moat.")
+    pdf.callout("Do not promise after-hours responses, scheduled Sentinel monitoring, or automatic deployment. Sentinel currently offers a free manual audit and local repair preview.")
     pdf.output(str(OUT / "Sales-Scripts-Cheatsheet.pdf"))
     print("cheatsheet done")
 
@@ -331,12 +338,12 @@ def checklist():
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_page()
     pdf.chapter_title("Daily Checklist & Pipeline Sheet", "Print this. Work it every day. Check boxes with a pen.")
-    pdf.h2("Morning  -  Research (8:00 - 12:00)")
+    pdf.h2("Target review")
     checks = [
-        "Logged 6-10 leads? (name, city, industry, 3 boxes ticked honestly, one-note context)",
-        "Each lead has a code (FM-8Q2T) - using it in everything?",
-        "Picked 2-3 best to build today?",
-        "Checked rush hours so I don't call them at lunch?",
+        "Confirmed the business is active using a current source?",
+        "Recorded source and date for ownership, operating history, and web presence?",
+        "Left unverified qualification fields unconfirmed?",
+        "Checked opt-out/do-not-contact status and appropriate contact rules?",
     ]
     for c in checks:
         pdf.set_font("ZapfDingbats", "", 10)
@@ -344,15 +351,14 @@ def checklist():
         pdf.set_font("Helvetica", "", 9)
         pdf.cell(0,5,c)
         pdf.ln(6)
-    pdf.h2("Midday  -  Build (12:00 - 15:00)")
+    pdf.h2("Concept review")
     checks = [
-        "Logged in with MY staff password (not someone else's)?",
-        "Picked template that matches business vibe?",
-        "Sized correctly (1-3 tiny, 5-10 bigger)?",
-        "Used THEIR name, address, words - not lorem?",
-        "Hit Forge, read every section top to bottom?",
-        "Forge Mode: fixed colors, killed false sections, corrected prices?",
-        "Downloaded copy to show on call?",
+        "Used only details supported by current, legitimate sources?",
+        "Labeled the page as an unofficial concept, not an approved customer site?",
+        "Removed invented hours, prices, testimonials, credentials, staff, and service claims?",
+        "Reviewed all pages, links, contact details, and feature claims?",
+        "Did not publish or send a personalized concept without appropriate permission?",
+        "Used an authorized account and protected credentials?",
         "Would I be proud to say \"we made this\"?",
     ]
     for c in checks:
@@ -361,17 +367,17 @@ def checklist():
         pdf.set_font("Helvetica", "", 9)
         pdf.cell(0,5,c)
         pdf.ln(6)
-    pdf.h2("Afternoon  -  Call & Close (15:00 - 18:00)")
+    pdf.h2("Outreach and order review")
     checks = [
-        "Called 3pm-6pm only?",
-        "Opened with built site, not a pitch?",
-        "Texted link live on the call?",
-        "Named price clearly (size -> price -> membership alternative)?",
-        "Said \"If the price is right, we start tonight\" and paused?",
+        "Used an appropriate contact method and time?",
+        "Identified myself and Forge Mode Development clearly?",
+        "Asked permission before sharing a personalized concept or sending a message?",
+        "If a recurring service was offered, verified availability, charge, renewal, and cancellation terms explained?",
+        "Confirmed project start and delivery timing with the owner?",
         "Handled objection without promising what templates can't do?",
         "Custom quote never under $500?",
         "Close logged in Deals & pay (commission verified before save)?",
-        "Won: order + Stripe + WON.  Lost: LOST + one line why?",
+        "Customer approved terms; order created and sale/outcome recorded accurately?",
     ]
     for c in checks:
         pdf.set_font("ZapfDingbats", "", 10)
@@ -380,16 +386,16 @@ def checklist():
         pdf.cell(0,5,c)
         pdf.ln(6)
     pdf.h2("Pipeline stages (move the card)")
-    pdf.body("RESEARCHED -> BUILT -> CALLED -> WON / LOST - Every lead lives on a card with its FM- code. Move it. That's the review.")
+    pdf.body("Use the current Queue status fields honestly: a prospect draft is not a verified lead or an approved customer site. Demo targets are never contactable or eligible for a sale.")
     pdf.h2("Pay math (write your closes)")
     pdf.set_font("Courier", "", 7)
     pdf.set_fill_color(246,244,239)
     pdf.cell(0, 28, "", border=1, fill=True)
     pdf.set_xy(12, pdf.get_y()+2)
-    pdf.multi_cell(186, 4, "Business        Pages/Kind    Price    25%     +$50    Total    Notes\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________")
+    pdf.multi_cell(186, 4, "Business        Pages/Kind    Price    25%   Total    Notes\n________________  __________  _______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________\n________________  __________  _______  ______  ______  ______  ________________")
     pdf.ln(4)
     pdf.set_font("Helvetica", "", 8)
-    pdf.body("Target: 1 close/day. 2 is a great day. Qualifying monthly-plan bonus: tier 3 or tier 4 only.")
+    pdf.body("No close quota is promised here. New sales earn the 25% base commission only; the former tiered monthly bonus is inactive.")
     pdf.output(str(OUT / "Daily-Checklist.pdf"))
     print("checklist done")
 

@@ -10,8 +10,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.join(__dirname, "data");
 export const SPEC_SITES_DIR = path.join(DATA_DIR, "spec-sites");
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-fs.mkdirSync(SPEC_SITES_DIR, { recursive: true });
+fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+fs.mkdirSync(SPEC_SITES_DIR, { recursive: true, mode: 0o700 });
+try { fs.chmodSync(DATA_DIR, 0o700); } catch {}
+try { fs.chmodSync(SPEC_SITES_DIR, 0o700); } catch {}
 
 export const dataFile = (n) => path.join(DATA_DIR, n);
 export const readJson = (n, fb) => {
@@ -21,7 +23,11 @@ export const readJson = (n, fb) => {
     return fb;
   }
 };
-export const writeJson = (n, v) => fs.writeFileSync(dataFile(n), JSON.stringify(v, null, 2));
+export const writeJson = (n, v) => {
+  const file = dataFile(n);
+  fs.writeFileSync(file, JSON.stringify(v, null, 2), { mode: 0o600 });
+  try { fs.chmodSync(file, 0o600); } catch {}
+};
 
 /* Short uppercase id with a prefix, e.g. T-4F7Q2X. */
 export const uid = (prefix) => `${prefix}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;

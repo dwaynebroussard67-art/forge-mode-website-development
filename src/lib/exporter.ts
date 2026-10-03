@@ -1,5 +1,3 @@
-import JSZip from "jszip";
-
 /* ── Safe downloads ─────────────────────────────────────────────────
  * `saveBlob` is the one path every download goes through. It survives
  * the two things that make a click *look* like a download but produce
@@ -75,6 +73,7 @@ export function downloadText(filename: string, text: string, mime = "text/html")
 }
 
 export async function downloadZip(folderName: string, files: Record<string, string>): Promise<void> {
+  const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   for (const [name, content] of Object.entries(files)) zip.file(name, content);
   const blob = await zip.generateAsync({ type: "blob" });

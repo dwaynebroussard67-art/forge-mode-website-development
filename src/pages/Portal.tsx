@@ -1,18 +1,10 @@
-/* The customer portal — the only page a paying customer ever comes back to.
- *
- * Before this, a customer paid and was dropped back on the studio with
- * nothing to return to: no receipt, no status, no record of the features
- * they picked. Every competitor's customer lives in a dashboard; this is
- * ours.
- *
- * The shape is borrowed deliberately from agency client portals (OnRamp,
- * Client Portal.io, GoHighLevel's client portal): three questions, always
- * in this order — what did I buy, where is it now, what do I do next.
- */
+/* Customer-facing view of the order/request record. It reports only the
+ * server status and recorded request details; it does not infer fulfillment,
+ * delivery, hosting, or project progress from a payment event. */
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  AlertCircle, ArrowRight, CheckCircle2, Circle, Clock, FileText,
+  AlertCircle, ArrowRight, Clock, FileText,
   Loader2, LockKeyhole, Phone, Search, ShieldCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -22,24 +14,34 @@ import { apiBase } from "../lib/store";
 import type { FeaturePick } from "../lib/types";
 import { cn } from "../utils/cn";
 
-/* What the order is doing, in the customer's words. `status` comes off the
- * record; the copy is ours so the portal never leaks internal jargon. */
-interface Stage { key: string; label: string; blurb: string }
+interface StatusMessage { label: string; detail: string; confirmed: boolean }
 
-const STAGES: Stage[] = [
-  { key: "received", label: "Order received", blurb: "Your build is in the queue and paid for." },
-  { key: "brief", label: "Brief confirmed", blurb: "We call you to check the details before anyone writes a word." },
-  { key: "building", label: "Building your site", blurb: "The engine drafts it, then a human reads every page." },
-  { key: "review", label: "Your review", blurb: "You get the link, make every change yourself in Forge Mode." },
-  { key: "live", label: "Live", blurb: "Files delivered, domain pointed, walkthrough done." },
-];
-
-/* status → how far along the ladder we are. Unknown statuses stop at the
- * first rung rather than guessing a position the customer wasn't told. */
-function stageIndex(status: string): number {
-  if (status === "paid") return 3;
-  if (status === "demo") return 0;
-  return 1;
+function statusMessage(status: string): StatusMessage {
+  if (status === "paid") return {
+    label: "Payment confirmed",
+    detail: "A signed Stripe event confirms payment for this order. This does not set project scope, a delivery date, hosting, or completion; contact Forge Mode to agree on next steps.",
+    confirmed: true,
+  };
+  if (status === "pending") return {
+    label: "Awaiting Stripe confirmation",
+    detail: "A Checkout session was created, but payment is not confirmed in this order record yet. If you completed checkout, refresh shortly or contact Forge Mode.",
+    confirmed: false,
+  };
+  if (status === "processing") return {
+    label: "Request processing",
+    detail: "The order request is being recorded. Refresh shortly. This status does not confirm payment or a delivery commitment.",
+    confirmed: false,
+  };
+  if (status === "demo") return {
+    label: "Request recorded — not paid",
+    detail: "Online checkout could not be started, so no payment is confirmed. This record is not an accepted project or delivery commitment; contact Forge Mode to confirm scope and next steps.",
+    confirmed: false,
+  };
+  return {
+    label: "Status needs confirmation",
+    detail: "The current order status is not recognized. Contact Forge Mode before assuming payment, project approval, or delivery timing.",
+    confirmed: false,
+  };
 }
 
 interface Lookup {
@@ -75,8 +77,8 @@ export default function Portal() {
     const q = new URLSearchParams(window.location.search);
     const preId = q.get("order");
     const preContact = q.get("contact");
+    if (preId) setId(preId);
     if (preId && preContact) {
-      setId(preId);
       setContact(preContact);
       void run(preId, preContact);
     }
@@ -87,7 +89,7 @@ export default function Portal() {
     const a = (orderId ?? id).trim();
     const b = (who ?? contact).trim();
     if (!a || !b) {
-      setError("We need both the order number and the email or phone you gave us.");
+      setError("We need both the order number and the email address you used at checkout.");
       return;
     }
     setBusy(true);
@@ -99,7 +101,7 @@ export default function Portal() {
         { signal: AbortSignal.timeout(8000) }
       );
       if (r.status === 404) {
-        setError("No order matches that number and contact. Check the confirmation we sent you, or call us and we'll find it in a second.");
+        setError("No order matches that number and email. Check both details, or contact Forge Mode and tell us the email you used so we can help locate the request.");
         return;
       }
       if (!r.ok) {
@@ -119,18 +121,16 @@ export default function Portal() {
     void run();
   }
 
-  const done = order ? stageIndex(order.status) : -1;
+  const paymentState = order ? statusMessage(order.status) : null;
   const addOns = order?.features?.reduce((n, f) => n + (f.price || 0), 0) ?? 0;
 
   return (
     <div className="mx-auto max-w-4xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
       <SectionHead
         label="Customer portal"
-        title={<>Your build, <Italic>where it actually is.</Italic></>}
+        title={<>Order request, <Italic>status and next steps.</Italic></>}
       >
-        No password, no sales funnel. Put in the order number from your confirmation
-        plus the email or phone you gave us, and you'll see exactly what we owe you
-        and what happens next.
+        Enter the order number and email used at checkout to view the status recorded by the order desk and the details submitted. This lookup does not itself confirm payment, project approval, or a delivery date.
       </SectionHead>
 
       <Reveal>
@@ -142,7 +142,7 @@ export default function Portal() {
               </span>
               <input
                 className="fm-input font-mono"
-                placeholder="FM-A1B2C3"
+                placeholder="FM- (32-character order code)"
                 value={id}
                 onChange={(e) => setId(e.target.value)}
                 autoComplete="off"
@@ -150,14 +150,15 @@ export default function Portal() {
             </label>
             <label className="block">
               <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">
-                Email or phone
+                Email used at checkout
               </span>
               <input
+                type="email"
                 className="fm-input"
-                placeholder="you@yourbusiness.com"
+                placeholder="you@example.com"
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
-                autoComplete="off"
+                autoComplete="email"
               />
             </label>
             <button type="submit" disabled={busy} className={cn("btn-ember mt-auto justify-center !py-3", busy && "opacity-70")}>
@@ -193,54 +194,30 @@ export default function Portal() {
                 <span
                   className={cn(
                     "rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest",
-                    order.status === "paid" ? "bg-go/10 text-go" : "bg-ember/10 text-ember"
+                    paymentState?.confirmed ? "bg-go/10 text-go" : "bg-amber-100 text-amber-950"
                   )}
                 >
-                  {order.status === "paid" ? "Paid" : "In the queue"}
+                  {paymentState?.label || "Status unavailable"}
                 </span>
               </div>
 
-              <ol className="mt-6 space-y-0">
-                {STAGES.map((s, i) => {
-                  const reached = i <= done;
-                  const current = i === done;
-                  return (
-                    <li key={s.key} className="flex gap-4">
-                      <div className="flex flex-col items-center">
-                        <span
-                          className={cn(
-                            "grid h-8 w-8 shrink-0 place-items-center rounded-full border-2",
-                            reached ? "border-go bg-go text-white" : "border-line bg-white text-muted"
-                          )}
-                        >
-                          {reached ? <CheckCircle2 size={16} /> : <Circle size={12} className="opacity-40" />}
-                        </span>
-                        {i < STAGES.length - 1 && (
-                          <span className={cn("w-0.5 flex-1", i < done ? "bg-go" : "bg-line")} style={{ minHeight: 28 }} />
-                        )}
-                      </div>
-                      <div className={cn("pb-6", i === STAGES.length - 1 && "pb-0")}>
-                        <p className={cn("font-display text-sm font-bold", !reached && "text-muted")}>
-                          {s.label}
-                          {current && (
-                            <span className="ml-2 rounded-full bg-ember/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-ember">
-                              you are here
-                            </span>
-                          )}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-muted">{s.blurb}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              <div
+                className={cn(
+                  "mt-6 rounded-xl border p-4",
+                  paymentState?.confirmed ? "border-go/40 bg-go/5" : "border-amber-300 bg-amber-50"
+                )}
+                aria-live="polite"
+              >
+                <p className="font-display text-sm font-bold">{paymentState?.label || "Status unavailable"}</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink/80">{paymentState?.detail}</p>
+              </div>
             </div>
           </Reveal>
 
           {/* ── what you bought ── */}
           <Reveal delay={0.05}>
             <div className="fm-card p-6 md:p-8">
-              <p className="mlabel">What you ordered</p>
+              <p className="mlabel">Build request details</p>
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted">
@@ -260,7 +237,7 @@ export default function Portal() {
                 )}
                 <div className="flex items-center justify-between border-t border-line pt-3">
                   <span className="font-display font-bold">
-                    Total {order.plan === "membership" ? "today" : "paid"}
+                    {order.status === "paid" ? "Total paid" : "Amount requested"}
                   </span>
                   <span className="font-display text-xl font-extrabold text-ember">{money(order.amount)}</span>
                 </div>
@@ -269,10 +246,10 @@ export default function Portal() {
               {order.features.length > 0 && (
                 <div className="mt-5 border-t border-line pt-5">
                   <p className="font-display text-sm font-bold">
-                    Your feature set — {order.features.length} equipped
+                    Requested features — {order.features.length} selected
                   </p>
                   <p className="mt-1 text-[11px] text-muted">
-                    This is the list the build desk works from. If something's missing or wrong, call us and it's changed before we start.
+                    These are the feature selections attached to your request. Contact Forge Mode to correct the scope before any work is agreed.
                   </p>
                   <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                     {order.features.map((f) => (
@@ -296,7 +273,7 @@ export default function Portal() {
               {order.chainRoot && (
                 <p className="mt-5 flex items-center gap-2 border-t border-line pt-4 font-mono text-[10px] uppercase tracking-widest text-muted">
                   <ShieldCheck size={12} className="text-go" />
-                  Build proof {order.chainRoot.slice(0, 12)} · manifest {order.manifestId || order.id}
+                  Build manifest {order.chainRoot.slice(0, 12)} · site {order.manifestId || order.id}
                 </p>
               )}
             </div>
@@ -310,14 +287,14 @@ export default function Portal() {
               </p>
               <p className="mt-3 text-sm leading-relaxed text-ink/80">
                 {order.nextStep ||
-                  "We call you to confirm the brief, then the build starts. Same day if the price is right."}
+                  "We’ll review your brief and confirm scope, delivery timing, and next steps. A delivery date is not set until we agree on it together."}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <a href={SITE.phoneHref} className="btn-ember">
                   <Phone size={15} /> Call {SITE.phone}
                 </a>
-                <Link to={`/builder?order=${encodeURIComponent(order.id)}`} className="btn-ghost">
-                  <FileText size={15} /> Open the builder
+                <Link to="/builder" className="btn-ghost">
+                  <FileText size={15} /> Start a new draft
                 </Link>
               </div>
               <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
@@ -335,9 +312,9 @@ export default function Portal() {
         <Reveal delay={0.1}>
           <div className="mt-10 grid gap-4 sm:grid-cols-3">
             {[
-              { icon: ShieldCheck, t: "Your files are yours", d: "We hand over the actual site files. No hostage hosting, no forever fee to keep editing." },
-              { icon: Clock, t: "24 hours, or we tell you", d: "Every build has a 24-hour turnaround. If it slips you'll hear it from us first." },
-              { icon: Phone, t: "A person answers", d: "Any hour. If nobody picks up, we read messages often. Call " + SITE.phone + "." },
+              { icon: ShieldCheck, t: "Files and hosting", d: "The Builder can export draft site files. Project deliverables and any hosting are agreed separately." },
+              { icon: Clock, t: "Project-specific timing", d: "We confirm the scope and expected delivery timing with you before work begins." },
+              { icon: Phone, t: "Contact Forge Mode", d: "Call or text " + SITE.phone + ". If we miss you, leave a message and we’ll follow up when available." },
             ].map((c) => (
               <div key={c.t} className="fm-card p-5">
                 <c.icon size={18} className="text-ember" />

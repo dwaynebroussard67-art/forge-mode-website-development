@@ -1,9 +1,8 @@
-# FORGE MODE INCORPORATED
+# FORGE MODE DEVELOPMENT
 
 > *"If the price is right, we'll start tonight."*
 
-Custom websites for real local businesses, built in 24 hours. This repo is the
-whole operation: the public site, the template engine, the Forge Mode editor,
+Custom websites for local businesses, with scope, price, and expected delivery timing confirmed per project. This repo contains the public site, the template engine, the Forge Mode editor,
 **Forge Sentinel**, the staff portal, and the API server.
 
 ## Run it
@@ -22,7 +21,7 @@ npm run dev               # site on :5173, /api proxied to the server
 
 Production: `npm run build`, then `node server/index.mjs` serves `dist/`.
 
-Vercel: this is a Vite SPA. `vercel.json` pins the Vite preset (`npx vite build` → `dist/`) so Vercel does **not** treat `npm start` (the local API+Vite helper) as the production server. Client-side routing (`/sentinel`, `/builder`, …) rewrites to `index.html`.
+Vercel: this is a Vite SPA. `vercel.json` pins the Vite preset (`npx vite build` → `dist/`) so Vercel does **not** treat `npm start` (the local API+Vite helper) as the production server. Client-side routing (`/sentinel`, `/builder`, …) rewrites to `index.html`. The intended frontend domain is `https://forgemodedevelopment.com`; verify its DNS and Vercel assignment before treating it as a live deployment. The API must be hosted separately (see [`docs/API_HOSTING.md`](docs/API_HOSTING.md)).
 
 ### Nothing works / every button is dead?
 
@@ -35,11 +34,10 @@ In that order:
    (open `http://localhost:5173`, not the file, not a subfolder).
 3. Clicks inside the **Build Studio preview** navigate the previewed site; they
    only select elements when **Forge Mode** is ON. Toggle it in the preview's top bar.
-4. `npm start` boots the API too, so staff login, discount codes and orders stop
-   falling back to demo mode.
+4. `npm start` boots the API too, so staff login, discount codes, checkout and orders use the server. Without the API, checkout fails clearly rather than pretending an order was received.
 
 Configure Stripe + your local AI model in [`server/.env`](server/.env.example).
-Everything degrades gracefully without them (offline content engine, demo orders).
+The offline content engine still works without a model; one-time live checkout and staff data require the API plus webhook setup. Recurring membership checkout stays disabled by default until billing, fulfillment, renewal, and cancellation flows are ready. The Vercel frontend is static and does not host `server/index.mjs`.
 
 ## What's inside
 
@@ -47,7 +45,7 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | ----- | ----- |
 | Public site (home, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
-| **Research ingest** — paste the business's research intel, it reads it and fills the brief boxes (auto-picks the template); wired into the Build Studio, Tonight's targets and the queue's "Build in Studio" | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
+| **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
 | Template themes (20 industries) | `src/data/templates.ts` |
 | **Layout system** — every theme declares a hero, nav, card arrangement, section rhythm and section order; the renderer branches on it, so two templates in one industry are different websites, not one website in two colours | `src/lib/types.ts` (`ThemeLayout`), `src/lib/renderSite.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
@@ -59,7 +57,7 @@ Everything degrades gracefully without them (offline content engine, demo orders
 | Forge Mode DOM editor (click-to-edit anything in the preview, edits bake into export) | `Builder.tsx` + bridge in `renderSite.ts` |
 | Staff portal — pipeline, deals & pay, orders, codes | `src/pages/Admin.tsx` |
 | **Sales portal** — four-tier keys, 60-day training, rep queue, additions, commissions (see `docs/SALES_PIPELINE.md`) | `src/pages/Training.tsx`, `Queue.tsx`, `AddTarget.tsx`, `BuildRequest.tsx`, `Commissions.tsx` |
-| Overnight target pipeline — research → spec site → pitch notes, nightly | `server/pipeline.mjs`, `server/specSite.mjs` |
+| Scheduled prospect pipeline — drafts from operator-supplied notes; no independent web research or contact verification | `server/pipeline.mjs`, `server/specSite.mjs` |
 | Training modules (60-day program, seeded from the playbook, D-editable) | `server/seed/trainingModules.mjs` |
 | Pay structure + custom minimum + addition catalog (single source of truth) | `src/config/pricing.json` |
 | Staff playbook (morning research / build / call & close) | `docs/ASSISTANT_PLAYBOOK.md`, rendered at `/playbook` |
@@ -68,25 +66,29 @@ Everything degrades gracefully without them (offline content engine, demo orders
 
 ## The business model, in code
 
-- **Templates, 1–10 pages.** Every theme renders at any page count; pricing
-  scales with size (`src/config/site.ts`).
+- **Templates, 1–10 pages.** Every theme supports the configured 1–10 page range; pricing
+  scales with size (`src/config/pricing.json`).
 - **Population.** Name + address + the owner's own words + vibe go in; a full
   site comes out — via your local model when configured, offline engine otherwise.
-- **Forge Mode.** One-time buy includes a single edit pass; the $49/mo
-  membership edits forever. Exports are the customer's files — no hostage hosting.
+- **Forge Mode.** One-time builds include supported local text/style editing and an export
+  of the agreed files. Hosting and domains are separate. The $49/month membership is a
+  reference price, not currently available by default; recurring checkout and fulfillment
+  remain paused until verified.
 - **The coding system.** Staff logins, lead codes (`FM-XXXX`) that follow a lead
-  from research to close, and discount codes minted by the owner.
-- **Custom builds + rep pay.** Off-template work is **$500 minimum, no cap**.
-  Reps earn **25% of every sale** (so $125 minimum on a custom job) plus a flat
-  **$50 bonus only when the customer signs a tier 3 or tier 4 monthly plan** —
-  not for a same-day close, and not for the $49 plan or tier 2. Closes are logged
-  in Staff Portal → *Deals & pay*; the commission is computed there and re-checked by the server. Every number lives
-  in `src/config/pricing.json` — change it once, it changes everywhere.
-- **Forge Sentinel.** After the build, 9 checks + an integrity ledger in the
-  HTML + safe auto-heals. Free scan, then Watch $29 / Auto-Heal $79 / Agency
-  $199. Not marked patent-pending; hold notes in `docs/PATENT_DRAFT.md`.
-- **The three boxes.** The playbook and portal enforce the target profile:
-  privately owned, 5+ years established, little/no web presence.
+  from entry to close, and discount codes minted by the owner.
+- **Custom builds + rep pay.** Off-template work starts at a **$500 minimum**; the owner
+  approves scope, price, and timing. Reps earn **25% base commission** on the recorded
+  sale amount (a $500 sale yields $125). The former $50 tier-3/4 monthly-plan bonus is
+  inactive for new sales; client-supplied tiers are ignored. Historical records may retain
+  legacy values. The server recomputes commission and the owner controls paid status.
+- **Forge Sentinel (manual beta).** The app can run a 9-check audit on pasted
+  HTML and preview safe local repairs. Public URL scans require the separately
+  hosted API. Scheduled customer-site monitoring, alerts, paid plans, and
+  automatic deployment are not live. Build manifests use non-cryptographic
+  hashes and are not signatures. See `docs/AUTOMATION.md` for the current scope.
+- **The qualification checklist.** Reps record assertions about private ownership,
+  five-plus years in business, and limited web presence. The pipeline does not verify
+  those claims; document sources and confirm them before outreach.
 
 ## What counts as a different template
 
@@ -113,25 +115,21 @@ columns.
 A new template is not finished until it differs from its siblings on
 **layout, copy and photography** — not just name and colour.
 
-## Staff logins (demo)
+## Staff accounts and password recovery
 
-`owner / start-tonight` (admin) · `assistant / research-call-close` (admin-tier, legacy) ·
-`trainee / first-week` · `rep / close-tonight` — change before launch
-(see `server/README.md`).
+No shared demo login is created or displayed. After starting the API, provision
+or recover the owner account in a private terminal with `npm run account:owner`;
+on a fresh install the suggested username is `ironscribe`. Enter a new private
+password at the masked prompts. Owners can change their username/password in
+Admin → Setup and issue one-time, forced-change resets for staff accounts.
+Email-based password reset is not configured; owner recovery requires access to
+the API host. See `server/README.md` for details.
 
 The **sales portal** (what an approved applicant's key opens):
 
-- `/training` — the 60-day program. Finishing it doesn't make a rep: it opens
-  the call with D, where the only Approve happens. Either way the trainee
-  keeps the $250+ gift site the engine builds for them.
-- `/queue` — the rep's daily call queue. Overnight the pipeline researched
-  and spec-built every business the rep queued; contact info stays hidden
-  until the rep pulls the packet (the commitment moment). Every pulled
-  target needs an outcome — sold (log the sale) or declined. Unworked
-  targets roll off quietly the next morning (a private capacity signal for
-  the owner, never a strike).
-- `/build-request` — paid additions on sold sites ($75 page / $150 feature /
-  custom quoted, 25% to the rep, payment before build, ship = payout).
+- `/training` — the 60-day program. Completing the gate permits a request for an owner review call; it does not promote a trainee. A neutral, public concept preview may be requested separately, with no assigned dollar value or Builder-editor access.
+- `/queue` — the rep's daily call queue. The nightly pipeline processes operator-supplied notes into an unofficial concept preview and draft pitch notes; it does not independently research or verify businesses. Contact details stay hidden until the rep requests the packet. Demo targets are non-contactable. Outcomes and quiet roll-offs are workflow states, not evidence of customer contact or a sale.
+- `/build-request` — additions on sold sites ($75 page / $150 feature; custom owner quote up to $1M). The owner records confirmed payment before build and handles rep payout separately; no automatic payout.
 - `/commissions` — the rep's ledger; the owner flips lines to paid here.
 
 Full build note, defaults and env knobs: `docs/SALES_PIPELINE.md`.

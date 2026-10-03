@@ -166,7 +166,7 @@ function CommissionsPage({ user }: { user: { user: string; name: string; role: s
             <HandCoins size={30} className="text-ember" /> Commissions.
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {pct} of every sale, plus $50 only for a tier 3 or tier 4 monthly plan, and {pct} of every shipped addition — computed server-side from pricing.json, every time.
+            {pct} base commission on recorded sales and shipped additions, computed server-side. The legacy $50 tier 3–4 monthly-plan bonus is inactive because no tiered monthly product is currently offered.
           </p>
         </div>
       </div>

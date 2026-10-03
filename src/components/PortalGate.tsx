@@ -2,7 +2,7 @@ import { KeyRound, Loader2, Lock, ShieldAlert } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { SITE } from "../config/site";
-import { isAuthed, login, logout, sessionRole, validateSession } from "../lib/store";
+import { changePassword, isAuthed, login, logout, sessionRole, validateSession } from "../lib/store";
 import { portalMe, tierOf, type PortalUser } from "../lib/portal";
 import { MLabel } from "./ui";
 
@@ -14,6 +14,7 @@ import { MLabel } from "./ui";
 type GateState =
   | { status: "loading" }
   | { status: "login"; error?: string; busy?: boolean }
+  | { status: "password"; user: PortalUser; error?: string; busy?: boolean }
   | { status: "denied"; user: PortalUser }
   | { status: "open"; user: PortalUser };
 
@@ -31,6 +32,8 @@ export default function PortalGate({
   const [state, setState] = useState<GateState>({ status: "loading" });
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
+  const [nextPass, setNextPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
 
   async function load() {
     setState({ status: "loading" });
@@ -45,7 +48,9 @@ export default function PortalGate({
     }
     const me = await portalMe();
     if (me) {
-      if (tierOf(me.role) < minTier) setState({ status: "denied", user: me });
+      if (me.mustChangePassword) {
+        setState({ status: "password", user: me });
+      } else if (tierOf(me.role) < minTier) setState({ status: "denied", user: me });
       else setState({ status: "open", user: me });
       return;
     }
@@ -80,6 +85,29 @@ export default function PortalGate({
     }
   }
 
+  async function setFirstPassword(e: FormEvent) {
+    e.preventDefault();
+    if (state.status !== "password") return;
+    const currentUser = state.user;
+    if (nextPass.length < 12) {
+      setState({ status: "password", user: currentUser, error: "Choose at least 12 characters." });
+      return;
+    }
+    if (nextPass !== confirmPass) {
+      setState({ status: "password", user: currentUser, error: "The passwords do not match." });
+      return;
+    }
+    setState({ status: "password", user: currentUser, busy: true });
+    const result = await changePassword("", nextPass);
+    if (!result.ok) {
+      setState({ status: "password", user: currentUser, error: result.error || "Couldn't update the password." });
+      return;
+    }
+    setNextPass("");
+    setConfirmPass("");
+    await load();
+  }
+
   if (state.status === "loading") {
     return (
       <div className="grid min-h-[70vh] place-items-center px-5 pt-32 pb-24">
@@ -97,7 +125,7 @@ export default function PortalGate({
           <MLabel ember>Portal — {area}</MLabel>
           <h1 className="font-display mt-3 text-2xl font-extrabold">Your key, please.</h1>
           <p className="mt-1 text-sm text-muted">
-            The account D cut for you when your application was approved. Activity logs to your name.
+            Use the account issued by the owner. Activity logs to your name; usernames are case-insensitive.
           </p>
           <label className="mt-6 block">
             <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Username</span>
@@ -111,13 +139,37 @@ export default function PortalGate({
           <button type="submit" disabled={state.busy} className="btn-ember mt-6 w-full justify-center">
             <KeyRound size={15} /> {state.busy ? "Checking…" : "Unlock"}
           </button>
-          <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-widest text-muted">
-            demo: owner / start-tonight · trainee / first-week · rep / close-tonight
+          <p className="mt-3 text-center text-xs leading-relaxed text-muted">
+            Forgotten password? Ask the account owner for a temporary reset. This portal does not send reset emails; owner recovery requires access to the API server.
           </p>
           <p className="mt-3 text-center text-xs leading-relaxed text-muted">
-            Applied but not approved yet? No login exists until D approves you — your application stamp still opens the{" "}
-            <Link to="/intake" className="underline decoration-ember underline-offset-2 hover:text-ember">public training download</Link>.
+            Applied but not approved yet? No staff login exists until the owner approves you. The application stamp opens the{" "}
+            <Link to="/intake" className="underline decoration-ember underline-offset-2 hover:text-ember">training intake portal</Link>; the linked PDFs are public static files, not confidential.
           </p>
+        </form>
+      </div>
+    );
+  }
+
+  if (state.status === "password") {
+    return (
+      <div className="grid min-h-[70vh] place-items-center px-5 pt-32 pb-24">
+        <form onSubmit={setFirstPassword} className="fm-card w-full max-w-sm bg-white p-8">
+          <MLabel ember>Security setup</MLabel>
+          <h1 className="font-display mt-3 text-2xl font-extrabold">Choose a private password.</h1>
+          <p className="mt-1 text-sm text-muted">This temporary sign-in must be replaced before portal features unlock. Use at least 12 characters.</p>
+          <label className="mt-6 block">
+            <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">New password</span>
+            <input type="password" className="fm-input" value={nextPass} onChange={(e) => setNextPass(e.target.value)} autoFocus autoComplete="new-password" required minLength={12} />
+          </label>
+          <label className="mt-4 block">
+            <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Confirm new password</span>
+            <input type="password" className="fm-input" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} autoComplete="new-password" required minLength={12} />
+          </label>
+          {state.error && <p className="mt-3 text-sm text-red-600">{state.error}</p>}
+          <button type="submit" disabled={state.busy} className="btn-ember mt-6 w-full justify-center">
+            <KeyRound size={15} /> {state.busy ? "Updating…" : "Set password and continue"}
+          </button>
         </form>
       </div>
     );
@@ -149,7 +201,7 @@ export default function PortalGate({
           </button>
         </div>
         <p className="mt-6 font-mono text-[10px] uppercase tracking-widest text-muted">
-          Questions? {SITE.phone} — somebody answers.
+          Questions? Call or text {SITE.phone}; leave a message if we miss you.
         </p>
       </div>
     );

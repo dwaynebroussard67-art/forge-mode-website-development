@@ -1,13 +1,12 @@
 import {
   CalendarCheck, Check, ChevronDown, ExternalLink, Gift, GraduationCap, Hammer,
-  Loader2, Lock, RotateCcw, Target as TargetIcon, ThumbsDown, Video, X,
+  Loader2, Lock, RotateCcw, Target as TargetIcon, ThumbsDown, X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Markdown from "../components/Markdown";
 import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
-import { TRAINEE_SITE_VALUE } from "../config/site";
 import {
   callDecision, completeModule, downloadPacket, getGift, isAdmin, listTargets,
   logTargetOutcome, requestGift, rebuildGift, scheduleCall,
@@ -19,38 +18,24 @@ import { SaleForm } from "./Queue";
 import { cn } from "../utils/cn";
 
 /* ── /training — the 60-day portal (dossier §5, §5a) ──────────────────
- * Trainee: modules + progress; the last module opens the call with D,
- * not the rep queue. Rep: stays open for reference. Admin: the board —
- * every trainee's progress, the call decisions, the gift sites.      */
+ * Trainee: modules + progress; completion, a verified paid sale, or day 60
+ * opens the review scheduler, not automatic rep access. Rep: reference. Admin: the board —
+ * every trainee's progress, call decisions, and concept previews.     */
 
 const PHASES: { id: TrainingModule["phase"]; label: string; hint: string }[] = [
   { id: "foundation", label: "Foundation", hint: "Days 1–7 — read it straight, work it daily" },
-  { id: "field", label: "Field practice", hint: "Days 8–59 — real targets, weekly check-ins" },
-  { id: "capstone", label: "Capstone", hint: "Day 60 — your gift site + the call with D" },
+  { id: "field", label: "Field practice", hint: "Days 8–59 — source checks, concept review, and approved outreach" },
+  { id: "capstone", label: "Capstone", hint: "Day 60 — concept preview + training review call" },
 ];
 
-const jitsiRoom = (user: string) => `https://meet.jit.si/forge-mode-call-${encodeURIComponent(user)}`;
-
-function VideoCall({ user, when }: { user: string; when: string | null }) {
+function ScheduledCall({ when }: { when: string | null }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-ink">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-dark px-4 py-2.5">
-        <p className="mlabel on-dark flex items-center gap-2"><Video size={12} className="text-ember" /> Live call room</p>
-        <a href={jitsiRoom(user)} target="_blank" rel="noreferrer" className="font-mono text-[10px] uppercase tracking-widest text-muted-dark hover:text-ember">
-          Open full window <ExternalLink size={9} className="inline" />
-        </a>
-      </div>
-      <iframe
-        title="End-of-training video call"
-        src={jitsiRoom(user)}
-        allow="camera; microphone; display-capture; autoplay"
-        className="h-[440px] w-full border-0 bg-ink-2"
-      />
-      {when && (
-        <p className="border-t border-line-dark px-4 py-2 text-center font-mono text-[10px] uppercase tracking-widest text-muted-dark">
-          Scheduled for {new Date(when).toLocaleString()} — the room is open now if you're both early
-        </p>
-      )}
+    <div className="fm-card p-6">
+      <p className="mlabel flex items-center gap-2"><CalendarCheck size={12} className="text-ember" /> Call scheduled</p>
+      {when && <p className="mt-2 font-display text-lg font-bold">{new Date(when).toLocaleString()}</p>}
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        This portal records the time only; it does not host or secure a meeting room. Coordinate the call method directly with Forge Mode and do not share sensitive information through a public meeting link.
+      </p>
     </div>
   );
 }
@@ -169,7 +154,7 @@ function SchedulePanel({ user, gift, reload }: { user: PortalUser; gift: GiftRec
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [giftForm, setGiftForm] = useState({ businessOrProjectName: "", industry: "", notes: "" });
+  const [giftForm, setGiftForm] = useState({ businessOrProjectName: "" });
   const [giftBusy, setGiftBusy] = useState(false);
   const [giftErr, setGiftErr] = useState("");
 
@@ -192,7 +177,7 @@ function SchedulePanel({ user, gift, reload }: { user: PortalUser; gift: GiftRec
     setGiftErr("");
     try {
       const r = await requestGift(giftForm);
-      if (!r.ok) setGiftErr("Couldn't build it — check the name and try again.");
+      if (!r.ok) setGiftErr("Couldn't generate the preview — check the project name and try again.");
       else await reload();
     } finally {
       setGiftBusy(false);
@@ -206,19 +191,18 @@ function SchedulePanel({ user, gift, reload }: { user: PortalUser; gift: GiftRec
           <p className="mlabel on-dark flex items-center gap-2"><GraduationCap size={12} className="text-ember" /> Training complete</p>
           <h2 className="font-display mt-3 text-2xl font-extrabold md:text-3xl">You finished the program. Now — the call with D.</h2>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75">
-            Completing training doesn't make you a rep — this call does. On it: your field-week numbers,
-            what you learned the hard way, one live pitch. D clicks <strong className="text-white">Approve</strong> or{" "}
-            <strong className="text-white">Do Not Approve</strong> live. Either way, your site is already yours — that's your
-            pay for finishing, not a bonus on top.
+            Completing training does not change your role. The owner records an approval decision after the review call.
+            You may also request a generated concept preview below; it is not a reviewed production site, and its public link
+            is not private. Do not enter sensitive information.
           </p>
         </div>
 
         {user.callScheduledAt ? (
-          <VideoCall user={user.user} when={user.callScheduledAt} />
+          <ScheduledCall when={user.callScheduledAt} />
         ) : (
           <div className="fm-card p-6">
             <p className="mlabel flex items-center gap-2"><CalendarCheck size={12} className="text-ember" /> Schedule your call</p>
-            <p className="mt-1 text-xs text-muted">Pick a time in the next few days — D sees it on his board instantly.</p>
+            <p className="mt-1 text-xs text-muted">Choose a proposed time; the request is saved for the owner to review. Coordinate the meeting method separately.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Date & time</span>
@@ -237,66 +221,61 @@ function SchedulePanel({ user, gift, reload }: { user: PortalUser; gift: GiftRec
         )}
       </div>
 
-      {/* the gift site — compensation, stated plainly */}
+      {/* A generated concept preview is a training deliverable, not a production website. */}
       <div className="space-y-4">
         {gift?.builtAt ? (
           <div className="fm-card p-6">
-            <p className="mlabel flex items-center gap-2"><Gift size={12} className="text-ember" /> Your site — paid in full</p>
+            <p className="mlabel flex items-center gap-2"><Gift size={12} className="text-ember" /> Concept preview generated</p>
             <h3 className="font-display mt-2 text-lg font-bold">{gift.businessOrProjectName}</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Built by the same Forge Mode engine, ${TRAINEE_SITE_VALUE}+ value, yours whether D approves you or not.
-              Editor access is on — change anything, forever.
+              This is an illustrative draft. Its details are not verified, and the preview is not linked to the Build Studio,
+              a hosting account, or a custom domain. Review it before using or sharing it.
             </p>
             <div className="mt-4 grid gap-2">
               <a href={gift.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ember justify-center !py-2.5 !text-xs">
-                <ExternalLink size={13} /> Open your site
+                <ExternalLink size={13} /> Open concept preview
               </a>
-              <Link to="/builder" className="btn-ghost justify-center !py-2.5 !text-xs">
-                <Hammer size={13} /> Edit it in the Build Studio
-              </Link>
             </div>
-            <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-muted">Built {new Date(gift.builtAt).toLocaleDateString()}</p>
+            <p className="mt-3 rounded-lg bg-paper-2 px-3 py-2 text-xs leading-relaxed text-muted">
+              The link is publicly accessible. “Noindex” is not access control; do not include private or sensitive information.
+            </p>
+            <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-muted">Generated {new Date(gift.builtAt).toLocaleDateString()}</p>
           </div>
         ) : (
           <div className="fm-card p-6">
-            <p className="mlabel flex items-center gap-2"><Gift size={12} className="text-ember" /> Claim your site</p>
-            <h3 className="font-display mt-2 text-lg font-bold">What should we build you?</h3>
+            <p className="mlabel flex items-center gap-2"><Gift size={12} className="text-ember" /> Training concept preview</p>
+            <h3 className="font-display mt-2 text-lg font-bold">Choose a practice project</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Any business or personal project — a ${TRAINEE_SITE_VALUE}+ value site, yours the moment it's built. Request it
-              <strong className="text-ink"> before the call</strong> so D hands it over live, not as a promise.
+              After training, you can request a generated concept preview. It is not a verified production site, and it does
+              not include a Build Studio editor, hosting, or a domain. Its public link is not private, so do not enter sensitive information.
             </p>
             <label className="mt-4 block">
               <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Business / project name</span>
-              <input className="fm-input" value={giftForm.businessOrProjectName} onChange={(e) => setGiftForm({ ...giftForm, businessOrProjectName: e.target.value })} placeholder="Broussard Landscaping, my photography, …" />
-            </label>
-            <label className="mt-3 block">
-              <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">What's it about? (their words, vibe, anything)</span>
-              <textarea className="fm-input mt-1 !py-2 text-sm" rows={3} value={giftForm.notes} onChange={(e) => setGiftForm({ ...giftForm, notes: e.target.value })} placeholder="Family roofing crew, 22 years in, dad still climbs…" />
+              <input className="fm-input" value={giftForm.businessOrProjectName} onChange={(e) => setGiftForm({ ...giftForm, businessOrProjectName: e.target.value })} placeholder="A fictional business or personal project" />
             </label>
             {giftErr && <p className="mt-2 text-xs text-red-600">{giftErr}</p>}
             <button onClick={() => void doGift()} disabled={giftBusy || !giftForm.businessOrProjectName.trim()} className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs disabled:opacity-50">
-              {giftBusy ? <><Loader2 size={13} className="animate-spin" /> Forging your site…</> : <><Gift size={13} /> Build my site</>}
+              {giftBusy ? <><Loader2 size={13} className="animate-spin" /> Generating preview…</> : <><Gift size={13} /> Generate concept preview</>}
             </button>
           </div>
         )}
         <div className="rounded-2xl border border-dashed border-line bg-paper-2/50 px-5 py-4 text-xs leading-relaxed text-muted">
-          <strong className="text-ink">Plain talk:</strong> if D says not approved, you keep the site and nothing else opens —
-          no hard feelings, and you'll hear it stated plainly on the call. If he says approved, your key opens the rep
-          queue the same day.
+          <strong className="text-ink">Plain talk:</strong> the concept preview remains available regardless of the call decision.
+          Approval is recorded separately; it changes your role and access to the rep queue, not the accuracy or status of the preview.
         </div>
       </div>
     </div>
   );
 }
 
-/* Field practice (§5, days 8–59): trainees work real targets D queued
- * for them — same queue system, same packet rules, same outcomes —
- * without opening the rep's /queue. A paid field-practice close is
- * the "first verified sale" gate trigger.                        */
+/* Field practice (§5, days 8–59): trainees review assigned targets and
+ * concepts. Demo records are non-contactable; operator-supplied facts are
+ * unverified until checked.                                        */
 function FieldPractice() {
   const [targets, setTargets] = useState<TargetRecord[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [saleOpen, setSaleOpen] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
 
   async function refresh() {
     try {
@@ -315,35 +294,59 @@ function FieldPractice() {
 
   return (
     <section className="mt-12 rounded-2xl border border-dashed border-ember/40 bg-ember/5 p-6">
-      <p className="mlabel ember flex items-center gap-2"><TargetIcon size={12} /> Field practice — real targets D queued for you</p>
+      <p className="mlabel ember flex items-center gap-2"><TargetIcon size={12} /> Field practice — assigned targets and draft concepts</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        Work them like a rep: pull the packet when you're about to call, log every outcome. A close that D marks paid
-        counts as your <strong className="text-ink">first verified sale</strong> — it opens your end-of-training call early.
+        Re-check supplied facts and source notes before outreach. A concept is not an approved customer site. Ask permission before sharing it, use appropriate contact methods, and honor opt-outs. Only a sale recorded and marked paid by the owner counts as verified.
       </p>
+      {actionError && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{actionError}</p>}
       <div className="mt-4 space-y-3">
         {live.map((t) => (
           <div key={t.id} className="rounded-xl border border-line bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-display text-sm font-bold">{t.businessName}</p>
-                <p className="text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")} · {t.status.replace("_", " ")}</p>
+                <p className="text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")} · {t.source === "demo" ? "Development demo" : t.status.replace("_", " ")}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {t.specSiteUrl && <a href={t.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ghost !px-3 !py-1.5 !text-[11px]"><ExternalLink size={11} /> Spec site</a>}
-                {t.status === "ready" && (
+                {t.status === "ready" && t.source !== "demo" && (
                   <button
-                    onClick={async () => { setBusy(t.id); await downloadPacket(t.id); setBusy(null); await refresh(); }}
+                    onClick={async () => {
+                      setBusy(t.id);
+                      setActionError("");
+                      try {
+                        const result = await downloadPacket(t.id);
+                        if (!result.ok) setActionError(result.error || "Could not download this packet.");
+                        else await refresh();
+                      } catch {
+                        setActionError("Could not reach the server. Try again.");
+                      } finally {
+                        setBusy(null);
+                      }
+                    }}
                     disabled={busy === t.id}
                     className="btn-ember !px-3 !py-1.5 !text-[11px] disabled:opacity-60"
                   >
                     {busy === t.id ? <Loader2 size={11} className="animate-spin" /> : null} Pull packet
                   </button>
                 )}
-                {t.status === "downloaded" && (
+                {t.status === "downloaded" && t.source !== "demo" && (
                   <>
                     <button onClick={() => setSaleOpen(saleOpen === t.id ? null : t.id)} className="btn-ember !px-3 !py-1.5 !text-[11px]">I closed it</button>
                     <button
-                      onClick={async () => { setBusy(t.id); await logTargetOutcome(t.id, "declined", "field practice"); setBusy(null); await refresh(); }}
+                      onClick={async () => {
+                        setBusy(t.id);
+                        setActionError("");
+                        try {
+                          const result = await logTargetOutcome(t.id, "declined", "field practice");
+                          if (!result.ok) setActionError(result.error || "Could not record the outcome.");
+                          else await refresh();
+                        } catch {
+                          setActionError("Could not reach the server. Try again.");
+                        } finally {
+                          setBusy(null);
+                        }
+                      }}
                       disabled={busy === t.id}
                       className="btn-ghost !px-3 !py-1.5 !text-[11px]"
                     >
@@ -353,12 +356,15 @@ function FieldPractice() {
                 )}
               </div>
             </div>
-            {t.status === "downloaded" && t.contactInfo && (
+            {t.source === "demo" && (
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Development demo — do not contact, download a sales packet, or record an outcome.</p>
+            )}
+            {t.status === "downloaded" && t.source !== "demo" && t.contactInfo && (
               <p className="mt-2 text-xs text-muted">
-                Contact: {[t.contactInfo.owner, t.contactInfo.phone, t.contactInfo.email].filter(Boolean).join(" · ") || "none on file — check their Google listing"}
+                Contact: {[t.contactInfo.owner, t.contactInfo.phone, t.contactInfo.email].filter(Boolean).join(" · ") || "none on file"} · operator-supplied; verify before use
               </p>
             )}
-            {saleOpen === t.id && <SaleForm target={t} onDone={() => { setSaleOpen(null); void refresh(); }} />}
+            {saleOpen === t.id && t.source !== "demo" && <SaleForm target={t} onDone={() => { setSaleOpen(null); void refresh(); }} />}
           </div>
         ))}
       </div>
@@ -436,13 +442,12 @@ function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => vo
       <div className="mx-auto max-w-xl px-5 pt-40 pb-24 text-center">
         <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-paper-2"><X size={20} className="text-muted" /></span>
         <MLabel ember>The call happened</MLabel>
-        <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight">Not approved — and your site is still yours.</h1>
+        <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight">The training review is complete.</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          That's the whole outcome. No hard feelings, and nothing else opens. The site you claimed is paid in full —
-          keep it, keep editing it in the Build Studio, and thank you for the sixty days.
+          The owner did not approve rep access. Your account stays in the trainee role; this does not change the status or accuracy of any generated concept preview.
         </p>
         {gift?.specSiteUrl && (
-          <a href={gift.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ember mt-6">Open your site</a>
+          <a href={gift.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ember mt-6">Open concept preview</a>
         )}
       </div>
     );
@@ -468,8 +473,8 @@ function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => vo
           </h1>
           <p className="mt-1 text-sm text-muted">
             {user.role === "rep"
-              ? "You're a rep — this stays open forever. The playbook never changes."
-              : "Work one module at a time. The last one opens the call with D — not the rep queue."}
+              ? "You're a rep — the current training modules remain available for reference."
+              : "The training gate may open after all modules, a verified paid sale, or day 60. It does not automatically approve rep access."}
           </p>
         </div>
         {user.role === "rep" && (
@@ -493,7 +498,7 @@ function TrainingPortal({ user, refresh }: { user: PortalUser; refresh: () => vo
         </div>
         {flash === "gate" && (
           <p className="mt-3 rounded-xl border border-go/40 bg-go/10 px-3 py-2 text-sm text-go">
-            <strong>That was the last module — training complete.</strong> The schedule panel is open above the moment you reload. Your site and the call come next.
+            <strong>That was the last module — training complete.</strong> The review-call scheduler and concept-preview request are available after the portal refreshes.
           </p>
         )}
       </div>
@@ -540,7 +545,7 @@ function AdminBoard() {
     setFlash("");
     try {
       const r = await callDecision(user, approve, note);
-      setFlash(r.ok ? `${user} — ${approve ? "approved, key opens the rep queue now" : "not approved; gift site stays theirs"}` : r.error || "Couldn't record that.");
+      setFlash(r.ok ? `${user} — ${approve ? "approved, rep queue access enabled" : "not approved; training preview remains available"}` : r.error || "Couldn't record that.");
       setNote("");
       await reload();
     } finally {
@@ -554,7 +559,7 @@ function AdminBoard() {
         <div>
           <MLabel ember>Training board — D's view</MLabel>
           <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Every trainee, one board.</h1>
-          <p className="mt-1 text-sm text-muted">Progress, scheduled calls, gift sites — and the Approve / Do Not Approve call decision. Content lives in <Link to="/admin" className="underline decoration-ember underline-offset-2">Staff portal → Training</Link>.</p>
+          <p className="mt-1 text-sm text-muted">Progress, proposed calls, training concept previews, and the approval decision. Content lives in <Link to="/admin" className="underline decoration-ember underline-offset-2">Staff portal → Training</Link>.</p>
         </div>
         <Link to="/admin" className="btn-ghost !py-2 !text-xs">Edit training content</Link>
       </div>
@@ -595,25 +600,25 @@ function AdminBoard() {
                     </button>
                     {t.callScheduledAt && (
                       <button onClick={() => setCallUser(callUser === t.user ? null : t.user)} className="btn-ghost !py-2 !text-xs">
-                        <Video size={12} /> Join the call
+                        <CalendarCheck size={12} /> Call details
                       </button>
                     )}
                   </>
                 )}
                 {t.gift?.builtAt && (
                   <>
-                    <a href={t.gift.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs"><ExternalLink size={12} /> Gift site</a>
+                    <a href={t.gift.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs"><ExternalLink size={12} /> Concept preview</a>
                     <button
-                      onClick={async () => { setBusyUser(t.user); await rebuildGift(t.user); setFlash(`${t.user}'s gift site rebuilt`); await reload(); setBusyUser(null); }}
+                      onClick={async () => { setBusyUser(t.user); await rebuildGift(t.user); setFlash(`${t.user}'s concept preview rebuilt`); await reload(); setBusyUser(null); }}
                       disabled={busyUser === t.user}
                       className="btn-ghost !py-2 !text-xs disabled:opacity-60"
                     >
-                      <Hammer size={12} /> Rebuild gift
+                      <Hammer size={12} /> Rebuild preview
                     </button>
                   </>
                 )}
               </div>
-              {callUser === t.user && <div className="mt-4"><VideoCall user={t.user} when={t.callScheduledAt} /></div>}
+              {callUser === t.user && <div className="mt-4"><ScheduledCall when={t.callScheduledAt} /></div>}
             </div>
           );
         })}

@@ -9,13 +9,13 @@ import { type IntelResult } from "../lib/intel";
 import { queueTargets, type TargetEntryInput } from "../lib/portal";
 
 /* ── /queue/add-target — "tonight's targets" (dossier §4) ─────────────
- * The rep types business names/info in before clocking off. Rows land
- * in targets with status queued; the overnight job researches, builds
- * and writes pitch notes. Self-sourced skips research, same build.   */
+ * The rep supplies business details and notes. The scheduled pipeline
+ * drafts an unofficial concept site and call-prep notes; it performs
+ * no independent web search or factual verification.                 */
 
 const blankEntry = (): TargetEntryInput => ({
   businessName: "", city: "", industry: "", notes: "", owner: "", phone: "", email: "",
-  privatelyOwned: true, established: true, weakWebPresence: true,
+  privatelyOwned: false, established: false, weakWebPresence: false,
 });
 
 function Boxes({ e, set }: { e: TargetEntryInput; set: (e: TargetEntryInput) => void }) {
@@ -82,7 +82,7 @@ function EntryCard({
         onChange={(ev) => set({ ...e, notes: ev.target.value })}
       />
       <div className="mt-3">
-        <p className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-muted">Three boxes — tick honestly, a lead that fails one is a wasted call</p>
+        <p className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-muted">Rep assessment only — check a box only when you have current supporting information; the pipeline does not verify it</p>
         <Boxes e={e} set={set} />
       </div>
     </div>
@@ -95,10 +95,9 @@ function AddTargetForm() {
   const [queued, setQueued] = useState<number | null>(null);
   const [err, setErr] = useState("");
 
-  /* research ingest — paste the whole research dump and the first
-   * card (name/city/industry/owner/phone/email/notes + the three
-   * boxes) fills itself. Labeled or not; boxes tick when the notes
-   * say so ("22 years", "Facebook page only", "family-run").        */
+  /* Notes ingest — extract fields from operator-provided text. Parsed
+   * details and qualification boxes are suggestions only; they are not
+   * independently sourced or verified and must be checked by a human. */
   const [intelText, setIntelText] = useState("");
   const [intelRows, setIntelRows] = useState<Record<string, IntelFilledRow>>({});
   const intelBackup = useRef<TargetEntryInput | null>(null);
@@ -205,8 +204,10 @@ function AddTargetForm() {
           <MLabel ember>Before you clock off</MLabel>
           <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Tonight's targets.</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            Drop in the businesses you found today. Overnight the pipeline researches each one, builds its spec site and
-            writes the pitch notes — ready in your <Link to="/queue" className="underline decoration-ember underline-offset-2">queue</Link> when you log in tomorrow.
+            Add businesses and the source-backed notes you gathered. At its scheduled run, the pipeline
+            turns those details into an unofficial concept page and draft call notes; it does not search
+            the web or verify claims. Review every detail and use the concept only with clear disclosure.
+            Drafts appear in your <Link to="/queue" className="underline decoration-ember underline-offset-2">queue</Link> after processing.
           </p>
         </div>
         <Link to="/queue" className="btn-ghost !py-2.5 !text-xs">Back to the queue</Link>
@@ -215,7 +216,7 @@ function AddTargetForm() {
       {queued != null && (
         <div className="mt-6 rounded-2xl border-2 border-go/50 bg-go/5 p-5">
           <p className="flex items-center gap-2 font-display font-bold text-go"><Check size={16} /> {queued} target{queued === 1 ? "" : "s"} queued for tonight.</p>
-          <p className="mt-1 text-sm text-muted">Research + build while you sleep. Anything you don't pull tomorrow rolls off quietly the following morning — so queue what you'll actually call.</p>
+          <p className="mt-1 text-sm text-muted">The scheduled pipeline will draft a concept page and call notes from these entries. It performs no independent research; review all facts and honor any contact opt-out before outreach.</p>
         </div>
       )}
 
@@ -227,8 +228,8 @@ function AddTargetForm() {
           filledRows={Object.values(intelRows)}
           onUndo={undoIntel}
           onReset={resetIntel}
-          hint="Dug up the business and have a wall of notes? Paste it all — name, address, phone, owner, years, web presence — and the card fills itself. The three boxes tick when the notes say so."
-          cta="Plug it in — fill the card"
+          hint="Paste your source-backed notes to prefill the card. Check each extracted detail against its source; the parser and pipeline do not verify business facts or contact information."
+          cta="Extract fields from notes"
         />
       </div>
 
@@ -257,12 +258,13 @@ function AddTargetForm() {
         <div>
           <h2 className="font-display flex items-center gap-2 text-xl font-extrabold"><UserCheck size={18} className="text-ember" /> Self-sourced lead</h2>
           <p className="mt-1 text-sm text-muted">
-            You already know the business — skip the research desk. It still goes through the same overnight build, so there's
-            a spec site in your queue before you call.
+            For a business you know, add only information you have permission to use. The pipeline
+            creates an unofficial concept and draft notes from your entry; it does not independently
+            research or verify the details.
           </p>
           {selfDone ? (
             <div className="mt-4 rounded-2xl border-2 border-go/50 bg-go/5 p-5 text-sm text-go">
-              <p className="font-display font-bold">Queued — spec site coming tonight.</p>
+              <p className="font-display font-bold">Queued for an unofficial concept draft.</p>
               <button onClick={() => setSelfDone(false)} className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted hover:text-ember">add another</button>
             </div>
           ) : (
@@ -293,10 +295,8 @@ function AddTargetForm() {
           )}
         </div>
         <aside className="h-fit rounded-2xl border border-dashed border-ember/40 bg-ember/5 p-5 text-xs leading-relaxed text-ink/70">
-          <p className="font-display text-sm font-bold text-ink">The three boxes, restated</p>
-          <p className="mt-2">Privately owned · 5+ years established · little or no web presence. Sacred. Chains and brand-new
-          businesses get referred out, not sold to — a lead that fails a box is a wasted call and a wasted overnight build.</p>
-          <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-muted">Target: 6–10 per morning, 2–3 built, 1 close a day</p>
+          <p className="font-display text-sm font-bold text-ink">Verify before outreach</p>
+          <p className="mt-2">Qualification checkboxes and parsed notes are operator assertions, not independent findings. Confirm the source and contact details, disclose that any concept is unofficial, and honor requests not to be contacted.</p>
         </aside>
       </div>
     </div>

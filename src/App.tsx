@@ -1,4 +1,4 @@
-import { Component, useEffect, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
 import Nav from "./components/Nav";
@@ -8,6 +8,8 @@ import Builder from "./pages/Builder";
 import Contact from "./pages/Contact";
 import Home from "./pages/Home";
 import Playbook from "./pages/Playbook";
+
+const KeepTheLightsOn = lazy(() => import("./pages/KeepTheLightsOn"));
 import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
@@ -108,6 +110,14 @@ export default function App() {
             <Route path="/order" element={<Portal />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
+            <Route
+              path="/keep-the-lights-on"
+              element={
+                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading campaign preview…</p>}>
+                  <KeepTheLightsOn />
+                </Suspense>
+              }
+            />
             <Route path="/playbook" element={<Playbook />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/intake" element={<SalesIntake />} />

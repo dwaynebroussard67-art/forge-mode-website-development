@@ -120,9 +120,9 @@
   <p class="lead" id="sublead">We don't hand out job descriptions that could describe any company. Here's what Forge Mode actually is, and what a real day looks like.</p>
 
   <div class="stamp" id="stampBox" style="display:none">
-    <div class="k">Your queue stamp — the only key that opens training</div>
-    <div class="code" id="stampCode">FM-APP-XXXXXX</div>
-    <div class="hint">Keep this private. The main site will only open the training for this exact code. It also lines you up — earliest stamp is first in line.</div>
+    <div class="k">Your server-issued application stamp</div>
+    <div class="code" id="stampCode">FM-APP-[32 HEX CHARACTERS]</div>
+    <div class="hint">Keep this private. The intake portal verifies this stamp against your application record; it also links your place in the queue.</div>
     <div class="row">
       <button id="copyBtn" type="button">Copy stamp</button>
       <button id="copyLinkBtn" type="button" class="secondary">Copy private link</button>
@@ -132,31 +132,31 @@
 
   <section>
     <h2>What Forge Mode is</h2>
-    <p>Forge Mode builds websites and the tools that go with them — for small businesses that already have customers but a weak online presence, and for bigger clients who need something built right the first time. We build it, and then we hand the customer the ability to change it themselves whenever they want, no developer required.</p>
-    <p>That last part is the whole pitch. Most companies build you a site and then charge you every time you want a comma moved. We build it, and hand you the keys.</p>
-    <p>On top of that, every site we sell comes with something almost nobody else offers: a built-in engine that keeps generating content and advertising for that business automatically. You're not just selling a website. You're selling a machine that keeps working after the sale is done.</p>
+    <p>Forge Mode Development builds websites for local businesses. The customer receives the agreed exported site files; supported text and styling can be edited in the Builder before export. Forge Membership is listed at $49/month but is paused and not accepting signups until recurring payment, fulfillment, renewal, and cancellation are verified. Delivery and checkout depend on the configured order API.</p>
+    <p>The core promise is ownership: customers can download the files and choose where to host them. We explain what is included before a sale—no hidden claim that every edit or hosting service is unlimited.</p>
+    <p>Forge Sentinel currently offers a free manual audit and local repair preview. Scheduled monitoring, automatic content or ad generation, email alerts, hosted repairs, and deployment are not live product features.</p>
   </section>
 
   <section>
     <h2>A day in the role</h2>
     <div class="day">
       <span class="time">MORNING</span>
-      <p>You're not cold-calling off a script. You show up with something built — a real site, already made for that business, so the conversation starts with "look what we already did for you" instead of "can I have ten minutes."</p>
+      <p>You review an unofficial concept preview, not a finished or approved customer website. It may use placeholders and unverified notes. Check sources and ask permission before sharing it; never imply the business commissioned or approved it.</p>
     </div>
     <div class="day">
       <span class="time">MIDDAY</span>
-      <p>You're trained on how to read a room, handle the "I already have a website guy" objection, and close on the spot when the timing's right. We've got a line for that: if the price is right, we start tonight.</p>
+      <p>You practice permission-based outreach, discuss only owner-approved scope and pricing, and give prospects time to decide. The slogan "If the price is right, we start tonight" is not a promise of same-day start or delivery.</p>
     </div>
     <div class="day">
       <span class="time">AFTERNOON</span>
-      <p>You close deals, or you don't, and either way you know exactly why — because we review real calls and real numbers, not vibes. This isn't a job where you guess if you're doing well.</p>
+      <p>Record outcomes accurately; the owner may review sales and training records. A logged prospect or outcome is not proof of contact, a completed project, or a guaranteed sale.</p>
     </div>
   </section>
 
   <section>
     <h2>One more thing</h2>
     <div class="callout">
-      <p>We're hiring sales reps first. That's the job on the table right now, and it's a real one — full training, no experience required, straight commission upside.</p>
+      <p>We're recruiting sales reps. Training is provided, and compensation is commission-based; earnings depend on approved and paid sales, with no guaranteed quota or income.</p>
       <p>But we're not just filling a sales floor. If you've got ideas, if you think about how things should work and not just how to sell what's in front of you, that gets noticed here. We're a small company building something real, and the people who end up mattering most to us usually didn't start out in the role they ended up in.</p>
       <p>Come in and sell. If you've got more than that in you, there's room for it.</p>
     </div>
@@ -172,7 +172,7 @@
     <p style="margin-top:12px;font-size:12.5px;color:#aeb4b8">Your stamp rides with you. Both buttons carry <code>?code=FM-APP-...</code> to the next page. Lose it? Check your email or this page’s dark box above.</p>
   </div>
 
-  <div class="foot">Forge Mode Incorporated</div>
+  <div class="foot">Forge Mode Development</div>
 
 </div>
 <script>
@@ -192,12 +192,13 @@
     }catch{}
     return "";
   }
-  var FORGE_API = (
-    qs.get("api") ||
-    localStorage.getItem("forge_api") ||
-    (location.hostname === "localhost" || location.hostname === "127.0.0.1" ? "http://localhost:8787" : "https://forge-mode-website-development-iv5rl97bb.vercel.app")
-  ).replace(/\/$/, "");
-  var FORGE_INTAKE = FORGE_API + "/intake";
+  var isLocalForge = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  // The static Vercel frontend does not run server/index.mjs. Point this at
+  // the separately hosted API; the applicant portal itself stays on the .com.
+  var FORGE_API = (isLocalForge ? "http://localhost:8787" : "https://api.forgemodedevelopment.com").replace(/\/$/, "");
+  var FORGE_INTAKE = isLocalForge
+    ? "http://localhost:5173/intake"
+    : "https://forgemodedevelopment.com/intake";
 
   var code = getCode();
   var name = (qs.get("name") || "").trim();
@@ -211,18 +212,18 @@
   if(code){
     codeEl.textContent = code;
     box.style.display = "block";
-    metaEl.textContent = (name ? name + " • " : "") + "Stamp minted on this browser. Save it — it re-opens " + FORGE_INTAKE + "?code=" + code;
+    metaEl.textContent = (name ? name + " • " : "") + "Server-issued stamp. Save it — it opens " + FORGE_INTAKE + "?code=" + code;
     hl.textContent = "You're in the queue, " + (name ? name.split(" ")[0] + "." : "partner.") + " Keep this stamp.";
-    sl.innerHTML = 'Your queue position is locked to this stamp. The walkthrough tells you who you\'re partnering with — then your key opens the private training at the main site. <strong>No key, no download.</strong>';
+    sl.innerHTML = 'Your application is in the queue. The walkthrough tells you who you\'re partnering with — then the intake portal verifies your stamp and shows the training hub.';
     try{ sessionStorage.setItem("fm_last_code", code); }catch{}
   } else {
-    // no code — show a gentle nudge but let them continue to walkthrough (they can still enter intake and try demo)
+    // No server-issued code was returned; show a nudge to retrieve it from the confirmation email.
     hl.textContent = "You're in the queue.";
     box.style.display = "block";
     codeEl.textContent = "No stamp in URL — check your email";
     codeEl.style.fontSize = "14px";
     codeEl.style.letterSpacing = "0";
-    metaEl.textContent = "If you just applied and the redirect was blocked, your stamp is in the confirmation email. Or try the demo key on the intake: FM-APP-DEMO01";
+    metaEl.textContent = "If you just applied and the redirect was blocked, your stamp is in the confirmation email. Paste it into the intake page to continue.";
   }
 
   function withCode(href){
@@ -230,8 +231,6 @@
       var u = new URL(href, location.href);
       if(code) u.searchParams.set("code", code);
       if(name) u.searchParams.set("name", name);
-      var api = qs.get("api");
-      if(api) u.searchParams.set("api", api);
       return u.pathname + (u.search ? u.search : "") + (u.hash ? u.hash : "");
     }catch{ return href + (code ? (href.indexOf("?")>=0?"&":"?") + "code=" + encodeURIComponent(code) : ""); }
   }
@@ -244,8 +243,6 @@
   (function(){
     var intakeHref = FORGE_INTAKE + (code ? "?code=" + encodeURIComponent(code) : "");
     if(name) intakeHref += (intakeHref.indexOf("?")>=0?"&":"?") + "name=" + encodeURIComponent(name);
-    var api = qs.get("api");
-    if(api) intakeHref += (intakeHref.indexOf("?")>=0?"&":"?") + "api=" + encodeURIComponent(api);
     toIntake.href = intakeHref;
   })();
 

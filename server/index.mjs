@@ -1,4 +1,4 @@
-/* Forge Mode API server — zero dependencies, Node >= 18.
+/* Forge Mode API server — zero dependencies, Node >= 20.
  *
  * ENV (server/.env is loaded automatically):
  *   PORT                  default 8787
@@ -10,6 +10,9 @@
  *   STRIPE_WEBHOOK_SECRET whsec_...
  */
 import http from "node:http";
+import https from "node:https";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -42,11 +45,25 @@ try {
 } catch {}
 
 const PORT = Number(process.env.PORT || 8787);
-const SECRET = process.env.FM_SERVER_SECRET || "forge-dev-secret-change-me";
+const DEFAULT_SECRET = "forge-dev-secret-change-me";
+const configuredSecret = process.env.FM_SERVER_SECRET || "";
+if (process.env.NODE_ENV === "production" && (configuredSecret.length < 32 || configuredSecret === DEFAULT_SECRET)) {
+  console.error("[security] Set FM_SERVER_SECRET to at least 32 random characters before running the API in production.");
+  process.exit(1);
+}
+const SECRET = configuredSecret || DEFAULT_SECRET;
 for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json"])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
-if (Array.isArray(readJson("applications.json", [])) && readJson("applications.json", []).length === 0) {
-  try {
+{
+  const storedApplications = readJson("applications.json", []);
+  if (Array.isArray(storedApplications) && process.env.NODE_ENV === "production") {
+    const withoutDemoStamp = storedApplications.filter((application) =>
+      !(String(application.code || "").toUpperCase() === "FM-APP-DEMO01" &&
+        String(application.email || "").toLowerCase() === "demo@forge-mode.test" &&
+        application.source === "seed")
+    );
+    if (withoutDemoStamp.length !== storedApplications.length) writeJson("applications.json", withoutDemoStamp);
+  } else if (Array.isArray(storedApplications) && storedApplications.length === 0 && process.env.FM_SKIP_DEMO_SEEDS !== "true") {
     writeJson("applications.json", [
       {
         id: "demo-seed-1",
@@ -57,23 +74,34 @@ if (Array.isArray(readJson("applications.json", [])) && readJson("applications.j
         salesExperience: "Some",
         selfEvaluation: ["Self-motivated", "Coachable"],
         availability: "Immediately",
-        why: "Demo seed — remove before launch or keep for testing the gated intake.",
+        why: "Local development seed only.",
         createdAt: new Date().toISOString(),
         status: "approved",
         source: "seed",
       },
     ]);
-  } catch {}
+  }
 }
 
 /* ── rep pay + custom pricing — same file the site reads ─────────────
- * src/config/pricing.json is the single source of truth:
- *   customBuildMinimum 500 · commissionRate 0.25 · monthlyPlanBonus 50
- *   monthlyPlanBonusMinTier 3 · monthlyPlanBonusMaxTier 4 (only tiers 3/4 qualify)
+ *   src/config/pricing.json is the single source of truth:
+ *   customBuildMinimum 500 · commissionRate 0.25.
+ *   The $50 tier 3/4 bonus values are retained for future planning only;
+ *   no tiered monthly product is offered and new client-supplied tiers are ignored.
  * The server re-runs the math on every deal it stores so a tampered
- * client can't book a $250 custom job or pay itself a bigger cut.     */
+ * client can't book a below-floor custom job or pay itself a bigger cut. */
 const PRICING = (() => {
-  const fallback = { customBuildMinimum: 500, commissionRate: 0.25, monthlyPlanBonus: 50, monthlyPlanBonusMinTier: 3, monthlyPlanBonusMaxTier: 4, traineeSiteValue: 250, additionPagePrice: 75, additionFeaturePrice: 150 };
+  const fallback = {
+    customBuildMinimum: 500, commissionRate: 0.25, monthlyPlanBonus: 50,
+    monthlyPlanBonusMinTier: 3, monthlyPlanBonusMaxTier: 4,
+    additionPagePrice: 75, additionFeaturePrice: 150,
+    pagePricing: { "1": 149, "2": 149, "3": 249, "4": 329, "5": 399, "6": 469, "7": 539, "8": 609, "9": 679, "10": 749 },
+    membershipPrice: 49, featureAddonPrice: 150, featureCustomFloor: 500,
+    featurePrices: {
+      "social-share": 0, "seo-basics": 0, "lead-form": 0, "mobile": 0,
+      map: 0, testimonials: 0, gallery: 0, faq: 0,
+    },
+  };
   try {
     return { ...fallback, ...JSON.parse(fs.readFileSync(path.join(ROOT, "src", "config", "pricing.json"), "utf8")) };
   } catch {
@@ -85,10 +113,6 @@ function qualifiesForMonthlyPlanBonus(monthlyTier) {
   const tier = Number(monthlyTier);
   return Number.isInteger(tier) && tier >= Number(PRICING.monthlyPlanBonusMinTier || 3) && tier <= Number(PRICING.monthlyPlanBonusMaxTier || 4);
 }
-function normalizeMonthlyTier(value) {
-  const tier = Number(value);
-  return Number.isInteger(tier) && tier >= 1 && tier <= 4 ? tier : null;
-}
 function commissionFor(amount, monthlyTier, custom) {
   const paid = Math.max(0, Number(amount) || 0);
   const sale = custom ? Math.max(PRICING.customBuildMinimum, paid) : paid;
@@ -96,8 +120,8 @@ function commissionFor(amount, monthlyTier, custom) {
   const bonus = qualifiesForMonthlyPlanBonus(monthlyTier) ? PRICING.monthlyPlanBonus : 0;
   return { amount: sale, base, bonus, total: round2(base + bonus) };
 }
-/* Sanity ceiling on a single sale. Not a business cap — custom work has no
- * cap — just a guard against a typo'd extra zero or a garbage number. */
+/* API sanity ceiling: sales and custom additions over $1,000,000 are rejected.
+ * Larger quotes require an alternate, owner-approved handling path. */
 const SALE_SANITY_MAX = 1_000_000;
 /* Boolean("false") is true in JS — only accept an actual yes. */
 const truthy = (v) => v === true || v === 1 || v === "true" || v === "1" || v === "yes";
@@ -109,26 +133,32 @@ const truthy = (v) => v === true || v === 1 || v === "true" || v === "1" || v ==
  *   • non-owners: rep is always themselves, can't touch other reps' deals,
  *     can't mark anything paid (the owner does that when money lands)   */
 function normalizeDeal(rec, who, existing) {
+  if (!["template", "custom"].includes(rec.kind)) return { error: "invalid-deal-kind" };
   const custom = rec.kind === "custom";
-  const amountRaw = Number(rec.amount);
-  const amount = Number.isFinite(amountRaw) ? round2(amountRaw) : 0;
+  const rawAmount = Number(rec.amount);
+  const amount = Number.isFinite(rawAmount) ? round2(rawAmount) : 0;
   const business = str(rec.business, 200);
   if (!business) return { error: "business-required" };
   if (!(amount > 0)) return { error: "amount-required" };
   if (amount > SALE_SANITY_MAX) return { error: "amount-unreasonable" };
+  const pagesNum = Number(rec.pages);
+  const pages = custom ? undefined : Number.isInteger(pagesNum) && pagesNum >= 1 && pagesNum <= 10 ? pagesNum : null;
+  if (!custom && pages === null) return { error: "valid-page-count-required" };
+  if (!custom) {
+    const catalogPrice = Number(PRICING.pagePricing?.[String(pages)]);
+    if (!Number.isFinite(catalogPrice) || amount !== catalogPrice) return { error: "template-price-mismatch" };
+  }
   if (custom && amount < PRICING.customBuildMinimum) return { error: `custom-minimum-${PRICING.customBuildMinimum}` };
-  const isOwner = who?.role === "owner";
-  if (existing && !isOwner && existing.rep !== who?.name) return { error: "not-your-deal", code: 403 };
-  if (existing && !isOwner && existing.status === "paid") return { error: "paid-deals-are-owner-only", code: 403 };
-  // The bonus is earned by a qualifying monthly plan, not by closing fast.
-  // Ignore the old sameDay flag so legacy clients cannot trigger it.
-  const monthlyTier = normalizeMonthlyTier(rec.monthlyTier);
+  const owner = isAdmin(who?.role);
+  if (existing && !owner && existing.rep !== who?.name) return { error: "not-your-deal", code: 403 };
+  if (existing && !owner && existing.status === "paid") return { error: "paid-deals-are-owner-only", code: 403 };
+  // Tiered monthly products are not currently offered. Ignore client-supplied
+  // monthlyTier values; preserve only a tier already recorded on a legacy deal.
+  const monthlyTier = existing?.monthlyTier ?? null;
   const c = commissionFor(amount, monthlyTier, custom);
   const now = new Date().toISOString();
-  const pagesNum = Math.trunc(Number(rec.pages));
-  const pages = custom ? undefined : pagesNum >= 1 && pagesNum <= 10 ? pagesNum : undefined;
   let status = existing?.status === "paid" ? "paid" : "pending";
-  if (isOwner) status = rec.status === "paid" ? "paid" : "pending";
+  if (owner) status = rec.status === "paid" ? "paid" : "pending";
   return {
     deal: {
       id: str(rec.id, 64) || `D-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
@@ -141,7 +171,7 @@ function normalizeDeal(rec, who, existing) {
       commissionBase: c.base,
       commissionBonus: c.bonus,
       commissionTotal: c.total,
-      rep: isOwner ? str(rec.rep, 80) || who.name : existing?.rep || who?.name || who?.user || "Staff",
+      rep: owner ? str(rec.rep, 80) || who.name : existing?.rep || who?.name || who?.user || "Staff",
       status,
       notes: str(rec.notes, 2000) || undefined,
       closedAt: validIso(rec.closedAt) || existing?.closedAt || now,
@@ -158,7 +188,7 @@ function whoWithRole(req) {
 }
 
 /* ── sales applications — gated intake (forge-mode-jobs → this site) ──
- * Every application from forge-mode-jobs gets a stamp code like FM-APP-X7K9Q2.
+ * Every application from forge-mode-jobs gets a server-minted, high-entropy stamp.
  * That code is the only key that opens /intake on this site.
  * Flow:
  *   1. Applicant fills form on forge-mode-jobs (jobs repo).
@@ -170,16 +200,18 @@ function whoWithRole(req) {
  *   No auth required to create or verify — the code itself is the key.
  *   Listing all applications is owner-only.
  */
-const APP_CODE_RE = /^FM-APP-[A-Z0-9]{4,10}$/i;
+// New stamps carry 128 random bits. Accept stored short legacy stamps so
+// applicants from older deployments can still verify; never mint that format.
+const APP_CODE_RE = /^FM-APP-(?:[A-F0-9]{32}|[A-Z0-9]{4,10})$/i;
 const normalizeAppCode = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
 function genAppCode(existing) {
-  const set = new Set((existing || []).map((a) => String(a.code || "").toUpperCase()));
-  for (let tries = 0; tries < 20; tries++) {
-    const rand = crypto.randomBytes(4).toString("hex").toUpperCase().slice(0, 6);
+  const set = new Set((Array.isArray(existing) ? existing : []).map((a) => String(a.code || "").toUpperCase()));
+  for (let tries = 0; tries < 64; tries++) {
+    const rand = crypto.randomBytes(16).toString("hex").toUpperCase();
     const code = `FM-APP-${rand}`;
     if (!set.has(code)) return code;
   }
-  return `FM-APP-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  throw new Error("could-not-mint-unique-application-stamp");
 }
 function normalizeApplication(rec, existing) {
   const name = str(rec.name || rec["Full Name"] || rec.fullName, 120);
@@ -193,17 +225,15 @@ function normalizeApplication(rec, existing) {
   if (!Array.isArray(selfEval)) selfEval = [String(selfEval)];
   selfEval = selfEval.map((s) => str(s, 60)).filter(Boolean).slice(0, 10);
   if (!name) return { error: "name-required" };
-  if (!email || !/[^@]+@[^@]+\.[^@]+/.test(email)) return { error: "email-required" };
-  // code: use provided if it looks like ours and isn't taken, else mint one
-  const all = existing || readJson("applications.json", []);
-  let code = normalizeAppCode(rec.code || rec.applicationCode || rec.stamp);
-  if (!APP_CODE_RE.test(code) || all.some((a) => String(a.code).toUpperCase() === code)) {
-    code = genAppCode(all);
-  }
+  if (!email || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return { error: "email-required" };
+  // The code and queue metadata are server-owned. Never honor a caller's
+  // chosen stamp, application status, creation time, or access history.
+  const all = Array.isArray(existing) ? existing : readJson("applications.json", []);
+  const code = genAppCode(all);
   const now = new Date().toISOString();
   return {
     app: {
-      id: str(rec.id, 64) || `APP-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+      id: `APP-${crypto.randomBytes(8).toString("hex").toUpperCase()}`,
       code,
       name,
       email,
@@ -212,12 +242,9 @@ function normalizeApplication(rec, existing) {
       selfEvaluation: selfEval.length ? selfEval : undefined,
       availability: availability || undefined,
       why: why || undefined,
-      createdAt: validIso(rec.createdAt) || now,
-      status: ["pending", "approved", "rejected", "onboarded"].includes(rec.status) ? rec.status : "approved",
-      source: str(rec.source, 40) || "jobs-site",
-      ip: str(rec.ip, 60) || undefined,
-      trainingAccessedAt: validIso(rec.trainingAccessedAt) || undefined,
-      notes: str(rec.notes, 2000) || undefined,
+      createdAt: now,
+      status: "approved",
+      source: "jobs-site",
     },
   };
 }
@@ -231,61 +258,45 @@ function findApplication(code) {
 {
   const existing = fs.existsSync(dataFile("codes.json")) ? readJson("codes.json", []) : [];
   if (!Array.isArray(existing) || existing.length === 0) {
-    writeJson("codes.json", [
+    writeJson("codes.json", process.env.NODE_ENV === "production" ? [] : [
       { code: "WELCOME10", kind: "discount", value: 10, note: "Public welcome discount", createdAt: new Date().toISOString() },
-      { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — 24h builds", createdAt: new Date().toISOString() },
+      { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — confirm availability", createdAt: new Date().toISOString() },
       { code: "SENTINEL20", kind: "discount", value: 20, note: "Sentinel launch", createdAt: new Date().toISOString() },
     ]);
   }
 }
 
-/* ── portal account seeds — the demo tier logins (dossier §2) ───────
- * owner (D) exists already. Seed one trainee + one rep so every tier
- * of the portal is demoable before D approves a real applicant.
- * Fixed demo passwords, documented in README — change before launch. */
-{
-  const accounts = users();
-  const seedOne = (user, name, role, pass, extra = {}) => {
-    if (accounts.some((a) => a.user === user)) return;
-    const salt = crypto.randomBytes(16).toString("hex");
-    accounts.push({
-      user, name, role, salt, hash: hashPassword(pass, salt),
-      email: `${user}@forge-mode.test`,
-      createdAt: new Date().toISOString(),
-      approvedAt: new Date().toISOString(),
-      ...extra,
-    });
-  };
-  const before = accounts.length;
-  seedOne("trainee", "Demo Trainee", "trainee", "first-week");
-  seedOne("rep", "Demo Rep", "rep", "close-tonight", { promotedToRepAt: new Date().toISOString() });
-  if (accounts.length !== before) saveUsers(accounts);
-}
+/* Fresh installs never receive shared demo logins. Older local/production
+ * data files can still contain the former seeded usernames; production login
+ * blocks those legacy accounts until an operator rotates them with the secure
+ * owner-account command or the owner issues a reset. */
+const LEGACY_BOOTSTRAP_USERS = new Set(["owner", "assistant", "trainee", "rep"]);
 
 /* ── demo queue seed — first boot only, for the `rep` account, built
  * through the real pipeline path (offline engine, deterministic) so
  * the queue demos instantly in every state the rep can see.       */
 void (async () => {
   try {
+    if (process.env.NODE_ENV === "production" || process.env.FM_SKIP_DEMO_SEEDS === "true") return;
     const existing = readJson("targets.json", []);
     if (Array.isArray(existing) && existing.length > 0) return;
     if (!findUser("rep")) return;
     const mk = (entry, source) => newTarget("rep", entry, source);
     const seeds = [
-      { t: mk({ businessName: "Coco's Barbershop", city: "Abbeville", industry: "barber", notes: "22 years in, Facebook page only, owner's son runs it", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
-      { t: mk({ businessName: "Maw Maw's Plate Lunch", city: "Abbeville", industry: "diner", notes: "Google listing with a phone number and nothing else", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
-      { t: mk({ businessName: "Boudreaux Auto Detail", city: "Kaplan", industry: "auto detail", notes: "posts before/afters in a Facebook group, books in comments", phone: "337-555-0147", owner: "Boudreaux", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "downloaded" },
-      { t: mk({ businessName: "Vidrine Motor Works", city: "New Iberia", industry: "auto repair", notes: "hand-written hours taped to the door, Facebook only, 18 years on the same block", phone: "337-555-0192", owner: "Vidrine", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
-      { t: mk({ businessName: "Arnaud's Meat Market", city: "Church Point", industry: "butcher", notes: "phone number on a bass pro hat sign, no website, boucherie season rush", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "ready" },
-      { t: mk({ businessName: "Thibodeaux Family Dental", city: "Erath", industry: "dental", notes: "old site says under construction since 2009", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "no_contact" },
-      { t: mk({ businessName: "Guidroo's Lawn & Garden", city: "Maurice", industry: "lawn", notes: "trailer with a wrap, no web presence at all", privatelyOwned: true, established: true, weakWebPresence: true }, "auto"), state: "queued" },
+      { t: mk({ businessName: "Coco's Barbershop", city: "Abbeville", industry: "barber", notes: "22 years in, Facebook page only, owner's son runs it", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "ready" },
+      { t: mk({ businessName: "Maw Maw's Plate Lunch", city: "Abbeville", industry: "diner", notes: "Google listing with a phone number and nothing else", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "ready" },
+      { t: mk({ businessName: "Boudreaux Auto Detail", city: "Kaplan", industry: "auto detail", notes: "posts before/afters in a Facebook group, books in comments", phone: "337-555-0147", owner: "Boudreaux", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "downloaded" },
+      { t: mk({ businessName: "Vidrine Motor Works", city: "New Iberia", industry: "auto repair", notes: "hand-written hours taped to the door, Facebook only, 18 years on the same block", phone: "337-555-0192", owner: "Vidrine", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "ready" },
+      { t: mk({ businessName: "Arnaud's Meat Market", city: "Church Point", industry: "butcher", notes: "phone number on a bass pro hat sign, no website, boucherie season rush", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "ready" },
+      { t: mk({ businessName: "Thibodeaux Family Dental", city: "Erath", industry: "dental", notes: "old site says under construction since 2009", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "no_contact" },
+      { t: mk({ businessName: "Guidroo's Lawn & Garden", city: "Maurice", industry: "lawn", notes: "trailer with a wrap, no web presence at all", privatelyOwned: true, established: true, weakWebPresence: true }, "demo"), state: "queued" },
     ];
     const now = Date.now();
     for (const { t, state } of seeds) {
       if (state === "queued") continue; // stays queued so "run the pipeline" has work on first boot
       const out = await buildTarget(t, { useModel: false });
       Object.assign(t, out);
-      t.contactInfo = { owner: t.owner || "", phone: t.phone || "", email: t.email || "", address: t.address || "", verified: !!(t.phone || t.email) };
+      t.contactInfo = { owner: t.owner || "", phone: t.phone || "", email: t.email || "", address: t.address || "", verified: false };
       t.builtAt = new Date(now - (state === "no_contact" ? 50 : 3) * 60 * 60 * 1000).toISOString();
       t.readyAt = t.builtAt;
       t.status = state === "downloaded" ? "downloaded" : "ready";
@@ -302,45 +313,284 @@ void (async () => {
   }
 })();
 
-const CORS = {
-  "access-control-allow-origin": "*",
+const CORS_BASE_HEADERS = {
   "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
   "access-control-allow-headers": "content-type,authorization",
   "access-control-max-age": "86400",
 };
+function normalizeCorsOrigin(value) {
+  try {
+    const url = new URL(String(value || "").trim());
+    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+    return url.origin;
+  } catch { return null; }
+}
+function allowedCorsOrigins() {
+  const values = [process.env.FM_PUBLIC_ORIGIN, ...String(process.env.FM_CORS_ORIGINS || "").split(",")];
+  return new Set(values.map(normalizeCorsOrigin).filter(Boolean));
+}
+const PRODUCTION_CORS_ORIGINS = allowedCorsOrigins();
+function applyCorsHeaders(req, res) {
+  const origin = String(req.headers.origin || "");
+  if (process.env.NODE_ENV !== "production") {
+    res.setHeader("access-control-allow-origin", "*");
+    for (const [key, value] of Object.entries(CORS_BASE_HEADERS)) res.setHeader(key, value);
+    return;
+  }
+  res.setHeader("vary", "Origin");
+  if (origin && PRODUCTION_CORS_ORIGINS.has(origin)) {
+    res.setHeader("access-control-allow-origin", origin);
+    for (const [key, value] of Object.entries(CORS_BASE_HEADERS)) res.setHeader(key, value);
+  }
+}
 
 const send = (res, code, obj) => {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
-    "content-type": "application/json",
+    "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    ...CORS,
+    "x-content-type-options": "nosniff",
   });
   res.end(body);
 };
 
-const body = (req) =>
-  new Promise((resolve) => {
-    let s = "";
-    req.on("data", (c) => (s += c));
-    req.on("end", () => {
-      try {
-        resolve(JSON.parse(s || "{}"));
-      } catch {
-        resolve({});
-      }
-    });
-  });
+const rateBuckets = new Map();
+let rateOperations = 0;
+function consumeRateLimit(req, scope, limit, windowMs) {
+  let address = req.socket?.remoteAddress || "unknown";
+  if (process.env.FM_TRUST_PROXY === "true") {
+    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+    if (forwarded) address = forwarded.slice(0, 100);
+  }
+  const key = `${scope}:${address}`;
+  const now = Date.now();
+  let bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + windowMs };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.count++;
+  if (++rateOperations % 256 === 0 || rateBuckets.size > 5000) {
+    for (const [key, value] of rateBuckets) if (value.resetAt <= now) rateBuckets.delete(key);
+    while (rateBuckets.size > 10000) rateBuckets.delete(rateBuckets.keys().next().value);
+  }
+  return bucket.count <= limit;
+}
+function enforceRateLimit(req, res, scope, limit, windowMs) {
+  if (consumeRateLimit(req, scope, limit, windowMs)) return false;
+  send(res, 429, { error: "rate-limited", retryAfterSeconds: Math.ceil(windowMs / 1000) });
+  return true;
+}
 
-const rawBody = (req) =>
-  new Promise((resolve) => {
+const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
+const requestError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+
+function requestBytes(req) {
+  return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => resolve(Buffer.concat(chunks)));
+    let size = 0;
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+      req.resume();
+    };
+    req.on("data", (chunk) => {
+      if (settled) return;
+      size += chunk.length;
+      if (size > MAX_REQUEST_BYTES) return fail(requestError(413, "request-too-large"));
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, size));
+    });
+    req.on("aborted", () => fail(requestError(400, "request-aborted")));
+    req.on("error", (err) => fail(err));
   });
+}
+
+const body = async (req) => {
+  const bytes = await requestBytes(req);
+  try {
+    const value = JSON.parse(bytes.toString("utf8") || "{}");
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw requestError(400, "invalid-json-object");
+    return value;
+  } catch (err) {
+    if (err?.statusCode) throw err;
+    throw requestError(400, "invalid-json");
+  }
+};
+
+const rawBody = (req) => requestBytes(req);
+
+const MAX_REMOTE_HTML_BYTES = 2 * 1024 * 1024;
+const REMOTE_FETCH_TIMEOUT_MS = 8_000;
+
+function publicIPv4(address) {
+  const parts = address.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && ((b === 0 && (c === 0 || c === 2)) || b === 168)) return false;
+  if (a === 192 && b === 88 && c === 99) return false;
+  if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  return true;
+}
+
+function expandedIPv6(address) {
+  let value = address.toLowerCase().split("%")[0];
+  if (value.includes(".")) {
+    const splitAt = value.lastIndexOf(":");
+    const v4 = value.slice(splitAt + 1);
+    if (isIP(v4) !== 4) return null;
+    const [a, b, c, d] = v4.split(".").map(Number);
+    value = `${value.slice(0, splitAt)}:${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = 8 - left.length - right.length;
+  if (fill < 0 || (halves.length === 1 && fill !== 0)) return null;
+  const groups = [...left, ...Array(fill).fill("0"), ...right].map((part) => Number.parseInt(part || "0", 16));
+  return groups.length === 8 && groups.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xffff) ? groups : null;
+}
+
+function publicAddress(address) {
+  const family = isIP(address);
+  if (family === 4) return publicIPv4(address);
+  if (family !== 6) return false;
+  const groups = expandedIPv6(address);
+  if (!groups) return false;
+  const [first, second] = groups;
+  // Allow only global-unicast 2000::/3; exclude documentation, Teredo and 6to4.
+  if (first < 0x2000 || first > 0x3fff) return false;
+  if ((first === 0x2001 && (second === 0 || second === 0x0db8)) || first === 0x2002) return false;
+  return true;
+}
+
+function remoteUrl(input) {
+  if (typeof input !== "string" || input.length > 2048) throw requestError(400, "invalid-url");
+  let url;
+  try { url = new URL(input); } catch { throw requestError(400, "invalid-url"); }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw requestError(400, "unsupported-url");
+  if ((url.protocol === "http:" && url.port && url.port !== "80") || (url.protocol === "https:" && url.port && url.port !== "443")) throw requestError(400, "unsupported-port");
+  url.hash = "";
+  return url;
+}
+
+async function lookupPublicHost(host, deadline) {
+  const normalized = host.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  if (!normalized || normalized === "localhost" || normalized.endsWith(".localhost") || normalized.endsWith(".local") || normalized.endsWith(".internal")) {
+    throw requestError(400, "private-host-blocked");
+  }
+  const family = isIP(normalized);
+  let answers;
+  if (family) answers = [{ address: normalized, family }];
+  else {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw requestError(504, "fetch-timeout");
+    let timer;
+    try {
+      answers = await Promise.race([
+        dnsLookup(normalized, { all: true, verbatim: true }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(requestError(504, "fetch-timeout")), remaining); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+  if (!Array.isArray(answers) || answers.length === 0 || answers.some((answer) => !publicAddress(answer.address))) {
+    throw requestError(400, "private-address-blocked");
+  }
+  return { host: normalized, address: answers[0].address, family: answers[0].family };
+}
+
+function requestRemoteHtml(url, pinned, deadline) {
+  return new Promise((resolve, reject) => {
+    const transport = url.protocol === "https:" ? https : http;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return reject(requestError(504, "fetch-timeout"));
+    const isLiteral = isIP(pinned.host) !== 0;
+    const req = transport.request({
+      protocol: url.protocol,
+      hostname: pinned.host,
+      port: url.port || (url.protocol === "https:" ? 443 : 80),
+      path: `${url.pathname || "/"}${url.search}`,
+      method: "GET",
+      headers: { accept: "text/html,application/xhtml+xml,text/plain;q=0.8", "user-agent": "ForgeMode-Sentinel/1.0" },
+      lookup: (_hostname, _options, callback) => callback(null, pinned.address, pinned.family),
+      ...(url.protocol === "https:" && !isLiteral ? { servername: pinned.host } : {}),
+    }, (response) => {
+      const status = Number(response.statusCode || 0);
+      const location = response.headers.location;
+      if ([301, 302, 303, 307, 308].includes(status) && location) {
+        response.resume();
+        return resolve({ redirect: location });
+      }
+      if (status < 200 || status >= 300) {
+        response.resume();
+        return reject(requestError(502, "remote-site-unavailable"));
+      }
+      const contentType = String(response.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+      if (!["text/html", "application/xhtml+xml", "text/plain"].includes(contentType)) {
+        response.destroy();
+        return reject(requestError(415, "remote-content-not-html"));
+      }
+      const length = Number(response.headers["content-length"] || 0);
+      if (length > MAX_REMOTE_HTML_BYTES) {
+        response.destroy();
+        return reject(requestError(413, "remote-content-too-large"));
+      }
+      const chunks = [];
+      let size = 0;
+      response.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > MAX_REMOTE_HTML_BYTES) {
+          response.destroy(requestError(413, "remote-content-too-large"));
+          req.destroy();
+        } else chunks.push(chunk);
+      });
+      response.on("end", () => resolve({ html: Buffer.concat(chunks, size).toString("utf8") }));
+      response.on("error", reject);
+    });
+    const timer = setTimeout(() => req.destroy(requestError(504, "fetch-timeout")), remaining);
+    req.on("error", (err) => { clearTimeout(timer); reject(err?.statusCode ? err : requestError(502, "remote-site-unavailable")); });
+    req.on("close", () => clearTimeout(timer));
+    req.end();
+  });
+}
+
+async function fetchPublicHtml(input) {
+  const deadline = Date.now() + REMOTE_FETCH_TIMEOUT_MS;
+  let current = remoteUrl(input);
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    const pinned = await lookupPublicHost(current.hostname, deadline);
+    const result = await requestRemoteHtml(current, pinned, deadline);
+    if (result.html !== undefined) return result.html;
+    if (redirects === 3) throw requestError(400, "too-many-redirects");
+    try { current = remoteUrl(new URL(result.redirect, current).href); }
+    catch (err) { if (err?.statusCode) throw err; throw requestError(400, "invalid-redirect"); }
+  }
+  throw requestError(400, "too-many-redirects");
+}
 
 const issueToken = (user, name) => {
-  const payload = `${user}|${name}|${Date.now() + 1000 * 60 * 60 * 12}`;
+  const account = findUser(user);
+  if (!account) return "";
+  const now = Date.now();
+  const payload = JSON.stringify({
+    user: account.user,
+    name: account.name || name || account.user,
+    iat: now,
+    exp: now + 1000 * 60 * 60 * 12,
+    ver: Number(account.tokenVersion) || 0,
+  });
   const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
   return `${Buffer.from(payload).toString("base64url")}.${sig}`;
 };
@@ -358,7 +608,9 @@ const safeEqual = (a, b) => {
 const checkToken = (req) => {
   const h = req.headers.authorization || "";
   const token = h.replace(/^Bearer\s+/i, "");
-  const [b64, sig] = token.split(".");
+  const tokenParts = token.split(".");
+  if (tokenParts.length !== 2) return null;
+  const [b64, sig] = tokenParts;
   if (!b64 || !sig) return null;
   let payload = "";
   try {
@@ -368,9 +620,21 @@ const checkToken = (req) => {
   }
   const expect = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
   if (!safeEqual(sig, expect)) return null;
-  const [user, name, exp] = payload.split("|");
-  if (!user || Number(exp) < Date.now()) return null;
-  return { user, name };
+  let claims;
+  try {
+    claims = payload.startsWith("{")
+      ? JSON.parse(payload)
+      : (() => { const [user, name, exp] = payload.split("|"); return { user, name, exp: Number(exp), ver: 0 }; })();
+  } catch {
+    return null;
+  }
+  const user = String(claims?.user || "").toLowerCase();
+  const account = user ? findUser(user) : null;
+  const exp = Number(claims?.exp);
+  const iat = Number(claims?.iat || 0);
+  if (!account || !Number.isFinite(exp) || exp <= Date.now() || (iat && iat > Date.now() + 60_000)) return null;
+  if ((Number(claims?.ver) || 0) !== (Number(account.tokenVersion) || 0)) return null;
+  return { user: account.user, name: account.name || String(claims?.name || account.user) };
 };
 
 /* ── provenance helpers (server copy, no deps) ───────────────────── */
@@ -390,22 +654,72 @@ function djb2(str) {
 function fastHash(input) {
   return fnv1a(input) + djb2(input) + fnv1a(input.split("").reverse().join(""));
 }
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function boundedString(value, max) {
+  return typeof value === "string" && value.length <= max;
+}
+function isHash(value, min = 16) {
+  return typeof value === "string" && value.length >= min && value.length <= 64 && /^[a-f0-9]+$/i.test(value);
+}
+function isProvenanceManifest(value) {
+  if (!isRecord(value) || !boundedString(value.version, 40) || !boundedString(value.siteId, 120) ||
+      !boundedString(value.createdAt, 80) || !isHash(value.chainRoot)) return false;
+  if (!isRecord(value.generator) || !boundedString(value.generator.engine, 120) ||
+      !boundedString(value.generator.model, 120) || !isHash(value.generator.promptHash) ||
+      !isHash(value.generator.briefHash) || !boundedString(value.generator.themeId, 120)) return false;
+  if (!isRecord(value.intent) || !boundedString(value.intent.businessName, 200) ||
+      !boundedString(value.intent.industry, 120) || !boundedString(value.intent.tagline, 500) ||
+      !boundedString(value.intent.vibe, 500) || !boundedString(value.intent.briefFingerprint, 200) ||
+      !Number.isInteger(value.intent.servicesCount) || value.intent.servicesCount < 0 || value.intent.servicesCount > 1000) return false;
+  if (!Array.isArray(value.sections) || value.sections.length > 100 || !Array.isArray(value.images) || value.images.length > 200 ||
+      !Array.isArray(value.heals) || value.heals.length > 500) return false;
+  for (const section of value.sections) {
+    if (!isRecord(section) || !boundedString(section.id, 80) || !/^[A-Za-z0-9_-]{1,80}$/.test(section.id) ||
+        !isHash(section.hash) || !isHash(section.prevHash, 8) || !isHash(section.contentHash) ||
+        !boundedString(section.contentFingerprint, 200) || !isHash(section.promptHash) ||
+        !boundedString(section.modelId, 120) || !boundedString(section.timestamp, 80) ||
+        !Number.isInteger(section.wordCount) || section.wordCount < 0 || section.wordCount > 100000) return false;
+  }
+  for (const image of value.images) {
+    if (!isRecord(image) || !boundedString(image.src, 2048) || !isHash(image.hash) ||
+        !boundedString(image.alt, 500) || !boundedString(image.license, 300) ||
+        (image.credit !== undefined && !boundedString(image.credit, 300)) || !boundedString(image.verifiedAt, 80)) return false;
+  }
+  for (const heal of value.heals) {
+    if (!isRecord(heal) || !boundedString(heal.at, 80) || !boundedString(heal.reason, 500) ||
+        (heal.sectionId !== undefined && !boundedString(heal.sectionId, 80)) || !isHash(heal.prevHash, 8) || !isHash(heal.newHash)) return false;
+  }
+  return true;
+}
 function extractManifest(html) {
   try {
-    const m = html.match(/<script[^>]*id="forge-proof-manifest"[^>]*>([\s\S]*?)<\/script>/i);
-    if (!m) return null;
-    let raw = m[1].trim().replace(/\\u003c/g, "<").replace(/\\u003e/g, ">");
-    return JSON.parse(raw);
+    if (typeof html !== "string" || html.length > 2_000_000) return null;
+    const m = html.match(/<script\b[^>]*id=["']forge-proof-manifest["'][^>]*>([\s\S]*?)<\/script>/i);
+    if (!m || m[1].length > 300_000) return null;
+    const raw = m[1].trim().replace(/\\u003c/gi, "<").replace(/\\u003e/gi, ">").replace(/\\u0026/gi, "&");
+    const parsed = JSON.parse(raw);
+    return isProvenanceManifest(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 function verifyManifest(html, manifest) {
-  const man = manifest || extractManifest(html);
-  if (!man) return { valid: false, chainValid: false, sectionsValid: 0, sectionsTotal: 0, errors: ["No provenance manifest found"], manifest: null };
+  const candidate = manifest || extractManifest(html);
+  if (!candidate) return { valid: false, chainValid: false, sectionsValid: 0, sectionsTotal: 0, errors: ["No provenance manifest found"], manifest: null };
+  if (!isProvenanceManifest(candidate)) return { valid: false, chainValid: false, sectionsValid: 0, sectionsTotal: 0, errors: ["Malformed provenance manifest"], manifest: null };
+  const man = candidate;
   const errors = [];
   let chainValid = true;
   let sectionsValid = 0;
+  if (man.sections.length === 0) {
+    errors.push("Provenance manifest has no sections");
+    chainValid = false;
+  } else if (man.chainRoot !== man.sections[0].hash) {
+    errors.push("Manifest root does not match the first section");
+    chainValid = false;
+  }
   for (let i = 0; i < man.sections.length; i++) {
     const sec = man.sections[i];
     if (i === 0) {
@@ -420,24 +734,42 @@ function verifyManifest(html, manifest) {
         chainValid = false;
       } else sectionsValid++;
     }
+    const attrPattern = new RegExp(`data-fp-id="${sec.id}"[^>]*data-fp-hash="${sec.hash}"`, "i");
+    if (!attrPattern.test(html)) errors.push(`Section ${sec.id} hash not found in DOM (possible external edit)`);
   }
-  const valid = chainValid && errors.filter((e) => e.includes("Chain broken")).length === 0;
-  return { valid, chainValid, sectionsValid: valid ? man.sections.length : sectionsValid, sectionsTotal: man.sections.length, errors, manifest: man };
+  return { valid: chainValid, chainValid, sectionsValid: chainValid ? man.sections.length : sectionsValid, sectionsTotal: man.sections.length, errors, manifest: man };
+}
+function escapeHtmlAttribute(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;");
+}
+function escapeHtmlText(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function ledgerToken(value) {
+  return /^[A-Za-z0-9._:-]{1,120}$/.test(String(value)) ? String(value) : "invalid";
 }
 function embedManifestInHtml(html, manifest) {
-  const json = JSON.stringify(manifest).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
-  const tag = `<script id="forge-proof-manifest" type="application/json" data-fp-version="${manifest.version}">${json}</script>`;
-  const ledgerComment = `<!-- FORGE-PROOF:${manifest.chainRoot}:${manifest.siteId}:${manifest.version} -->`;
-  let out = html;
+  if (typeof html !== "string" || !isProvenanceManifest(manifest)) return html;
+  const json = JSON.stringify(manifest).replace(/[<>&\u2028\u2029]/g, (char) => ({
+    "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029",
+  })[char] || char);
+  const tag = `<script id="forge-proof-manifest" type="application/json" data-fp-version="${escapeHtmlAttribute(manifest.version)}">${json}</script>`;
+  const ledgerComment = `<!-- FORGE-PROOF:${ledgerToken(manifest.chainRoot)}:${ledgerToken(manifest.siteId)}:${ledgerToken(manifest.version)} -->`;
+  let out = html
+    .replace(/<script\b[^>]*id=["']forge-proof-manifest["'][^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<!--\s*FORGE-PROOF:[\s\S]*?-->/gi, "")
+    .replace(/<meta\b[^>]*name=["']forge-proof["'][^>]*>/gi, "");
   for (const sec of manifest.sections) {
-    const idPattern = new RegExp(`(<section[^>]*id="sec-${sec.id}"[^>]*)(>)`, "i");
-    if (idPattern.test(out)) out = out.replace(idPattern, `$1 data-fp-id="${sec.id}" data-fp-hash="${sec.hash}" data-fp-prev="${sec.prevHash}"$2`);
+    const idPattern = new RegExp(`(<section\\b[^>]*\\bid="sec-${sec.id}"[^>]*)(>)`, "i");
+    if (idPattern.test(out)) {
+      out = out.replace(idPattern, (_match, prefix, close) => `${prefix.replace(/\sdata-fp-(?:id|hash|prev)="[^"]*"/gi, "")} data-fp-id="${sec.id}" data-fp-hash="${sec.hash}" data-fp-prev="${sec.prevHash}"${close}`);
+    }
   }
-  if (out.includes("</head>")) out = out.replace("</head>", `${tag}\n${ledgerComment}\n</head>`);
-  else if (out.includes("<body>")) out = out.replace("<body>", `<body>\n${tag}\n${ledgerComment}\n`);
-  else out = tag + "\n" + ledgerComment + "\n" + out;
-  const meta = `<meta name="forge-proof" content="${manifest.siteId}:${manifest.chainRoot}" />`;
-  if (out.includes("</head>")) out = out.replace("</head>", `${meta}\n</head>`);
+  if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `${tag}\n${ledgerComment}\n</head>`);
+  else if (/<body(?:\s[^>]*)?>/i.test(out)) out = out.replace(/<body(?:\s[^>]*)?>/i, (body) => `${body}\n${tag}\n${ledgerComment}\n`);
+  else out = `${tag}\n${ledgerComment}\n${out}`;
+  const meta = `<meta name="forge-proof" content="${escapeHtmlAttribute(`${ledgerToken(manifest.siteId)}:${ledgerToken(manifest.chainRoot)}`)}" />`;
+  if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `${meta}\n</head>`);
   return out;
 }
 
@@ -588,7 +920,8 @@ function checkIntent(html, manifest) {
 function runAudit(html, opts = {}) {
   const start = Date.now();
   const capped = html.length > 2_000_000 ? html.slice(0, 2_000_000) : html;
-  const rawManifest = opts.manifest || extractManifest(capped) || null;
+  const rawCandidate = opts.manifest || extractManifest(capped) || null;
+  const rawManifest = isProvenanceManifest(rawCandidate) ? rawCandidate : null;
   const checks = [
     checkProvenance(capped),
     checkLinks(capped),
@@ -652,7 +985,8 @@ function healSite(html, report, opts = {}) {
       const srcMatch = match.match(/src=["']([^"']+)["']/i);
       const src = srcMatch ? srcMatch[1] : "image";
       const altText = src.split("/").pop()?.replace(/[-_]/g, " ").replace(/\.\w+$/, "") || "Site image";
-      return match.replace("<img", `<img alt="${altText.slice(0, 80)}"`);
+      const safeAlt = escapeHtmlAttribute(altText.slice(0, 80));
+      return match.replace("<img", `<img alt="${safeAlt}"`);
     });
     out = out.replace(/src=["'](undefined|null|)\s*["']/gi, `src="${opts.themeFallbackImage || "/images/brand-studio.jpg"}"`);
     if (out !== before) {
@@ -676,8 +1010,16 @@ function healSite(html, report, opts = {}) {
   if (seoCheck) {
     let changed = false;
     if (!/<meta[^>]*name=["']viewport["']/i.test(out)) { out = out.replace("</head>", `<meta name="viewport" content="width=device-width, initial-scale=1">\n</head>`); changed = true; }
-    if (!/<title[^>]*>[\s\S]*?<\/title>/i.test(out) && manifest) { out = out.replace("</head>", `<title>${manifest.intent.businessName} — ${manifest.intent.industry}</title>\n</head>`); changed = true; }
-    if (!/<meta[^>]*name=["']description["']/i.test(out) && manifest) { out = out.replace("</head>", `<meta name="description" content="${manifest.intent.tagline.slice(0, 150)}">\n</head>`); changed = true; }
+    if (!/<title[^>]*>[\s\S]*?<\/title>/i.test(out) && manifest) {
+      const title = escapeHtmlText(`${manifest.intent.businessName} — ${manifest.intent.industry}`);
+      out = out.replace("</head>", `<title>${title}</title>\n</head>`);
+      changed = true;
+    }
+    if (!/<meta[^>]*name=["']description["']/i.test(out) && manifest) {
+      const description = escapeHtmlAttribute(manifest.intent.tagline.slice(0, 150));
+      out = out.replace("</head>", `<meta name="description" content="${description}">\n</head>`);
+      changed = true;
+    }
     if (changed) fixes.push({ checkId: "seo", what: "Injected SEO meta" });
   }
   const provCheck = findCheck("provenance");
@@ -727,24 +1069,36 @@ Use the brief's own words and vibe wherever given. Keep the voice human, local a
 }
 
 /* ── stripe ───────────────────────────────────────────────────────── */
-async function stripeCheckout(order) {
+async function stripeCheckout(order, publicOrigin) {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return { url: null, reason: "stripe-not-configured" };
   const params = new URLSearchParams();
+  const base = new URL(publicOrigin);
+  const successUrl = new URL(`/builder?checkout=${encodeURIComponent(order.orderId)}`, base).href;
+  const cancelUrl = new URL("/builder", base).href;
   params.set("mode", order.plan === "membership" ? "subscription" : "payment");
   params.set("line_items[0][quantity]", "1");
   if (order.plan === "membership") {
-    const priceId = process.env.STRIPE_MEMBERSHIP_PRICE_ID;
-    if (!priceId) return { url: null, reason: "membership-price-id-missing" };
-    params.set("line_items[0][price]", priceId);
+    params.set("line_items[0][price_data][currency]", "usd");
+    params.set("line_items[0][price_data][product_data][name]", "Forge Membership");
+    params.set("line_items[0][price_data][recurring][interval]", "month");
+    params.set("line_items[0][price_data][unit_amount]", String(Math.round(Number(PRICING.membershipPrice) * 100)));
+    if (order.featureAddOns > 0) {
+      params.set("line_items[1][quantity]", "1");
+      params.set("line_items[1][price_data][currency]", "usd");
+      params.set("line_items[1][price_data][product_data][name]", "One-time feature add-ons");
+      params.set("line_items[1][price_data][unit_amount]", String(Math.round(order.featureAddOns * 100)));
+    }
   } else {
     params.set("line_items[0][price_data][currency]", "usd");
     params.set("line_items[0][price_data][product_data][name]", order.description);
     params.set("line_items[0][price_data][unit_amount]", String(Math.round(order.amount * 100)));
   }
-  params.set("success_url", order.successUrl);
-  params.set("cancel_url", order.cancelUrl);
+  params.set("success_url", successUrl);
+  params.set("cancel_url", cancelUrl);
+  if (order.form?.customerEmail) params.set("customer_email", order.form.customerEmail);
   params.set("client_reference_id", order.orderId);
+  params.set("metadata[order_id]", order.orderId);
   const r = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
@@ -752,89 +1106,231 @@ async function stripeCheckout(order) {
       "content-type": "application/x-www-form-urlencoded",
     },
     body: params.toString(),
+    signal: AbortSignal.timeout(8000),
   });
-  const j = await r.json();
-  if (!r.ok) return { url: null, reason: j?.error?.message || "stripe-error" };
-  return { url: j.url };
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (!r.ok) return { url: null, reason: "stripe-error" };
+  return { url: typeof j.url === "string" ? j.url : null, reason: j.url ? undefined : "stripe-error" };
 }
 
+function publicCheckoutOrigin(req) {
+  const configured = process.env.FM_PUBLIC_ORIGIN || process.env.FM_SITE_ORIGIN;
+  const candidate = configured || (process.env.NODE_ENV === "production" ? "" : req.headers.origin || "http://localhost:5173");
+  if (!candidate) throw requestError(503, "public-origin-not-configured");
+  let parsed;
+  try { parsed = new URL(candidate); } catch { throw requestError(503, "invalid-public-origin"); }
+  if (!/[a-z0-9.-]+$/i.test(parsed.hostname) && isIP(parsed.hostname.replace(/^\[|\]$/g, "")) === 0) {
+    throw requestError(503, "invalid-public-origin");
+  }
+  if (parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) throw requestError(503, "invalid-public-origin");
+  if (process.env.NODE_ENV === "production" && parsed.protocol !== "https:") throw requestError(503, "https-public-origin-required");
+  if (!["http:", "https:"].includes(parsed.protocol)) throw requestError(503, "invalid-public-origin");
+  return parsed.origin;
+}
+
+function cleanOrderForm(value) {
+  const form = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const cleaned = {
+    customerName: str(form.customerName, 120),
+    customerEmail: str(form.customerEmail, 200).toLowerCase(),
+    customerPhone: str(form.customerPhone, 40),
+    businessName: str(form.businessName, 160),
+    address: str(form.address, 300),
+    phone: str(form.phone, 60),
+    email: str(form.email, 200).toLowerCase(),
+    vibe: str(form.vibe, 500),
+    words: str(form.words, 1500),
+    notes: str(form.notes, 3000),
+  };
+  if (form.manual && typeof form.manual === "object" && !Array.isArray(form.manual)) {
+    const manual = form.manual;
+    cleaned.manual = {
+      businessName: str(manual.businessName, 160),
+      tagline: str(manual.tagline, 500),
+      intro: str(manual.intro, 1500),
+      about: str(manual.about, 3000),
+      address: str(manual.address, 300),
+      phone: str(manual.phone, 60),
+      email: str(manual.email, 200).toLowerCase(),
+      hours: Array.isArray(manual.hours) ? manual.hours.slice(0, 14).map((row) => ({ days: str(row?.days, 100), time: str(row?.time, 100) })) : [],
+      services: Array.isArray(manual.services) ? manual.services.slice(0, 30).map((row) => ({ name: str(row?.name, 120), desc: str(row?.desc, 500), price: str(row?.price, 60) })) : [],
+    };
+  }
+  return cleaned;
+}
+
+function membershipCheckoutAvailable() {
+  return process.env.FM_MEMBERSHIP_ENABLED === "true" &&
+    Boolean(process.env.STRIPE_SECRET_KEY) && Boolean(process.env.STRIPE_WEBHOOK_SECRET);
+}
+
+function calculateOrder(o) {
+  const plan = o.plan;
+  if (!["onetime", "membership"].includes(plan)) return { error: "invalid-plan", status: 400 };
+  if (plan === "membership" && !membershipCheckoutAvailable()) return { error: "membership-not-available", status: 503 };
+  const pages = Number(o.pages);
+  if (!Number.isInteger(pages) || pages < 1 || pages > 10) return { error: "invalid-pages", status: 400 };
+  const pagePrice = Number(PRICING.pagePricing?.[String(pages)]);
+  const membershipPrice = Number(PRICING.membershipPrice);
+  const base = plan === "membership" ? membershipPrice : pagePrice;
+  if (!Number.isFinite(base) || base <= 0) return { error: "pricing-unavailable", status: 503 };
+
+  const inputFeatures = o.features === undefined ? [] : o.features;
+  if (!Array.isArray(inputFeatures) || inputFeatures.length > 40) return { error: "invalid-features", status: 400 };
+  const chosen = new Set();
+  const features = [];
+  for (const entry of inputFeatures) {
+    const id = typeof entry?.id === "string" ? entry.id : "";
+    if (!/^[a-z0-9-]{1,64}$/i.test(id) || chosen.has(id)) return { error: "invalid-features", status: 400 };
+    chosen.add(id);
+    const price = PRICING.featurePrices?.[id];
+    if (typeof price !== "number" || !Number.isFinite(price) || price < 0) return { error: `feature-not-orderable:${id}`, status: 400 };
+    features.push({
+      id,
+      name: str(entry.name || id, 120),
+      price,
+      includedIn: str(entry.includedIn, 60),
+    });
+  }
+  const featureAddOns = features.reduce((sum, feature) => sum + feature.price, 0);
+  const discountCode = str(o.discountCode, 64).toUpperCase();
+  let discountPercent = 0;
+  if (discountCode) {
+    if (plan === "membership") return { error: "discount-not-available-on-membership", status: 400 };
+    const codes = readJson("codes.json", []);
+    const hit = (Array.isArray(codes) ? codes : []).find((c) => String(c.code || "").toUpperCase() === discountCode && c.kind === "discount");
+    const value = Number(hit?.value);
+    if (!hit || !Number.isFinite(value) || value <= 0 || value > 100) return { error: "invalid-discount-code", status: 400 };
+    discountPercent = value;
+  }
+  const gross = base + featureAddOns;
+  const amount = Math.max(0, Math.round(gross * (1 - discountPercent / 100)));
+  if (!(amount > 0) && plan === "onetime") return { error: "invalid-total", status: 400 };
+  const orderId = str(o.orderId || o.id, 48).toUpperCase();
+  // Customer lookup is a passwordless flow: order IDs must be unguessable,
+  // independent of the public provenance/site ID.
+  if (!/^FM-[A-F0-9]{32}$/.test(orderId)) return { error: "invalid-order-id", status: 400 };
+  const form = cleanOrderForm(o.form);
+  if (!form.customerName && !form.businessName) return { error: "customer-name-required", status: 400 };
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(form.customerEmail)) return { error: "valid-customer-email-required", status: 400 };
+  const templateId = str(o.templateId, 80);
+  const templateName = str(o.templateName || o.description, 120) || "Build";
+  return {
+    order: {
+      id: orderId,
+      orderId,
+      kind: "customer",
+      templateId,
+      templateName,
+      pages,
+      plan,
+      amount,
+      buildAmount: base,
+      featureAddOns,
+      features,
+      nextStep: str(o.nextStep, 300),
+      discountCode: discountPercent ? discountCode : "",
+      form,
+      description: `${templateName} template — ${pages} page${pages === 1 ? "" : "s"} build`,
+    },
+  };
+}
 function verifyStripeSignature(raw, header) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !header) return false;
-  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=")));
-  const t = parts.t;
-  const v1 = parts.v1;
-  const expect = crypto.createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex");
-  try {
-    return crypto.timingSafeEqual(Buffer.from(expect), Buffer.from(v1));
-  } catch {
-    return false;
-  }
+  if (!secret || typeof header !== "string" || header.length > 4096) return false;
+  const fields = header.split(",").map((part) => part.trim().split(/=(.*)/s).slice(0, 2));
+  const timestamp = fields.find(([key]) => key === "t")?.[1];
+  const signatures = fields.filter(([key]) => key === "v1").map(([, value]) => value).filter(Boolean);
+  const seconds = Number(timestamp);
+  if (!Number.isInteger(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300 || signatures.length === 0) return false;
+  const expected = Buffer.from(crypto.createHmac("sha256", secret).update(`${timestamp}.${raw}`).digest("hex"), "hex");
+  return signatures.some((value) => {
+    if (!/^[a-f0-9]{64}$/i.test(value)) return false;
+    const actual = Buffer.from(value, "hex");
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+  });
 }
 
 /* ── static (production) ──────────────────────────────────────────── */
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".pdf": "application/pdf", ".txt": "text/plain", ".zip": "application/zip" };
+function isPathInside(root, target) {
+  const relative = path.relative(root, target);
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
 function serveStatic(req, res, urlPath) {
-  const dist = path.join(ROOT, "dist");
-  let p = path.normalize(urlPath).replace(/^([/\\])+/, "");
-  if (!p || p === "/") p = "index.html";
-  const file = path.join(dist, p);
-  if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const dist = path.resolve(ROOT, "dist");
+  let decoded;
+  try { decoded = decodeURIComponent(urlPath); }
+  catch {
+    res.writeHead(400, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" });
+    return res.end("bad path");
+  }
+  const relative = decoded.replace(/\\/g, "/").replace(/^\/+/, "") || "index.html";
+  const file = path.resolve(dist, relative);
+  if (!isPathInside(dist, file)) {
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" });
+    return res.end("not found");
+  }
+  let realFile = "";
+  let isFile = false;
+  try {
+    const realRoot = fs.realpathSync(dist);
+    realFile = fs.realpathSync(file);
+    isFile = isPathInside(realRoot, realFile) && fs.statSync(realFile).isFile();
+  } catch {}
+  if (!isFile) {
     const idx = path.join(dist, "index.html");
     if (fs.existsSync(idx)) {
-      res.writeHead(200, { "content-type": "text/html" });
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff" });
       return res.end(fs.readFileSync(idx));
     }
-    res.writeHead(404);
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" });
     return res.end("not found");
   }
   // Training PDFs download instead of opening in a tab — some in-app
   // browsers (Gmail, Instagram, …) refuse to save a PDF that renders
   // inline, so force an attachment so the user actually gets the file.
-  let headers = { "content-type": MIME[path.extname(file)] || "application/octet-stream" };
+  let headers = {
+    "content-type": `${MIME[path.extname(realFile)] || "application/octet-stream"}${path.extname(realFile) === ".html" ? "; charset=utf-8" : ""}`,
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+  };
   if (/^\/training\/[^/]+\.pdf$/i.test(urlPath)) {
-    headers = { ...headers, "content-disposition": `attachment; filename="${path.basename(file)}"` };
+    headers = { ...headers, "content-disposition": `attachment; filename="${path.basename(realFile)}"` };
   }
   res.writeHead(200, headers);
-  res.end(fs.readFileSync(file));
+  res.end(fs.readFileSync(realFile));
 }
 
-/* ── autonomous sentinel loop ─────────────────────────────────────── */
-let sentinelInterval = null;
-function startSentinelLoop() {
-  if (sentinelInterval) clearInterval(sentinelInterval);
-  const intervalMs = Number(process.env.SENTINEL_INTERVAL_MS || 60000); // 60s demo, set 3600000 for prod
-  console.log(`[sentinel] autonomous loop every ${intervalMs}ms`);
-  sentinelInterval = setInterval(async () => {
-    try {
-      const orders = readJson("orders.json", []);
-      if (!orders.length) return;
-      const history = readJson("sentinel.json", []);
-      // Scan last 5 orders that have form data
-      for (const order of orders.slice(0, 5)) {
-        if (!order.form?.customerName && !order.form?.businessName) continue;
-        // Simulate HTML snapshot if not stored
-        const fakeHtml = `<html><head><title>${order.form.customerName || order.templateName}</title></head><body><h1>${order.form.customerName || "Site"}</h1><p>${order.form.words || ""}</p></body></html>`;
-        const report = runAudit(fakeHtml, { siteId: order.id });
-        history.unshift({ at: new Date().toISOString(), siteId: order.id, score: report.score, failures: report.failures, warnings: report.warnings, summary: report.summary });
-        if (history.length > 200) history.pop();
-      }
-      writeJson("sentinel.json", history);
-      console.log(`[sentinel] scanned ${Math.min(5, orders.length)} sites, history ${history.length}`);
-    } catch (e) {
-      console.error("[sentinel] loop error", e);
-    }
-  }, intervalMs);
-}
+/* Sentinel currently runs only on explicit manual scan/heal requests. Do not
+ * synthesize scans from order forms: those are not customer-site snapshots. */
 
 /* ── router ───────────────────────────────────────────────────────── */
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const p = url.pathname;
+const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_000, headersTimeout: 10_000, keepAliveTimeout: 5_000 }, async (req, res) => {
   try {
+    applyCorsHeaders(req, res);
+    const url = new URL(req.url || "/", "http://localhost");
+    const p = url.pathname;
     if (req.method === "OPTIONS") {
-      res.writeHead(204, CORS);
+      res.writeHead(204);
       return res.end();
+    }
+
+    const loginSession = checkToken(req);
+    const loginAccount = loginSession ? findUser(loginSession.user) : null;
+    const setupAllowed = new Set([
+      "GET /api/health", "GET /api/pricing", "POST /api/login",
+      "GET /api/me", "POST /api/me", "POST /api/change-password",
+      "POST /api/applications", "GET /api/applications/verify", "POST /api/applications/verify",
+      "GET /api/intake/verify", "POST /api/intake/verify", "POST /api/training/access",
+      "GET /api/training/manifest", "POST /api/generate", "POST /api/checkout",
+      "POST /api/stripe-webhook", "GET /api/codes/validate", "GET /api/orders/lookup",
+      "POST /api/leads/submit",
+    ]);
+    if (loginAccount?.mustChangePassword && p.startsWith("/api/") && !setupAllowed.has(`${req.method} ${p}`)) {
+      return send(res, 428, { ok: false, error: "password-change-required", message: "Set a new password before using portal features." });
     }
 
     if (p === "/api/health") {
@@ -843,7 +1339,8 @@ const server = http.createServer(async (req, res) => {
         name: "forge-api",
         model: Boolean(process.env.FM_MODEL_URL),
         stripe: Boolean(process.env.STRIPE_SECRET_KEY),
-        membershipPrice: Boolean(process.env.STRIPE_MEMBERSHIP_PRICE_ID),
+        membershipPrice: Number.isFinite(Number(PRICING.membershipPrice)) && Number(PRICING.membershipPrice) > 0,
+        membershipAvailable: membershipCheckoutAvailable(),
         webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
         sentinel: true,
         pricing: PRICING,
@@ -855,25 +1352,24 @@ const server = http.createServer(async (req, res) => {
 
     /* ── Sales applications — public create + verify, owner list ── */
     if (p === "/api/applications" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "application-create", 5, 60 * 60 * 1000)) return;
       const rec = await body(req);
       // allow CORS from forge-mode-jobs static site; no token needed to apply
       const existing = readJson("applications.json", []);
       const n = normalizeApplication(rec || {}, existing);
       if (n.error) return send(res, 400, { ok: false, error: n.error });
-      // de-dupe by email within last 10 min — return existing code instead of minting duplicates
-      const recent = (Array.isArray(existing) ? existing : []).find(
-        (a) => String(a.email || "").toLowerCase() === String(n.app.email || "").toLowerCase() && Date.now() - new Date(a.createdAt).getTime() < 10 * 60 * 1000
-      );
-      if (recent && !rec.code) {
-        return send(res, 200, { ok: true, code: recent.code, application: recent, deduped: true });
-      }
+      const forwarded = process.env.FM_TRUST_PROXY === "true" ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() : "";
+      n.app.ip = str(forwarded || req.socket?.remoteAddress, 60) || undefined;
+      // Never disclose or re-issue an earlier stamp based only on an email
+      // address; every submission receives a fresh server-minted code.
       const all = Array.isArray(existing) ? existing : [];
       all.unshift(n.app);
       if (all.length > 2000) all.splice(2000);
       writeJson("applications.json", all);
-      return send(res, 200, { ok: true, code: n.app.code, application: { code: n.app.code, name: n.app.name, email: n.app.email, createdAt: n.app.createdAt, status: n.app.status } });
+      return send(res, 200, { ok: true, code: n.app.code, application: { code: n.app.code, name: n.app.name, createdAt: n.app.createdAt, status: n.app.status } });
     }
     if ((p === "/api/applications/verify" || p === "/api/intake/verify") && (req.method === "GET" || req.method === "POST")) {
+      if (enforceRateLimit(req, res, "application-verify", 20, 15 * 60 * 1000)) return;
       let code = "";
       if (req.method === "GET") code = String(url.searchParams.get("code") || url.searchParams.get("key") || url.searchParams.get("stamp") || "").trim();
       else {
@@ -881,30 +1377,35 @@ const server = http.createServer(async (req, res) => {
         code = String(b.code || b.key || b.stamp || "").trim();
       }
       if (!code) return send(res, 400, { ok: false, error: "code-required" });
-      const hit = findApplication(code);
+      const normalizedCode = normalizeAppCode(code).slice(0, 48);
+      if (!APP_CODE_RE.test(normalizedCode)) return send(res, 200, { ok: true, valid: false, code: normalizedCode });
+      const hit = findApplication(normalizedCode);
       if (!hit) return send(res, 200, { ok: true, valid: false, code: normalizeAppCode(code) });
-      // count as accessed for analytics, but don't change status
+      // Verification itself does not change status; explicit access is counted below.
       return send(res, 200, {
         ok: true,
         valid: true,
         code: hit.code,
-        application: { code: hit.code, name: hit.name, email: hit.email, createdAt: hit.createdAt, status: hit.status },
+        application: { code: hit.code, name: hit.name, createdAt: hit.createdAt, status: hit.status },
       });
     }
     if (p === "/api/applications" && req.method === "GET") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (who.role !== "owner") return send(res, 403, { error: "owner-only" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
       const all = readJson("applications.json", []);
       return send(res, 200, Array.isArray(all) ? all : []);
     }
     if (p === "/api/training/access" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "training-access", 20, 15 * 60 * 1000)) return;
       const rec = await body(req);
-      const code = normalizeAppCode(rec.code || rec.key || rec.stamp);
+      const code = normalizeAppCode(rec.code || rec.key || rec.stamp).slice(0, 48);
       if (!code) return send(res, 400, { ok: false, error: "code-required" });
+      if (!APP_CODE_RE.test(code)) return send(res, 200, { ok: false, error: "invalid-code" });
       const hit = findApplication(code);
       if (!hit) return send(res, 200, { ok: false, error: "invalid-code" });
-      const all = readJson("applications.json", []);
+      const storedApplications = readJson("applications.json", []);
+      const all = Array.isArray(storedApplications) ? storedApplications : [];
       const idx = all.findIndex((a) => String(a.code).toUpperCase() === code);
       if (idx >= 0) {
         all[idx].trainingAccessedAt = new Date().toISOString();
@@ -914,8 +1415,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, code: hit.code });
     }
     if (p === "/api/training/manifest" && req.method === "GET") {
-      const code = normalizeAppCode(String(url.searchParams.get("code") || ""));
+      if (enforceRateLimit(req, res, "training-manifest", 20, 15 * 60 * 1000)) return;
+      const code = normalizeAppCode(String(url.searchParams.get("code") || "")).slice(0, 48);
       if (!code) return send(res, 400, { ok: false, error: "code-required" });
+      if (!APP_CODE_RE.test(code)) return send(res, 200, { ok: false, valid: false, error: "invalid-code" });
       const hit = findApplication(code);
       if (!hit) return send(res, 200, { ok: false, valid: false, error: "invalid-code" });
       return send(res, 200, {
@@ -958,6 +1461,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/training/progress" && req.method === "POST") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
+      if (enforceRateLimit(req, res, `training-progress:${who.user}`, 60, 60 * 60 * 1000)) return;
       const rec = await body(req);
       const mod = sortedModules().find((m) => m.id === String(rec.moduleId || ""));
       if (!mod) return send(res, 404, { ok: false, error: "no-such-module" });
@@ -1076,29 +1580,23 @@ const server = http.createServer(async (req, res) => {
       const existing = giftFor(who.user);
       if (existing && existing.builtAt) return send(res, 400, { ok: false, error: "already-built" });
       const gift = {
-        id: existing?.id || uid("G"),
+        id: `GIFT-${crypto.randomBytes(16).toString("hex").toUpperCase()}`,
         userId: who.user,
         businessOrProjectName: name,
-        industry: str(rec.industry, 80),
-        notes: str(rec.notes, 2000),
         specSiteUrl: "",
         builtAt: null,
-        editorAccessGranted: false,
         requestedAt: existing?.requestedAt || new Date().toISOString(),
       };
-      // same intake as a target, minus the research step — built immediately
-      // so it exists to hand over on the call, not as a promise.
+      // This is a neutral concept preview, not an editable or production site.
+      // The URL is public; the random id reduces casual enumeration but is not access control.
       const built = await buildSpecSite({
-        id: `gift-${who.user}`,
+        id: gift.id,
         businessName: name,
         city: "",
-        industry: gift.industry,
-        notes: gift.notes,
-        words: gift.notes,
+        industry: "",
       });
       gift.specSiteUrl = built.url;
       gift.builtAt = new Date().toISOString();
-      gift.editorAccessGranted = true;
       saveGift(gift);
       return send(res, 200, { ok: true, gift });
     }
@@ -1109,17 +1607,15 @@ const server = http.createServer(async (req, res) => {
       const rec = await body(req);
       const gift = gifts().find((g) => g.userId === str(rec.user, 60));
       if (!gift) return send(res, 404, { ok: false, error: "no-gift-request" });
+      gift.id = `GIFT-${crypto.randomBytes(16).toString("hex").toUpperCase()}`;
       const built = await buildSpecSite({
-        id: `gift-${gift.userId}`,
+        id: gift.id,
         businessName: gift.businessOrProjectName,
         city: "",
-        industry: gift.industry,
-        notes: gift.notes,
-        words: gift.notes,
+        industry: "",
       });
       gift.specSiteUrl = built.url;
       gift.builtAt = new Date().toISOString();
-      gift.editorAccessGranted = true;
       saveGift(gift);
       return send(res, 200, { ok: true, gift });
     }
@@ -1150,12 +1646,17 @@ const server = http.createServer(async (req, res) => {
       if (!who) return send(res, 401, { error: "auth" });
       const stored = readJson("deals.json", []);
       const deals = Array.isArray(stored) ? stored : [];
-      if (p === "/api/deals" && req.method === "GET") return send(res, 200, deals);
+      if (p === "/api/deals" && req.method === "GET") {
+        const visible = isAdmin(who.role) ? deals : deals.filter((deal) => deal.rep === who.name || deal.rep === who.user);
+        return send(res, 200, visible);
+      }
       if (p === "/api/deals" && req.method === "POST") {
+        if (enforceRateLimit(req, res, `deal-write:${who.user}`, 60, 60 * 60 * 1000)) return;
         const rec = await body(req);
         const i = rec && rec.id ? deals.findIndex((x) => x.id === String(rec.id)) : -1;
         const n = normalizeDeal(rec || {}, who, i >= 0 ? deals[i] : undefined);
         if (n.error) return send(res, n.code || 400, { ok: false, error: n.error, pricing: PRICING });
+        if (i < 0 && deals.length >= 5000) return send(res, 503, { ok: false, error: "deal-history-capacity" });
         if (i >= 0) deals[i] = n.deal;
         else deals.unshift(n.deal);
         writeJson("deals.json", deals);
@@ -1179,6 +1680,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/generate" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "generate", 20, 60 * 1000)) return;
       const payload = await body(req);
       const out = await generateWithLocalModel(payload);
       if (!out) return send(res, 200, { content: null, engine: "offline", error: "local-model-unreachable" });
@@ -1187,46 +1689,63 @@ const server = http.createServer(async (req, res) => {
 
     /* ── Sentinel endpoints ─────────────────────────────────────── */
     if (p === "/api/sentinel/scan" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "sentinel-scan", 20, 60 * 1000)) return;
       const payload = await body(req);
-      let html = payload.html || "";
-      const urlToFetch = payload.url;
+      let html = typeof payload.html === "string" ? payload.html : "";
+      if (payload.html !== undefined && typeof payload.html !== "string") return send(res, 400, { error: "invalid-html" });
+      const urlToFetch = typeof payload.url === "string" ? payload.url.slice(0, 2048) : "";
+      if (payload.url !== undefined && typeof payload.url !== "string") return send(res, 400, { error: "invalid-url" });
       if (!html && urlToFetch) {
-        try {
-          const r = await fetch(urlToFetch, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "ForgeSentinel/1.0" } });
-          html = await r.text();
-          html = html.slice(0, 2_000_000);
-        } catch (e) {
-          return send(res, 200, { error: `fetch-failed: ${String(e.message || e)}`, report: null });
+        try { html = await fetchPublicHtml(urlToFetch); }
+        catch (err) {
+          const status = Number(err?.statusCode) || 502;
+          return send(res, status, { error: err?.statusCode ? err.message : "fetch-failed", report: null });
         }
       }
-      if (!html || typeof html !== "string" || html.length < 10) {
-        return send(res, 400, { error: "html-required" });
-      }
-      const report = runAudit(html, { url: urlToFetch, siteId: payload.siteId, manifest: payload.manifest || null });
-      // Save to history
+      if (!html || html.length < 10) return send(res, 400, { error: "html-required" });
+      if (Buffer.byteLength(html, "utf8") > MAX_REMOTE_HTML_BYTES) return send(res, 413, { error: "html-too-large" });
+      const siteId = str(payload.siteId, 120) || undefined;
+      const report = runAudit(html, { url: urlToFetch || undefined, siteId, manifest: payload.manifest || null });
       try {
-        const history = readJson("sentinel.json", []);
-        history.unshift({ at: new Date().toISOString(), siteId: report.siteId || payload.siteId || "anonymous", url: urlToFetch || null, score: report.score, failures: report.failures, warnings: report.warnings, summary: report.summary, report });
+        const existing = readJson("sentinel.json", []);
+        const history = Array.isArray(existing) ? existing : [];
+        history.unshift({
+          at: new Date().toISOString(),
+          siteId: report.siteId || siteId || "anonymous",
+          url: urlToFetch || null,
+          score: report.score,
+          failures: report.failures,
+          warnings: report.warnings,
+          summary: report.summary,
+          checks: report.checks.map((check) => ({ id: check.id, status: check.status, score: check.score })),
+        });
         if (history.length > 200) history.splice(200);
         writeJson("sentinel.json", history);
-      } catch {}
+      } catch (err) { console.error("[sentinel] history write failed:", err?.message || err); }
       return send(res, 200, { report, manifest: report.manifest });
     }
 
     if (p === "/api/sentinel/heal" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "sentinel-heal", 20, 60 * 1000)) return;
       const payload = await body(req);
       const html = payload.html;
-      const report = payload.report;
-      if (!html || !report) return send(res, 400, { error: "html-and-report-required" });
+      if (typeof html !== "string" || html.length < 10) return send(res, 400, { error: "html-required" });
+      if (Buffer.byteLength(html, "utf8") > MAX_REMOTE_HTML_BYTES) return send(res, 413, { error: "html-too-large" });
+      // Never trust a client-supplied report/check list; recompute it from the
+      // bounded source HTML. An optional manifest is schema-validated by runAudit.
+      const suppliedManifest = payload.manifest || payload.report?.manifest || null;
+      const report = runAudit(html, { manifest: suppliedManifest });
       const result = healSite(html, report, { themeFallbackImage: "/images/brand-studio.jpg" });
       return send(res, 200, result);
     }
 
     if (p === "/api/sentinel/history" && req.method === "GET") {
-      const history = readJson("sentinel.json", []);
-      // Public but truncated if no auth
-      const who = checkToken(req);
-      if (!who) {
+      const storedHistory = readJson("sentinel.json", []);
+      const history = Array.isArray(storedHistory) ? storedHistory : [];
+      // Only admins see the full, operator-facing history. Anonymous users
+      // and reps receive the same small summary projection.
+      const who = whoWithRole(req);
+      if (!who || !isAdmin(who.role)) {
         const publicHist = history.slice(0, 20).map((h) => ({ at: h.at, siteId: h.siteId, score: h.score, failures: h.failures, warnings: h.warnings, summary: h.summary }));
         return send(res, 200, publicHist);
       }
@@ -1234,29 +1753,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/sentinel/stats" && req.method === "GET") {
-      const history = readJson("sentinel.json", []);
-      const avgScore = history.length ? Math.round(history.reduce((s, h) => s + (h.score || 0), 0) / history.length) : 0;
+      const storedHistory = readJson("sentinel.json", []);
+      const history = Array.isArray(storedHistory) ? storedHistory : [];
+      const avgScore = history.length ? Math.round(history.reduce((s, h) => s + (Number(h.score) || 0), 0) / history.length) : 0;
       const totalScans = history.length;
       const failing = history.filter((h) => (h.failures || 0) > 0).length;
       return send(res, 200, { totalScans, avgScore, failing, healthy: totalScans - failing, lastScan: history[0]?.at || null });
     }
 
     if (p === "/api/sentinel/autoscan" && req.method === "POST") {
-      const orders = readJson("orders.json", []);
-      const history = readJson("sentinel.json", []);
-      let scanned = 0;
-      for (const order of orders.slice(0, 10)) {
-        const fakeHtml = `<html><head><title>${order.form?.customerName || order.templateName}</title><meta name="description" content="${order.form?.words || ""}"></head><body><h1>${order.form?.customerName || "Site"}</h1><p>${order.form?.words || ""}</p><a href="http://example.com" target="_blank">link</a><img src="${order.templateId ? "/images/ind-" + order.templateId + ".jpg" : "/images/brand-studio.jpg"}"></body></html>`;
-        const report = runAudit(fakeHtml, { siteId: order.id });
-        history.unshift({ at: new Date().toISOString(), siteId: order.id, score: report.score, failures: report.failures, warnings: report.warnings, summary: report.summary, report });
-        scanned++;
-      }
-      if (history.length > 200) history.splice(200);
-      writeJson("sentinel.json", history);
-      return send(res, 200, { scanned, totalHistory: history.length });
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      return send(res, 501, { ok: false, error: "scheduled-site-scans-not-configured" });
     }
 
     if (p === "/api/leads/submit" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "lead-submit", 8, 60 * 60 * 1000)) return;
       const data = await body(req);
       const name = String(data?.name || "").trim().slice(0, 100);
       const phone = String(data?.phone || "").trim().slice(0, 50);
@@ -1288,82 +1801,113 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === "/api/checkout" && req.method === "POST") {
-      const o = await body(req);
-      const result = await stripeCheckout(o);
-      const orders = readJson("orders.json", []);
-      const rec = {
-        id: o.id || o.orderId || `FM-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
-        kind: o.kind || "customer",
-        templateId: o.templateId || "",
-        templateName: o.templateName || o.description || "Build",
-        pages: Number(o.pages) || 1,
-        plan: o.plan === "membership" ? "membership" : "onetime",
-        amount: Number(o.amount) || 0,
-        buildAmount: Number(o.buildAmount) || 0,
-        /* the Feature Closet choice — what the customer actually asked for.
-         * Normalised to {id,name,price,includedIn} so a bad payload can
-         * never smuggle an arbitrary object into the order desk. */
-        features: Array.isArray(o.features)
-          ? o.features
-              .filter((f) => f && typeof f.id === "string")
-              .slice(0, 200)
-              .map((f) => ({
-                id: String(f.id).slice(0, 64),
-                name: String(f.name || f.id).slice(0, 120),
-                price: Number(f.price) || 0,
-                includedIn: String(f.includedIn || "").slice(0, 60),
-              }))
-          : [],
-        nextStep: typeof o.nextStep === "string" ? o.nextStep.slice(0, 300) : undefined,
-        discountCode: o.discountCode,
-        form: o.form || {},
-        status: result.url ? "pending" : "demo",
+      if (enforceRateLimit(req, res, "checkout", 8, 15 * 60 * 1000)) return;
+      const input = await body(req);
+      const calculated = calculateOrder(input);
+      if (calculated.error) return send(res, calculated.status, { error: calculated.error });
+      const order = calculated.order;
+      const existingOrders = readJson("orders.json", []);
+      const orders = Array.isArray(existingOrders) ? existingOrders : [];
+      if (orders.some((existing) => existing.id === order.id || existing.orderId === order.id)) {
+        return send(res, 409, { error: "order-id-already-used" });
+      }
+
+      const initial = {
+        ...order,
+        status: "processing",
         createdAt: new Date().toISOString(),
-        orderId: o.orderId || o.id,
-        description: o.description,
+        manifestId: str(input.manifestId, 80) || undefined,
+        chainRoot: str(input.chainRoot, 120) || undefined,
       };
-      const i = orders.findIndex((x) => x.id === rec.id || x.orderId === rec.id);
-      if (i >= 0) orders[i] = { ...orders[i], ...rec };
-      else orders.unshift(rec);
+      orders.unshift(initial);
+      if (orders.length > 1000) orders.splice(1000);
       writeJson("orders.json", orders);
+
+      let result = { url: null, reason: "stripe-not-configured" };
+      if (process.env.STRIPE_SECRET_KEY) {
+        try {
+          const origin = publicCheckoutOrigin(req);
+          result = await stripeCheckout(order, origin);
+        } catch (err) {
+          result = { url: null, reason: err?.statusCode ? err.message : "stripe-unavailable" };
+        }
+      }
+      const latest = readJson("orders.json", []);
+      const savedOrders = Array.isArray(latest) ? latest : [];
+      const saved = savedOrders.find((entry) => entry.id === order.id || entry.orderId === order.id);
+      if (saved && saved.status !== "paid") saved.status = result.url ? "pending" : "demo";
+      writeJson("orders.json", savedOrders);
       return send(res, 200, result);
     }
 
     if (p === "/api/stripe-webhook" && req.method === "POST") {
       const raw = await rawBody(req);
       if (!verifyStripeSignature(raw, req.headers["stripe-signature"])) return send(res, 400, { error: "bad-signature" });
-      const evt = JSON.parse(raw.toString());
-      if (evt.type === "checkout.session.completed") {
-        const ref = evt.data?.object?.client_reference_id;
+      let evt;
+      try { evt = JSON.parse(raw.toString("utf8")); }
+      catch { return send(res, 400, { error: "invalid-event" }); }
+      const session = evt?.data?.object;
+      const paymentSucceeded = evt?.type === "checkout.session.async_payment_succeeded" ||
+        (evt?.type === "checkout.session.completed" && session?.payment_status === "paid");
+      if (paymentSucceeded && process.env.STRIPE_SECRET_KEY && session && typeof session.client_reference_id === "string") {
         const orders = readJson("orders.json", []);
-        const hit = orders.find((o) => o.id === ref || o.orderId === ref);
-        if (hit) {
+        const list = Array.isArray(orders) ? orders : [];
+        const hit = list.find((order) => order.id === session.client_reference_id || order.orderId === session.client_reference_id);
+        const expectedMode = hit?.plan === "membership" ? "subscription" : "payment";
+        const expectedLiveMode = process.env.STRIPE_SECRET_KEY.startsWith("sk_live_");
+        const matchingSession = hit &&
+          session.metadata?.order_id === hit.orderId &&
+          session.mode === expectedMode &&
+          session.currency === "usd" &&
+          session.livemode === expectedLiveMode &&
+          Number(session.amount_total) === Math.round(Number(hit.amount) * 100) &&
+          typeof session.id === "string";
+        const eligibleStatus = hit && (hit.status === "pending" ||
+          (hit.status === "paid" && hit.stripeSessionId === session.id));
+        if (matchingSession && eligibleStatus) {
           hit.status = "paid";
-          writeJson("orders.json", orders);
+          hit.paidAt = hit.paidAt || new Date().toISOString();
+          hit.stripeSessionId = str(session.id, 120);
+          writeJson("orders.json", list);
         }
       }
       return send(res, 200, { received: true });
     }
 
     if (p === "/api/login" && req.method === "POST") {
-      const { user, pass } = await body(req);
+      if (enforceRateLimit(req, res, "login", 10, 15 * 60 * 1000)) return;
+      const input = await body(req);
+      const user = String(input.user || "").trim().toLowerCase().slice(0, 64);
+      const pass = typeof input.pass === "string" ? input.pass : "";
+      if (pass.length > 256) return send(res, 200, { ok: false, error: "Wrong username or password." });
       const acct = findUser(user);
-      if (!acct) return send(res, 200, { ok: false, error: "Wrong username or password." });
-      const test = crypto.pbkdf2Sync(String(pass ?? ""), acct.salt, 50000, 64, "sha512").toString("hex");
-      if (!safeEqual(test, acct.hash)) return send(res, 200, { ok: false, error: "Wrong username or password." });
+      if (acct && process.env.NODE_ENV === "production" && LEGACY_BOOTSTRAP_USERS.has(acct.user) && !acct.passwordChangedAt && !acct.mustChangePassword) {
+        return send(res, 503, { ok: false, error: "This legacy account needs an owner or server-operator reset before sign-in." });
+      }
+      const salt = acct?.salt || "forge-mode-dummy-login-salt";
+      const test = crypto.pbkdf2Sync(pass, salt, 50000, 64, "sha512").toString("hex");
+      if (!acct || !safeEqual(test, acct.hash)) return send(res, 200, { ok: false, error: "Wrong username or password." });
       return send(res, 200, {
         ok: true,
         token: issueToken(acct.user, acct.name),
         name: acct.name,
         user: acct.user,
         role: acct.role || "staff",
+        mustChangePassword: acct.mustChangePassword === true,
       });
     }
 
     if (p === "/api/me" && (req.method === "GET" || req.method === "POST")) {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      return send(res, 200, { ok: true, user: who.user, name: who.name, role: who.role, email: who.account?.email || "" });
+      return send(res, 200, {
+        ok: true,
+        user: who.user,
+        name: who.name,
+        role: who.role,
+        email: who.account?.email || "",
+        mustChangePassword: who.account?.mustChangePassword === true,
+      });
     }
 
     /* ── targets — the rep queue (dossier §4) ─────────────────────
@@ -1390,6 +1934,7 @@ const server = http.createServer(async (req, res) => {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
       if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (enforceRateLimit(req, res, `target-queue:${who.user}`, 20, 60 * 60 * 1000)) return;
       const rec = await body(req);
       const source = rec.source === "self_sourced" ? "self_sourced" : "auto";
       const entries = Array.isArray(rec.entries) ? rec.entries.slice(0, 30) : [];
@@ -1401,6 +1946,8 @@ const server = http.createServer(async (req, res) => {
       const list = readJson("targets.json", []);
       const out = Array.isArray(list) ? list : [];
       const rows = clean.map((e) => newTarget(repId, e, source));
+      const existingForRep = out.filter((target) => target.repId === repId).length;
+      if (existingForRep + rows.length > 1000 || out.length + rows.length > 10_000) return send(res, 409, { ok: false, error: "target-queue-capacity" });
       out.push(...rows);
       writeJson("targets.json", out);
       return send(res, 200, { ok: true, queued: rows.length, source });
@@ -1414,6 +1961,7 @@ const server = http.createServer(async (req, res) => {
       const arr = Array.isArray(list) ? list : [];
       const t = arr.find((x) => x.id === id);
       if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (t.source === "demo") return send(res, 403, { ok: false, error: "demo-target-not-contactable" });
       if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
       if (!["ready", "downloaded", "sold", "declined"].includes(t.status)) {
         return send(res, 400, { ok: false, error: `not-ready-${t.status}` });
@@ -1436,6 +1984,7 @@ const server = http.createServer(async (req, res) => {
       const arr = Array.isArray(list) ? list : [];
       const t = arr.find((x) => x.id === id);
       if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (t.source === "demo") return send(res, 403, { ok: false, error: "demo-target-not-contactable" });
       if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
       if (t.status !== "downloaded") return send(res, 400, { ok: false, error: "download-the-packet-first" });
       if (rec.outcome !== "declined") return send(res, 400, { ok: false, error: "sold-happens-by-logging-the-sale" });
@@ -1487,19 +2036,27 @@ const server = http.createServer(async (req, res) => {
       const arr = Array.isArray(list) ? list : [];
       const t = arr.find((x) => x.id === str(rec.targetId, 40));
       if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (t.source === "demo") return send(res, 403, { ok: false, error: "demo-target-not-contactable" });
       // trainees may only close their own field-practice targets (dossier §5);
       // reps close their own; admins close for anyone
       if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
       if (!["ready", "downloaded"].includes(t.status)) return send(res, 400, { ok: false, error: "target-already-" + t.status });
-      const amountRaw = Number(rec.amount);
-      const amount = Number.isFinite(amountRaw) ? round2(amountRaw) : 0;
+      if (!["template", "custom"].includes(rec.kind)) return send(res, 400, { ok: false, error: "invalid-deal-kind" });
       const custom = rec.kind === "custom";
-      if (!(amount > 0)) return send(res, 400, { ok: false, error: "amount-required" });
+      const pagesNum = Number(rec.pages);
+      const pages = custom ? null : Number.isInteger(pagesNum) && pagesNum >= 1 && pagesNum <= 10 ? pagesNum : null;
+      if (!custom && pages === null) return send(res, 400, { ok: false, error: "valid-page-count-required" });
+      const catalogPrice = custom ? null : Number(PRICING.pagePricing?.[String(pages)]);
+      const rawAmount = Number(rec.amount);
+      const suppliedAmount = Number.isFinite(rawAmount) ? round2(rawAmount) : 0;
+      const amount = custom ? suppliedAmount : catalogPrice;
+      if (!(amount > 0) || !Number.isFinite(amount)) return send(res, 400, { ok: false, error: "amount-required" });
       if (amount > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "amount-unreasonable" });
+      if (!custom && suppliedAmount !== amount) return send(res, 400, { ok: false, error: "template-price-mismatch" });
       if (custom && amount < PRICING.customBuildMinimum) return send(res, 400, { ok: false, error: `custom-minimum-${PRICING.customBuildMinimum}` });
-      // A close only gets the $50 when it includes monthly tier 3 or 4.
-      // Timing and the legacy sameDay flag are deliberately ignored.
-      const monthlyTier = normalizeMonthlyTier(rec.monthlyTier);
+      // The current customer offer has no tiered monthly plans. Ignore
+      // client-supplied monthly tiers so a rep cannot create a bonus claim.
+      const monthlyTier = null;
       const c = commissionFor(amount, monthlyTier, custom);
       const now = new Date().toISOString();
       const sale = {
@@ -1509,7 +2066,7 @@ const server = http.createServer(async (req, res) => {
         business: t.businessName,
         amount: c.amount,
         kind: custom ? "custom" : "template",
-        pages: custom ? null : Math.trunc(Number(rec.pages)) || null,
+        pages,
         monthlyTier,
         commissionBase: c.base,
         commissionBonus: c.bonus,
@@ -1552,10 +2109,11 @@ const server = http.createServer(async (req, res) => {
     /* ── additions — the upsell pipeline (dossier §6) ───────────────
      * Same engine as the base sale: catalog prices auto-fill
      * (page $75 / feature $150, 25% to the rep), custom goes to
-     * `quoted` until D or the rep prices it — no floor, no cap.
-     * Payment collects before building starts (payment_status=paid
-     * gates build_status=building), and shipping triggers the
-     * commission payout the same day.                            */
+     * `quoted` until the owner or rep submits an owner-approved price; the API
+     * applies a $1,000,000 sanity ceiling.
+     * The app blocks build status until an owner records verified payment.
+     * It records shipped status and commission; it does not collect the
+     * addition payment or issue an automatic rep payout.             */
     const ADDITION_TYPES = ["page", "feature", "custom"];
     const additionCommission = (price) => round2(Math.max(0, Number(price) || 0) * PRICING.commissionRate);
     const catalogPriceFor = (type) =>
@@ -1577,6 +2135,7 @@ const server = http.createServer(async (req, res) => {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
       if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (enforceRateLimit(req, res, `addition-create:${who.user}`, 60, 60 * 60 * 1000)) return;
       const rec = await body(req);
       const type = ADDITION_TYPES.includes(rec.type) ? rec.type : null;
       const description = str(rec.description, 2000);
@@ -1605,8 +2164,10 @@ const server = http.createServer(async (req, res) => {
         notes: str(rec.notes, 1000),
       };
       const list = readJson("additions.json", []);
-      (Array.isArray(list) ? list : []).unshift(addition);
-      writeJson("additions.json", list);
+      const additionRows = Array.isArray(list) ? list : [];
+      if (additionRows.length >= 5000) return send(res, 503, { ok: false, error: "addition-history-capacity" });
+      additionRows.unshift(addition);
+      writeJson("additions.json", additionRows);
       return send(res, 200, { ok: true, addition });
     }
     if (p.startsWith("/api/additions/") && req.method === "POST") {
@@ -1619,7 +2180,7 @@ const server = http.createServer(async (req, res) => {
       const arr = Array.isArray(list) ? list : [];
       const a = arr.find((x) => x.id === id);
       if (!a) return send(res, 404, { ok: false, error: "no-such-request" });
-      // pricing override — D's call on custom quotes (no floor, no cap)
+      // pricing override — owner-approved custom quote, subject to sanity ceiling
       if (rec.price != null) {
         const price = round2(Number(rec.price));
         if (!(price > 0) || price > SALE_SANITY_MAX) return send(res, 400, { ok: false, error: "price-unreasonable" });
@@ -1639,7 +2200,7 @@ const server = http.createServer(async (req, res) => {
         if (rec.buildStatus === "building" && a.paymentStatus !== "paid") return send(res, 400, { ok: false, error: "collect-payment-first" });
         if (rec.buildStatus === "shipped" && a.paymentStatus !== "paid") return send(res, 400, { ok: false, error: "collect-payment-first" });
         a.buildStatus = rec.buildStatus;
-        if (rec.buildStatus === "shipped") a.shippedAt = new Date().toISOString(); // payout triggers same day
+        if (rec.buildStatus === "shipped") a.shippedAt = new Date().toISOString(); // owner handles payout separately
       }
       if (rec.notes != null) a.notes = str(rec.notes, 1000);
       writeJson("additions.json", arr);
@@ -1768,7 +2329,7 @@ const server = http.createServer(async (req, res) => {
       const pass = String(rec.pass || "");
       if (!user || user.length < 3) return send(res, 400, { ok: false, error: "username-3-plus-chars" });
       if (!name) return send(res, 400, { ok: false, error: "name-required" });
-      if (pass.length < 8) return send(res, 400, { ok: false, error: "password-8-plus-chars" });
+      if (pass.length < 12 || pass.length > 256) return send(res, 400, { ok: false, error: "password-must-be-12-to-256-chars" });
       const accounts = users();
       if (accounts.some((a) => a.user === user)) return send(res, 400, { ok: false, error: "username-taken" });
       const applicationCode = str(rec.applicationCode, 32).toUpperCase() || null;
@@ -1780,6 +2341,8 @@ const server = http.createServer(async (req, res) => {
         approvedAt: now,
         promotedToRepAt: role === "rep" ? now : null,
         applicationCode,
+        mustChangePassword: true,
+        passwordResetAt: now,
       });
       saveUsers(accounts);
       // link back to the stamped application, if it exists
@@ -1822,36 +2385,78 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, users().map((a) => ({ user: a.user, name: a.name, role: a.role || "staff" })));
     }
 
-    /* change password: anyone for themselves (current required),
-     * owner may also reset another account by username. */
+    /* Password management: a user can change their own password with the
+     * current password (or set a first password using a temporary credential).
+     * An owner can issue a one-time reset for someone else; it is revoked from
+     * all existing sessions and forced to change on next sign-in. */
     if (p === "/api/change-password" && req.method === "POST") {
       const who = checkToken(req);
       if (!who) return send(res, 401, { error: "auth" });
+      if (enforceRateLimit(req, res, `password-change:${who.user}`, 8, 15 * 60 * 1000)) return;
       const rec = await body(req);
-      const next = String(rec.next || "");
-      if (next.length < 8) return send(res, 200, { ok: false, error: "New password needs at least 8 characters." });
+      const next = typeof rec.next === "string" ? rec.next : "";
+      const current = typeof rec.current === "string" ? rec.current : "";
+      if (next.length < 12 || next.length > 256 || current.length > 256) {
+        return send(res, 400, { ok: false, error: "password-must-be-12-to-256-chars" });
+      }
       const accounts = users();
       const me = accounts.find((a) => a.user === who.user);
       if (!me) return send(res, 200, { ok: false, error: "Account not found." });
-      let target = me;
       const otherUser = String(rec.user || "").trim().toLowerCase();
-      if (otherUser && otherUser !== who.user) {
+      const resettingOther = !!otherUser && otherUser !== me.user;
+      let target = me;
+
+      if (resettingOther) {
         if (!isAdmin(me.role)) return send(res, 200, { ok: false, error: "Only the owner can reset other accounts." });
+        if (typeof rec.newUsername === "string" && rec.newUsername.trim()) {
+          return send(res, 400, { ok: false, error: "A reset cannot also rename the target account." });
+        }
         const found = accounts.find((a) => a.user === otherUser);
         if (!found) return send(res, 200, { ok: false, error: `No account named “${otherUser}”.` });
         target = found;
+      } else if (me.mustChangePassword === true && current.length === 0) {
+        // The caller proved possession of the temporary password at login.
       } else {
-        const test = hashPassword(rec.current ?? "", me.salt);
+        const test = hashPassword(current, me.salt);
         if (!safeEqual(test, me.hash)) return send(res, 200, { ok: false, error: "Current password didn't match." });
       }
+
+      let nextUsername = "";
+      if (typeof rec.newUsername === "string" && rec.newUsername.trim()) {
+        if (target !== me || resettingOther) return send(res, 400, { ok: false, error: "Only your own username can be changed." });
+        if (me.role !== "owner") return send(res, 403, { ok: false, error: "Only the owner can change the owner username." });
+        nextUsername = rec.newUsername.trim().toLowerCase();
+        if (!/^[a-z0-9._-]{3,40}$/.test(nextUsername)) {
+          return send(res, 400, { ok: false, error: "username-must-be-3-to-40-safe-characters" });
+        }
+        if (accounts.some((a) => a !== me && a.user === nextUsername)) {
+          return send(res, 409, { ok: false, error: "username-taken" });
+        }
+      }
+
+      const isSelfChange = target === me;
       target.salt = crypto.randomBytes(16).toString("hex");
       target.hash = hashPassword(next, target.salt);
+      target.tokenVersion = (Number(target.tokenVersion) || 0) + 1;
+      target.passwordResetAt = new Date().toISOString();
+      target.mustChangePassword = !isSelfChange;
+      if (isSelfChange) {
+        if (nextUsername) target.user = nextUsername;
+        target.passwordChangedAt = target.passwordResetAt;
+      } else {
+        delete target.passwordChangedAt;
+      }
       saveUsers(accounts);
-      return send(res, 200, { ok: true });
+      const sessionToken = isSelfChange ? issueToken(target.user, target.name) : undefined;
+      return send(res, 200, {
+        ok: true,
+        ...(sessionToken ? { token: sessionToken, user: target.user, mustChangePassword: false } : {}),
+      });
     }
 
     if (p === "/api/codes/validate" && req.method === "GET") {
-      const code = String(url.searchParams.get("code") || "").trim();
+      if (enforceRateLimit(req, res, "discount-validation", 60, 60 * 1000)) return;
+      const code = String(url.searchParams.get("code") || "").trim().slice(0, 64);
       if (!code) return send(res, 200, null);
       const all = readJson("codes.json", []);
       const hit = (all || []).find((c) => String(c.code || "").toLowerCase() === code.toLowerCase() && c.kind === "discount");
@@ -1865,20 +2470,23 @@ const server = http.createServer(async (req, res) => {
      * nothing, and the response is trimmed to what that customer is
      * entitled to see — never the staff list, never other orders. */
     if (p === "/api/orders/lookup" && req.method === "GET") {
-      const id = String(url.searchParams.get("id") || "").trim().toLowerCase();
-      const who = String(url.searchParams.get("email") || url.searchParams.get("phone") || "").trim().toLowerCase();
-      if (!id || !who) return send(res, 400, { error: "id-and-contact-required" });
-      const all = readJson("orders.json", []) || [];
-      const norm = (v) => String(v || "").replace(/[^\d+]/g, "").slice(-10);
+      if (enforceRateLimit(req, res, "order-lookup", 20, 15 * 60 * 1000)) return;
+      const id = String(url.searchParams.get("id") || "").trim().toUpperCase().slice(0, 48);
+      const who = String(url.searchParams.get("email") || url.searchParams.get("phone") || "").trim().toLowerCase().slice(0, 200);
+      if (!/^FM-[A-F0-9]{32}$/.test(id) || !who) return send(res, 400, { error: "id-and-contact-required" });
+      const storedOrders = readJson("orders.json", []);
+      const all = Array.isArray(storedOrders) ? storedOrders : [];
+      const norm = (v) => String(v || "").replace(/[^\d]/g, "");
+      const isEmailQuery = who.includes("@");
       const hit = all.find((o) => {
-        if (String(o.id || "").toLowerCase() !== id) return false;
+        if (String(o.id || "").toUpperCase() !== id) return false;
         const form = o.form || {};
-        const email = String(form.email || "").toLowerCase();
-        const phone = String(form.phone || "");
-        return (
-          (email && email === who) ||
-          (phone && who && (phone.toLowerCase() === who || (norm(phone) && norm(phone) === norm(who))))
-        );
+        const email = String(form.customerEmail || "").trim().toLowerCase();
+        const phone = norm(form.customerPhone || "");
+        const queryPhone = norm(who);
+        return isEmailQuery
+          ? !!email && email === who
+          : phone.length >= 10 && queryPhone.length >= 10 && phone.slice(-10) === queryPhone.slice(-10);
       });
       if (!hit) return send(res, 404, { error: "no-match" });
       return send(res, 200, {
@@ -1902,43 +2510,93 @@ const server = http.createServer(async (req, res) => {
     /* authenticated collections */
     const coll = { "/api/orders": "orders.json", "/api/leads": "leads.json", "/api/codes": "codes.json", "/api/sentinel/history-full": "sentinel.json" }[p];
     if (coll) {
-      const who = checkToken(req);
+      const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
-      if (req.method === "GET") return send(res, 200, readJson(coll, []));
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      if (req.method === "GET") {
+        const rows = readJson(coll, []);
+        return send(res, 200, Array.isArray(rows) ? rows : []);
+      }
       if (req.method === "POST") {
+        if (p === "/api/orders" || p === "/api/sentinel/history-full") return send(res, 405, { error: "method-not-allowed" });
         const rec = await body(req);
-        const all = readJson(coll, []);
-        const i = all.findIndex((x) => x.id === rec.id || x.code === rec.code);
-        if (i >= 0) all[i] = rec;
-        else all.unshift(rec);
-        writeJson(coll, all);
+        const rawRows = readJson(coll, []);
+        const all = Array.isArray(rawRows) ? rawRows : [];
+        if (p === "/api/leads") {
+          const id = str(rec.id, 64);
+          if (!id) return send(res, 400, { error: "lead-id-required" });
+          const lead = {
+            id,
+            code: str(rec.code, 32),
+            business: str(rec.business, 200),
+            city: str(rec.city, 120),
+            industry: str(rec.industry, 100),
+            privatelyOwned: truthy(rec.privatelyOwned),
+            established5yr: truthy(rec.established5yr),
+            weakWebPresence: truthy(rec.weakWebPresence),
+            notes: str(rec.notes, 3000),
+            stage: ["researched", "built", "called", "won", "lost"].includes(rec.stage) ? rec.stage : "researched",
+            owner: str(rec.owner, 100) || who.name,
+            createdAt: validIso(rec.createdAt) || new Date().toISOString(),
+          };
+          const i = all.findIndex((row) => row.id === id);
+          if (i >= 0) all[i] = { ...all[i], ...lead };
+          else all.unshift(lead);
+        } else {
+          const code = str(rec.code, 32).toUpperCase();
+          const kind = ["discount", "staff", "lead"].includes(rec.kind) ? rec.kind : null;
+          const value = Number(rec.value);
+          if (!kind || !/^[A-Z0-9-]{2,32}$/.test(code)) return send(res, 400, { error: "invalid-code" });
+          if (kind === "discount" && (!Number.isFinite(value) || value <= 0 || value > 100)) return send(res, 400, { error: "invalid-discount" });
+          const row = { code, kind, ...(kind === "discount" ? { value } : {}), note: str(rec.note, 300), createdAt: validIso(rec.createdAt) || new Date().toISOString() };
+          const i = all.findIndex((entry) => String(entry.code || "").toUpperCase() === code);
+          if (i >= 0) all[i] = row;
+          else all.unshift(row);
+        }
+        writeJson(coll, all.slice(0, 2000));
         return send(res, 200, { ok: true });
       }
+      return send(res, 405, { error: "method-not-allowed" });
     }
 
-    /* spec sites — public, self-contained files. A rep texts this link
-     * to the business owner on the call; the prospect sees the site,
-     * never the portal.                                               */
+    /* Spec pages are public previews. Share a personalized page only
+     * with appropriate permission. Old revisions are retired rather than
+     * serving generated business claims that were never verified.       */
     if (p.startsWith("/specs/") && req.method === "GET") {
-      const file = path.normalize(decodeURIComponent(p.slice("/specs/".length))).replace(/^([/\\])+/, "");
-      const full = path.join(SPEC_SITES_DIR, file);
-      if (full.startsWith(SPEC_SITES_DIR) && fs.existsSync(full) && fs.statSync(full).isFile()) {
-        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-        return res.end(fs.readFileSync(full));
+      const relative = decodeURIComponent(p.slice("/specs/".length)).replace(/\\/g, "/").replace(/^\/+/, "");
+      const root = path.resolve(SPEC_SITES_DIR);
+      const candidate = path.resolve(root, relative);
+      let full = "";
+      try {
+        const realRoot = fs.realpathSync(root);
+        const realCandidate = fs.realpathSync(candidate);
+        if (isPathInside(root, candidate) && isPathInside(realRoot, realCandidate) && fs.statSync(realCandidate).isFile()) full = realCandidate;
+      } catch {}
+      if (full) {
+        const html = fs.readFileSync(full, "utf8");
+        if (!html.includes('<meta name="forge-spec-revision" content="2">')) {
+          res.writeHead(410, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow, noarchive" });
+          return res.end("<!doctype html><meta charset=utf-8><title>Preview retired</title><main style='font-family:sans-serif;max-width:42rem;margin:4rem auto;padding:1rem'><h1>This preview has been retired</h1><p>Its draft content may not have been verified. Ask Forge Mode Development to generate a current concept preview before sharing it.</p></main>");
+        }
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow, noarchive" });
+        return res.end(html);
       }
-      res.writeHead(404, { "content-type": "text/html; charset=utf-8" });
-      return res.end("<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;text-align:center;padding:4rem'><h1>404 — no such spec site</h1><p>If the price is right, we start tonight.</p>");
+      res.writeHead(404, { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow, noarchive" });
+      return res.end("<!doctype html><meta charset=utf-8><title>Preview not found</title><main style='font-family:sans-serif;text-align:center;padding:4rem'><h1>Preview not found</h1><p>Forge Mode Development</p></main>");
     }
 
     if (p.startsWith("/api/")) return send(res, 404, { error: "nope" });
     return serveStatic(req, res, url.pathname);
   } catch (e) {
-    return send(res, 500, { error: String(e?.message || e) });
+    if (res.headersSent || res.writableEnded) return res.destroy();
+    const status = Number(e?.statusCode) || (e instanceof URIError || e instanceof SyntaxError ? 400 : 500);
+    if (status >= 500) console.error("[api] request failed:", e?.stack || e);
+    const error = status === 413 ? "request-too-large" : status === 400 ? (e?.message || "invalid-request") : "internal-server-error";
+    return send(res, status, { error });
   }
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`forge api on :${PORT} — sentinel enabled`);
-  startSentinelLoop();
+  console.log(`forge api on :${PORT} — manual sentinel endpoints enabled`);
   startPipelineScheduler();
 });

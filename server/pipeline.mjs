@@ -1,10 +1,10 @@
 /* The overnight target pipeline (dossier §4).
  *
  * Every night (FM_PIPELINE_TIME, default 01:00) for each queued target:
- *   1. research the business (three-box filter from the playbook)
- *   2. build a spec site with the Forge Mode engine (model if
- *      configured, offline engine otherwise — never blocks)
- *   3. generate pitch notes personalized to the business
+ *   1. organize rep-supplied notes and checkboxes; optional local-model
+ *      text is a draft, not independent web research or verification
+ *   2. build an unofficial concept site with the Forge Mode engine
+ *   3. generate draft call-prep notes from the supplied information
  *   4. flip the row to ready with specSiteUrl + pitchNotes attached
  *
  * The soft mark: any target that hit ready and never got an outcome by
@@ -24,13 +24,13 @@ export const PIPELINE_TIME = () => {
 };
 export const TARGET_TTL_MS = () => Math.max(1, Number(process.env.FM_TARGET_TTL_HOURS) || 24) * 60 * 60 * 1000;
 
-/* ── research (step 1) ──────────────────────────────────────────────
- * With a local model configured, it drafts a research summary and web-
- * presence read from the info the rep provided. Offline, the rep's
- * three-box attestations stand and the summary is composed. Contact
- * info is only ever what was gathered publicly or handed over by the
- * rep — the engine never invents a phone number.                    */
-async function researchTarget(t) {
+/* ── organize operator-supplied notes (step 1) ──────────────────────
+ * The pipeline performs no external search. If a local model is
+ * configured, it can draft a summary from the rep's notes; otherwise
+ * it uses those notes directly. The rep's three checkboxes are
+ * assertions, not verified findings. Contact information is copied
+ * only from submitted fields; generated text is not a source.       */
+async function draftTargetNotes(t) {
   const boxes = {
     privatelyOwned: !!t.privatelyOwned,
     established: !!t.established,
@@ -38,7 +38,7 @@ async function researchTarget(t) {
   };
   let summary = t.notes
     ? `${t.businessName}${t.city ? ` (${t.city})` : ""} — ${t.notes}`
-    : `${t.businessName}${t.city ? ` (${t.city})` : ""} — queued from rep research; three-box attestations on file.`;
+    : `${t.businessName}${t.city ? ` (${t.city})` : ""} — queued by rep; notes and qualification boxes are unverified.`;
   let webPresenceNotes = "";
   if (process.env.FM_MODEL_URL && t.source === "auto") {
     try {
@@ -49,7 +49,7 @@ async function researchTarget(t) {
           model: process.env.FM_MODEL_NAME || "local",
           messages: [{
             role: "user",
-            content: `You are the research desk for Forge Mode sales. Given a queued target, return ONLY valid JSON: {"summary":"2 sentences on why this business fits (privately owned, 5+ years established, weak web presence)","webPresenceNotes":"1 sentence on their likely current web presence"}. Never invent phone numbers, owner names, or founding years. If unsure, say so plainly.\nTARGET: ${JSON.stringify({ name: t.businessName, city: t.city, industry: t.industry, notes: t.notes })}`,
+            content: `You are a drafting assistant, not a researcher. You have no web search or independent sources. Use ONLY the operator-supplied notes below; do not infer ownership, age, contact details, current website, customer needs, or any other facts. Return ONLY valid JSON: {"summary":"brief restatement of the supplied notes; say 'not verified' when evidence is absent","webPresenceNotes":"copy an explicit web-presence detail from the supplied notes or write 'Not verified by this tool'"}. Do not invent phone numbers, owner names, dates, prices, reviews, or claims.\nOPERATOR-SUPPLIED TARGET: ${JSON.stringify({ name: t.businessName, city: t.city, industry: t.industry, notes: t.notes })}`,
           }],
           temperature: 0.6,
         }),
@@ -68,7 +68,7 @@ async function researchTarget(t) {
   return { summary, webPresenceNotes, ...boxes };
 }
 
-/** Build one target end-to-end (research → spec site → pitch notes). */
+/** Build one target end-to-end (operator-note draft → concept site → pitch notes). */
 export async function buildTarget(t, { useModel = true } = {}) {
   const prevModel = process.env.FM_MODEL_URL;
   if (!useModel) delete process.env.FM_MODEL_URL; // seeds stay deterministic
@@ -81,7 +81,7 @@ export async function buildTarget(t, { useModel = true } = {}) {
           established: t.established !== false,
           weakWebPresence: t.weakWebPresence !== false,
         }
-      : await researchTarget(t);
+      : await draftTargetNotes(t);
     const built = await buildSpecSite({
       id: t.id,
       businessName: t.businessName,
@@ -147,7 +147,8 @@ export async function runPipeline({ trigger = "scheduled" } = {}) {
         phone: t.phone || "",
         email: t.email || "",
         address: t.address || "",
-        verified: !!(t.phone || t.email),
+        // Presence of operator-supplied contact details is not verification.
+        verified: false,
       };
       t.builtAt = new Date(now).toISOString();
       t.readyAt = t.builtAt;
@@ -180,6 +181,9 @@ export async function runPipeline({ trigger = "scheduled" } = {}) {
 /** The public-safe shape of a target — what a rep's queue may see.
  * Contact info + pitch notes only leave the server inside the packet. */
 export function queueView(t, { admin = false } = {}) {
+  const contactInfo = t.contactInfo
+    ? { ...t.contactInfo, verified: false }
+    : null; // No automated contact-verification flow exists.
   const base = {
     id: t.id,
     repId: t.repId,
@@ -202,11 +206,11 @@ export function queueView(t, { admin = false } = {}) {
     // ready targets show only the business name + spec site — no contact details
     if (t.status === "ready") return base;
     // downloaded + outcomes carry the packet the rep already committed to
-    return { ...base, contactInfo: t.contactInfo || null, pitchNotes: t.pitchNotes || "" };
+    return { ...base, contactInfo, pitchNotes: t.pitchNotes || "" };
   }
   return {
     ...base,
-    contactInfo: t.contactInfo || null,
+    contactInfo,
     research: t.research || null,
     pitchNotes: t.pitchNotes || "",
     rolledAt: t.rolledAt || null,
@@ -277,14 +281,14 @@ export function newTarget(repId, entry, source) {
     phone: String(entry.phone || "").trim().slice(0, 40),
     email: String(entry.email || "").trim().slice(0, 120),
     address: String(entry.address || "").trim().slice(0, 200),
-    privatelyOwned: entry.privatelyOwned !== false,
-    established: entry.established !== false,
-    weakWebPresence: entry.weakWebPresence !== false,
+    privatelyOwned: entry.privatelyOwned === true,
+    established: entry.established === true,
+    weakWebPresence: entry.weakWebPresence === true,
     research: null,
     contactInfo: null,
     specSiteUrl: "",
     pitchNotes: "",
-    source: source === "self_sourced" ? "self_sourced" : "auto",
+    source: source === "self_sourced" ? "self_sourced" : source === "demo" ? "demo" : "auto",
     status: "queued",
     requestedAt: now,
     builtAt: null,

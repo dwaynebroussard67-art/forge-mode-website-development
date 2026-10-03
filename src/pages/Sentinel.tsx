@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { ShieldCheck, Zap, FileCheck, Activity, Download, Hammer, Sparkles, AlertTriangle, CheckCircle2, XCircle, Search, Clock, Lock } from "lucide-react";
 import { runAudit, type AuditReport } from "../lib/sentinel";
-import { createManifest, embedManifestInHtml, extractManifest, type ProvenanceManifest } from "../lib/provenance";
+import { createManifest, embedManifestInHtml, extractManifest, newSiteId, type ProvenanceManifest } from "../lib/provenance";
 import { healSite } from "../lib/healer";
 import { apiUrl } from "../lib/store";
 import { getTemplate } from "../data/templates";
@@ -19,6 +19,7 @@ export default function Sentinel() {
   const [healed, setHealed] = useState<{ html: string; manifest: ProvenanceManifest | null } | null>(null);
   const [manifest, setManifest] = useState<ProvenanceManifest | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState("");
   const [activeTab, setActiveTab] = useState<"audit" | "manifest" | "heal">("audit");
   const [demoMode, setDemoMode] = useState(true);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -36,7 +37,7 @@ export default function Sentinel() {
       notes: "20 years in the same spot. Cash & card.",
     };
     const content = generateContent(theme, brief);
-    const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const siteId = newSiteId();
     const man = createManifest({ siteId, theme, content, brief, engine: "forge-offline-engine", model: "forge-v1" });
     // Render minimal site HTML for demo
     const rawHtml = `<!doctype html><html><head><meta charset="utf-8"><title>${content.businessName} — ${content.industry}</title><meta name="description" content="${content.tagline}"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><header><h1>${content.businessName}</h1><p>${content.tagline}</p></header><section id="sec-services"><h2>Services</h2>${content.services.map(s=>`<div class="card"><h3>${s.name}</h3><p>${s.desc}</p></div>`).join("")}</section><section id="sec-contact"><p>${content.address} — ${content.phone}</p><a href="http://example.com" target="_blank">Old http link</a><img src="/images/ind-barber.jpg"><a href="javascript:void(0)"></a></section></body></html>`;
@@ -51,31 +52,44 @@ export default function Sentinel() {
   const statusIcon = (st: string) => st === "pass" ? <CheckCircle2 size={16} className="text-go" /> : st === "warn" ? <AlertTriangle size={16} className="text-amber-500" /> : <XCircle size={16} className="text-red-500" />;
 
   async function handleScan() {
+    const html = htmlInput.trim();
+    const url = urlInput.trim();
+    if (!html && !url) {
+      setScanError("Paste HTML or enter a public URL to scan.");
+      return;
+    }
     setScanning(true);
+    setScanError("");
     setHealed(null);
     try {
-      // Try server-side scan first if html present
       let serverReport: AuditReport | null = null;
+      let serverError = "";
       try {
         const r = await fetch(apiUrl("/api/sentinel/scan"), {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ html: htmlInput, url: urlInput || undefined }),
+          body: JSON.stringify({ html: html || undefined, url: url || undefined }),
         });
-        if (r.ok) {
-          const j = await r.json();
-          if (j.report) serverReport = j.report as AuditReport;
-        }
-      } catch { /* fallback to client */ }
+        const result = await r.json().catch(() => null);
+        if (r.ok && result?.report) serverReport = result.report as AuditReport;
+        else serverError = String(result?.error || `API returned ${r.status}`);
+      } catch {
+        serverError = "The Sentinel API could not be reached.";
+      }
 
       if (serverReport) {
         setReport(serverReport);
         setManifest(serverReport.manifest);
+      } else if (!html) {
+        setScanError(`Live URL scans require the API. ${serverError} Paste the page HTML to run a local scan instead.`);
+        setReport(null);
+        return;
       } else {
-        const man = extractManifest(htmlInput) || manifest;
-        const rep = runAudit(htmlInput, { url: urlInput || undefined, manifest: man, siteId: man?.siteId });
+        const man = extractManifest(html) || manifest;
+        const rep = runAudit(html, { url: url || undefined, manifest: man, siteId: man?.siteId });
         setReport(rep);
         setManifest(rep.manifest || man);
+        setScanError(`Local scan only — the API did not save this result to server history. ${serverError}`);
       }
       setActiveTab("audit");
     } finally {
@@ -102,23 +116,23 @@ export default function Sentinel() {
         <div className="mb-8 rounded-[24px] bg-ink p-8 text-white md:p-12">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-3xl">
-              <p className="mlabel on-dark flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> Forge Sentinel — Autonomous Site Integrity</p>
-              <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">Your AI-built site rots in <span className="text-ember">47 days</span> on average. We stop that.</h1>
-              <p className="mt-4 max-w-2xl text-white/70">Nine checks, an integrity ledger baked into the HTML, and safe auto-heals. We watch the site after it ships so link rot, missing alt, and http downgrade don’t sit there for months.</p>
+              <p className="mlabel on-dark flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> Forge Sentinel — Site Audit Preview</p>
+              <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">Find the rough edges. <span className="text-ember">Review the repair.</span></h1>
+              <p className="mt-4 max-w-2xl text-white/70">Run a manual 9-check audit on pasted HTML or a public URL, then preview safe HTML fixes. Scheduled customer-site monitoring, alerts, subscriptions, and automatic deployment are not live.</p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Integrity ledger</span>
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Intent drift check</span>
-                <span className="rounded-full border border-ember/40 bg-ember/20 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest text-ember">Free scan</span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Build manifest</span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Intent checks</span>
+                <span className="rounded-full border border-ember/40 bg-ember/20 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest text-ember">Manual preview</span>
               </div>
             </div>
             <div className="grid gap-3 rounded-[18px] border border-white/15 bg-white/5 p-5">
-              <div className="flex items-center gap-3"><Activity size={18} className="text-ember" /><span className="font-mono text-xs">Autonomous loop: every 60s in demo, hourly in prod</span></div>
-              <div className="flex items-center gap-3"><Lock size={18} className="text-ember" /><span className="font-mono text-xs">No PII leaves device unless you allow server scan</span></div>
-              <div className="flex items-center gap-3"><FileCheck size={18} className="text-ember" /><span className="font-mono text-xs">Manifest embedded in HTML itself</span></div>
+              <div className="flex items-center gap-3"><Activity size={18} className="text-ember" /><span className="font-mono text-xs">Manual scans only — no customer-site schedule</span></div>
+              <div className="flex items-center gap-3"><Lock size={18} className="text-ember" /><span className="font-mono text-xs">Pasted HTML is checked in your browser; URL scans go to the API</span></div>
+              <div className="flex items-center gap-3"><FileCheck size={18} className="text-ember" /><span className="font-mono text-xs">Manifests are checksums, not cryptographic signatures</span></div>
               <div className="mt-2 grid grid-cols-3 gap-3 text-center">
                 <div><p className="font-display text-2xl font-bold text-ember">9</p><p className="font-mono text-[10px] uppercase">checks</p></div>
-                <div><p className="font-display text-2xl font-bold text-ember">100%</p><p className="font-mono text-[10px] uppercase">offline</p></div>
-                <div><p className="font-display text-2xl font-bold text-ember">$29</p><p className="font-mono text-[10px] uppercase">/mo watch</p></div>
+                <div><p className="font-display text-2xl font-bold text-ember">2 MB</p><p className="font-mono text-[10px] uppercase">input cap</p></div>
+                <div><p className="font-display text-2xl font-bold text-ember">Free</p><p className="font-mono text-[10px] uppercase">manual audit</p></div>
               </div>
             </div>
           </div>
@@ -130,14 +144,14 @@ export default function Sentinel() {
             <div className="fm-card p-6">
               <p className="mlabel">Scan target</p>
               <div className="mt-3 flex gap-2">
-                <button onClick={()=>setDemoMode(true)} className={cn("rounded-full px-4 py-2 text-xs font-bold", demoMode ? "bg-ink text-white" : "border border-line")}>Demo site</button>
-                <button onClick={()=>setDemoMode(false)} className={cn("rounded-full px-4 py-2 text-xs font-bold", !demoMode ? "bg-ink text-white" : "border border-line")}>Paste HTML / URL</button>
+                <button onClick={()=>{setDemoMode(true);setHtmlInput(SAMPLE_HTML);setUrlInput("");setReport(null);setManifest(null);setHealed(null);setScanError("");}} className={cn("rounded-full px-4 py-2 text-xs font-bold", demoMode ? "bg-ink text-white" : "border border-line")}>Demo site</button>
+                <button onClick={()=>{setDemoMode(false);setHtmlInput("");setUrlInput("");setReport(null);setManifest(null);setHealed(null);setScanError("");}} className={cn("rounded-full px-4 py-2 text-xs font-bold", !demoMode ? "bg-ink text-white" : "border border-line")}>Paste HTML / URL</button>
               </div>
 
               {!demoMode && (
                 <div className="mt-4 space-y-3">
-                  <label className="block"><span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Live URL (optional)</span><input className="fm-input" placeholder="https://cocos-barbershop.com" value={urlInput} onChange={e=>setUrlInput(e.target.value)} /></label>
-                  <label className="block"><span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Or paste HTML</span><textarea className="fm-input font-mono text-[11px]" rows={8} value={htmlInput} onChange={e=>setHtmlInput(e.target.value)} placeholder={SAMPLE_HTML} /></label>
+                  <label className="block"><span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Public URL (requires the Forge API)</span><input className="fm-input" placeholder="https://example.com" value={urlInput} onChange={e=>setUrlInput(e.target.value)} /></label>
+                  <label className="block"><span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Or paste HTML (manual local scan)</span><textarea className="fm-input font-mono text-[11px]" rows={8} value={htmlInput} onChange={e=>setHtmlInput(e.target.value)} placeholder={SAMPLE_HTML} /></label>
                 </div>
               )}
 
@@ -149,9 +163,10 @@ export default function Sentinel() {
                 </div>
               )}
 
-              <button onClick={handleScan} disabled={scanning || !htmlInput} className="btn-ember mt-4 w-full justify-center">
+              <button onClick={handleScan} disabled={scanning || (!htmlInput.trim() && !urlInput.trim())} className="btn-ember mt-4 w-full justify-center">
                 {scanning ? <><Clock size={16} className="animate-spin" /> Scanning...</> : <><Search size={16} /> Run Sentinel Audit</>}
               </button>
+              {scanError && <p role="status" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">{scanError}</p>}
 
               {report && (
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -163,7 +178,7 @@ export default function Sentinel() {
 
               {report && report.failures > 0 && (
                 <button onClick={handleHeal} className="btn-ghost mt-3 w-full justify-center border-ember text-ember hover:bg-ember hover:text-white">
-                  <Hammer size={16} /> Auto-Heal {report.failures} issues
+                  <Hammer size={16} /> Preview repairs for {report.failures} issues
                 </button>
               )}
             </div>
@@ -184,14 +199,14 @@ export default function Sentinel() {
             )}
 
             <div className="fm-card border-ember/30 bg-ember/5 p-6">
-              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Business Model — Autonomous</p>
+              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Current availability</p>
               <ul className="mt-3 space-y-2 text-xs leading-relaxed">
-                <li><strong>Free:</strong> 1 scan, full report, provenance check</li>
-                <li><strong>Watch $29/mo:</strong> Daily autonomous scans, email alerts, drift history</li>
-                <li><strong>Auto-Heal $79/mo:</strong> Watch + auto-patches, provenance re-chain, deploy hook</li>
-                <li><strong>Agency $199/mo:</strong> 20 sites, white-label certificate, API</li>
+                <li><strong>Available:</strong> Free manual audit and local repair preview</li>
+                <li><strong>URL scan:</strong> Requires the separately hosted Forge API</li>
+                <li><strong>Not live:</strong> Scheduled monitoring, email alerts, hosted auto-heal, and agency controls</li>
+                <li><strong>Planned prices:</strong> $29 / $79 / $199 per month; no Sentinel subscription is currently sold here</li>
               </ul>
-              <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-muted">Stripe ready — reuses Forge Mode checkout</p>
+              <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-muted">A local repair preview does not deploy changes to a customer site.</p>
             </div>
           </div>
 
@@ -260,8 +275,8 @@ export default function Sentinel() {
                 {healed ? (
                   <>
                     <div className="fm-card border-go/30 bg-go/5 p-6">
-                      <p className="mlabel go flex items-center gap-2"><Sparkles size={13} /> Auto-heal applied</p>
-                      <p className="mt-2 text-sm">Patched HTML preserves provenance chain. New manifest root: <code className="rounded bg-white px-2 py-1 font-mono text-xs">{healed.manifest?.chainRoot.slice(0,16)}</code></p>
+                      <p className="mlabel go flex items-center gap-2"><Sparkles size={13} /> Local repair preview ready</p>
+                      <p className="mt-2 text-sm">Review the patched copy before publishing it. The local manifest was updated; its hashes are not a cryptographic signature. Root: <code className="rounded bg-white px-2 py-1 font-mono text-xs">{healed.manifest?.chainRoot.slice(0,16)}</code></p>
                       <div className="mt-3 flex gap-2">
                         <button onClick={()=>downloadText(`healed-${healed.manifest?.siteId || "site"}.html`, healed.html)} className="btn-ember !py-2 !text-xs"><Download size={14} /> Download Healed HTML</button>
                         <button onClick={()=>setHtmlInput(healed.html)} className="btn-ghost !py-2 !text-xs">Use as new input</button>
@@ -269,7 +284,7 @@ export default function Sentinel() {
                     </div>
                     <div className="overflow-hidden rounded-[18px] border border-line bg-white shadow-xl">
                       <div className="browser-bar flex items-center gap-2 px-4 py-2.5 text-white"><span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" /><span className="ml-2 rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60">healed-preview</span></div>
-                      <iframe ref={iframeRef} srcDoc={previewSrc} className="h-[500px] w-full border-0" title="Healed preview" />
+                      <iframe ref={iframeRef} srcDoc={previewSrc} sandbox="" referrerPolicy="no-referrer" className="h-[500px] w-full border-0" title="Healed preview" />
                     </div>
                   </>
                 ) : (
@@ -287,15 +302,15 @@ export default function Sentinel() {
                 <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" /><span className="ml-2 hidden rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60 sm:block">{manifest?.siteId || "site"}.com — Sentinel Preview</span></div>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-white/60">{report ? `${report.score}/100` : "no score"}</span>
               </div>
-              <iframe ref={iframeRef} srcDoc={previewSrc} className="h-[420px] w-full border-0" title="Site preview" />
+              <iframe ref={iframeRef} srcDoc={previewSrc} sandbox="" referrerPolicy="no-referrer" className="h-[420px] w-full border-0" title="Site preview" />
             </div>
           </div>
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-3">
-          <div className="fm-card p-6"><p className="mlabel ember">Problem</p><h3 className="font-display mt-2 font-bold">AI sites rot fast</h3><p className="mt-2 text-xs leading-relaxed text-muted">Nobody watches the boring ways a small-business site breaks: links, images, SEO, a11y, contact drift, http downgrade. Agencies charge hundreds a month to click around.</p></div>
-          <div className="fm-card p-6"><p className="mlabel ember">Product</p><h3 className="font-display mt-2 font-bold">Scan, score, heal</h3><p className="mt-2 text-xs leading-relaxed text-muted">Ledger at build time. Daily re-audit. Safe patches (https, alt, extra H1) applied automatically. Name/tagline drift stays for a human.</p></div>
-          <div className="fm-card border-ink bg-ink p-6 text-white"><p className="mlabel on-dark">Pricing</p><h3 className="font-display mt-2 font-bold">Free scan, then Watch</h3><p className="mt-2 text-xs leading-relaxed text-white/70">Free scan on this page. Watch $29/mo. Auto-Heal $79/mo. Agency $199/mo for 20 sites. Stripe when the keys are in — demo checkout already works.</p></div>
+          <div className="fm-card p-6"><p className="mlabel ember">Audit</p><h3 className="font-display mt-2 font-bold">Check a supplied page</h3><p className="mt-2 text-xs leading-relaxed text-muted">The manual audit checks links, images, accessibility hints, SEO, contact details, performance signals, security patterns, and the optional manifest.</p></div>
+          <div className="fm-card p-6"><p className="mlabel ember">Repair</p><h3 className="font-display mt-2 font-bold">Review a patched copy</h3><p className="mt-2 text-xs leading-relaxed text-muted">Safe changes are previewed in a downloadable HTML copy. Nothing is deployed to a live site; inspect the output before using it.</p></div>
+          <div className="fm-card border-ink bg-ink p-6 text-white"><p className="mlabel on-dark">Availability</p><h3 className="font-display mt-2 font-bold">Manual beta — free</h3><p className="mt-2 text-xs leading-relaxed text-white/70">The $29 / $79 / $199 monitoring tiers are planned, not available for purchase. There is no scheduled customer-site monitoring or subscription checkout today.</p></div>
         </div>
       </div>
     </div>

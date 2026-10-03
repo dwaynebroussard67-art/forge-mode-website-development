@@ -1,4 +1,6 @@
-# Verification — Apex Coder Loop Closed
+# Historical Verification Notes — Not Current Product Status
+
+> Archived implementation notes. Product scope and security posture have changed since this log was written. Do not treat its feature, deployment, or test claims as current; consult `docs/AUTOMATION.md`, `docs/SENTINEL_STANDALONE_README.md`, and the current test scripts instead.
 
 ## Decompose (Step 1)
 - Inputs: AI-generated HTML + optional manifest + URL

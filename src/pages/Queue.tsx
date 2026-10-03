@@ -8,7 +8,7 @@ import Markdown from "../components/Markdown";
 import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
 import {
-  COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor, MONTHLY_PLAN_BONUS,
+  COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor,
 } from "../config/site";
 import { targetToIntelText } from "../lib/intel";
 import {
@@ -53,12 +53,11 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
   const [kind, setKind] = useState<"template" | "custom">("template");
   const [pages, setPages] = useState(3);
   const [amount, setAmount] = useState<string>(String(CUSTOM_MIN));
-  const [monthlyTier, setMonthlyTier] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const saleAmount = kind === "template" ? priceFor(pages) : Number(amount) || 0;
-  const preview = useMemo(() => commissionFor(saleAmount, monthlyTier, kind === "custom"), [saleAmount, monthlyTier, kind]);
+  const preview = useMemo(() => commissionFor(saleAmount, null, kind === "custom"), [saleAmount, kind]);
 
   async function submit() {
     if (busy) return;
@@ -70,12 +69,11 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
         amount: saleAmount,
         kind,
         pages: kind === "template" ? pages : undefined,
-        monthlyTier,
         notes,
       });
       if (!r.ok) {
         const messages: Record<string, string> = {
-          "amount-required": "Enter what they paid.",
+          "amount-required": "Enter the agreed sale amount.",
           "amount-unreasonable": "That number doesn't look right — check it.",
           "not-your-target": "That's another rep's target.",
         };
@@ -120,26 +118,11 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
           </label>
         )}
       </div>
-      <label className="mt-3 block">
-        <span className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-muted">Monthly plan sold with this close</span>
-        <select
-          className="fm-input !py-2 text-sm"
-          value={monthlyTier ?? ""}
-          onChange={(e) => setMonthlyTier(e.target.value ? Number(e.target.value) : null)}
-        >
-          <option value="">No monthly plan</option>
-          <option value="1">Tier 1 — $49/mo plan (no bonus)</option>
-          <option value="2">Tier 2 monthly plan (no bonus)</option>
-          <option value="3">Tier 3 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
-          <option value="4">Tier 4 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
-        </select>
-        <span className="mt-1 block text-[11px] text-muted">Only tiers 3 and 4 earn the monthly-plan bonus. Closing the same day does not.</span>
-      </label>
-      <input className="fm-input mt-3 !py-2 text-sm" placeholder="Notes — paid by card on the phone…" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <p className="mt-3 rounded-lg border border-line bg-paper-2 px-3 py-2 text-[11px] leading-relaxed text-muted">Recurring memberships are paused. The legacy $50 tier 3–4 commission bonus is inactive and cannot be selected here.</p>
+      <input className="fm-input mt-3 !py-2 text-sm" placeholder="Notes — agreed scope or customer follow-up" value={notes} onChange={(e) => setNotes(e.target.value)} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-go/40 bg-white px-4 py-3">
         <div className="text-xs text-muted">
-          Sale <strong className="text-ink">{money(preview.amount)}</strong> · {pct} {money(preview.base)}
-          {preview.bonus ? ` · qualifying monthly plan +${money(preview.bonus)}` : ""}
+          Agreed amount <strong className="text-ink">{money(preview.amount)}</strong> · {pct} base commission pending owner review
         </div>
         <div className="flex items-center gap-3">
           <span className="font-display text-lg font-extrabold text-ember">{money(preview.total)}<span className="ml-1 text-[10px] font-bold uppercase tracking-widest text-muted">yours</span></span>
@@ -179,7 +162,7 @@ function DownloadedCard({ t, onChanged }: { t: TargetRecord; onChanged: () => vo
             {t.id} · in your hands since {t.downloadedAt ? new Date(t.downloadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—"}
           </p>
           <h3 className="font-display mt-1 text-xl font-bold">{t.businessName}</h3>
-          <p className="text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")}{t.source === "self_sourced" ? " · self-sourced" : ""}</p>
+          <p className="text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")}{t.source === "demo" ? " · DEMO — do not contact" : t.source === "self_sourced" ? " · self-sourced" : " · operator-supplied"}</p>
         </div>
         <a href={t.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs">
           <ExternalLink size={12} /> Spec site
@@ -193,7 +176,7 @@ function DownloadedCard({ t, onChanged }: { t: TargetRecord; onChanged: () => vo
         <ContactRow label="Address" value={t.contactInfo?.address || ""} />
         {t.contactInfo && !t.contactInfo.verified && (
           <p className="sm:col-span-2 rounded-lg border border-ember/30 bg-ember/5 px-3 py-2 text-xs text-ink/70">
-            No phone/email on file — pull it from their Google listing before you dial.
+            Contact details are rep-supplied and unverified. Confirm them against an approved source before outreach.
           </p>
         )}
       </div>
@@ -257,14 +240,18 @@ function ReadyCard({ t, onPulled }: { t: TargetRecord; onPulled: () => void }) {
           <h3 className="font-display text-lg font-bold">{t.businessName}</h3>
           <p className="text-xs text-muted">
             {[t.city, t.industry].filter(Boolean).join(" · ") || "—"}
-            {t.source === "self_sourced" ? " · self-sourced" : ""}
+            {t.source === "demo" ? " · DEMO — do not contact" : t.source === "self_sourced" ? " · self-sourced" : " · operator-supplied"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href={t.specSiteUrl} target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs">
             <ExternalLink size={12} /> Spec site
           </a>
-          {confirming ? (
+          {t.source === "demo" ? (
+            <span className="rounded-full border border-amber-500/40 bg-amber-50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-amber-950">
+              Development demo — do not contact
+            </span>
+          ) : confirming ? (
             <>
               <button onClick={() => void pull()} disabled={busy} className="btn-ember !px-4 !py-2 !text-xs disabled:opacity-60">
                 {busy ? <><Loader2 size={12} className="animate-spin" /> Pulling…</> : <><PhoneCall size={12} /> Yes — I'm calling now</>}
@@ -457,10 +444,11 @@ function AdminQueue() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <MLabel ember>Admin — every rep's queue</MLabel>
-          <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">The pipeline, overnight.</h1>
+          <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Daily draft pipeline.</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            Reps queue businesses before clocking off; the overnight run researches, builds and writes pitch notes.
-            Here you see every status — including the ones a rep never sees.
+            The scheduled run uses operator-supplied details to create unofficial concept pages and draft pitch notes.
+            It does not search the web or verify business facts. Review every claim before outreach; this is separate
+            from Sentinel, which has no scheduled customer-site monitoring.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -539,7 +527,7 @@ function AdminQueue() {
                 <span className={cn("shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest", STATUS_STYLE[t.status] || "border-line")}>{t.status.replace("_", " ")}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-display text-sm font-bold">{t.businessName}</span>
-                  <span className="block truncate text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")} · {t.source === "self_sourced" ? "self-sourced" : "auto"}</span>
+                  <span className="block truncate text-xs text-muted">{[t.city, t.industry].filter(Boolean).join(" · ")} · {t.source === "demo" ? "DEMO — do not contact" : t.source === "self_sourced" ? "self-sourced" : "operator-supplied"}</span>
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-3 text-xs text-muted">
@@ -550,8 +538,8 @@ function AdminQueue() {
             </button>
             {open === t.id && (
               <div className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-muted">
-                <p><strong className="text-ink">Research:</strong> {t.research?.summary || "not researched (queued)"}</p>
-                {t.research?.webPresenceNotes && <p className="mt-1"><strong className="text-ink">Web presence:</strong> {t.research.webPresenceNotes}</p>}
+                <p><strong className="text-ink">Operator notes / draft summary (unverified):</strong> {t.research?.summary || "No draft notes yet."}</p>
+                {t.research?.webPresenceNotes && <p className="mt-1"><strong className="text-ink">Web-presence note (unverified):</strong> {t.research.webPresenceNotes}</p>}
                 {t.contactInfo && (
                   <p className="mt-1"><strong className="text-ink">Contact:</strong> {[t.contactInfo.owner, t.contactInfo.phone, t.contactInfo.email].filter(Boolean).join(" · ") || "none on file"}</p>
                 )}

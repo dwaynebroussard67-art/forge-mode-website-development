@@ -1,47 +1,62 @@
-# Hosting the Forge API (strict mode)
+# Hosting Forge Mode Development
 
-The site ships in two modes:
+## Deployment shape
 
-| Mode | When | Keys | Staff Portal → Intake tab | Needs |
-|------|------|------|---------------------------|-------|
-| **Graceful** (default today) | Static deploy (Vercel) only | Well-formed `FM-APP-XXXXXX` stamps unlock training when the API is unreachable; queue lives in the FormSubmit emails | No | nothing |
-| **Strict** | API running on an always-on public host | Only server-minted keys unlock; every download counted per key | Yes | one small server |
+The main site is a **static Vite frontend** on Vercel. `vercel.json` builds `dist/`; it does not run `server/index.mjs` or provide the `/api/*` routes. The production API therefore needs an always-on Node host (for example, a small VPS) unless you deliberately add a serverless API deployment.
 
-Strict mode = running `server/index.mjs` somewhere that stays on. It serves the built site **and** the API on one port, and data persists in `server/data/*.json` — so pick a host with a real disk (not an ephemeral serverless tier; those lose keys on restart and lock applicants out).
+Recommended hostnames:
 
-## Option A — any Linux box (VPS, home server, Pi): one command
+- Frontend: `https://forgemodedevelopment.com`
+- API: `https://api.forgemodedevelopment.com` (point this at the Node host/reverse proxy; it is not created by the static Vercel deployment)
+
+The domain's Vercel setup currently requests this GoDaddy apex record:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` | `216.198.79.1` |
+
+Replace conflicting website-builder A/AAAA records for `@`. Keep MX/TXT records used for email. Add `www` to the Vercel project and create the CNAME Vercel specifies if you want the `www` hostname too. DNS changes may take time to propagate. Configure the API subdomain separately to point to the Node host.
+
+## Start the API on an always-on Linux host
 
 ```bash
 git clone https://github.com/dwaynebroussard67-art/forge-mode-website-development.git /opt/forge-mode
 cd /opt/forge-mode && sudo bash scripts/install-service.sh
 ```
 
-Installs a systemd service (`forge-mode`) on port 8787, auto-restart on boot. Then wire the front ends:
+The installer creates a systemd service on port 8787. Put HTTPS in front of it with a reverse proxy, then configure the frontend and jobs funnel to use the API origin. For the recommended hostnames:
 
-* **Jobs site** — in `index.html`, `thanks.html`, `partnering.html` set `FORGE_API` to `http://YOUR-SERVER:8787` (or an https domain if you put nginx/Caddy in front).
-* **Main site** — visit once with `?api=http://YOUR-SERVER:8787` (it remembers per browser; `?api=clear` resets), or rebuild with `VITE_FORGE_API=http://YOUR-SERVER:8787 npm run build`.
+- **Main site**: set `VITE_FORGE_API=https://api.forgemodedevelopment.com` in Vercel's project environment variables, then redeploy. Runtime `?api=` and `localStorage` API-host overrides are ignored because the browser sends staff bearer tokens to the configured API.
+- **Jobs funnel**: set `FORGE_API` to the same API origin in its three HTML files; `FORGE_INTAKE` should point to `https://forgemodedevelopment.com/intake`. Add the exact HTTPS origin where those HTML pages are deployed to `FM_CORS_ORIGINS` in `server/.env` (comma-separated if more than one). The API allows `FM_PUBLIC_ORIGIN` plus these explicitly listed origins in production; it does not use wildcard CORS.
+- **Stripe return URLs**: set `FM_PUBLIC_ORIGIN=https://forgemodedevelopment.com` in `server/.env`.
 
-Verify: `curl http://YOUR-SERVER:8787/api/applications/verify?code=FM-APP-DEMO01` → `{ "valid": true }`.
+### Stripe webhook
 
-## Option B — a managed VM you can click to create
+The production webhook must point to the **Node API host**, not the static Vercel frontend. Once `api.forgemodedevelopment.com` resolves to the deployed API and HTTPS is working, configure Stripe Dashboard → Developers → Webhooks with:
 
-Any $5/mo VM works (DigitalOcean, Hetzner, Vultr, Linode, Oracle Free). Create the box (Ubuntu 24.04, 1GB RAM is plenty), install Node 20+, then run the same one command from Option A. Put a domain + HTTPS in front later if you like — nothing in the stack cares.
+- Endpoint: `https://api.forgemodedevelopment.com/api/stripe-webhook`
+- Events: `checkout.session.completed` and `checkout.session.async_payment_succeeded`
+- Signing secret: store the endpoint's `whsec_...` value as `STRIPE_WEBHOOK_SECRET` on the API host only.
+- Secret API key: store `STRIPE_SECRET_KEY` on the API host only. Never add either secret to a `VITE_*` variable or the static Vercel frontend.
 
-## Option C — your own computer (fine while you're the only applicant pipeline)
+The current handler marks an order paid only when the signed Checkout session matches its pending order, amount, plan mode, USD currency, and test/live mode. The success return URL is not payment confirmation. Test the end-to-end flow with Stripe test mode and confirm the order status through the authenticated staff view or customer portal.
+
+**Recurring-plan limitation:** this webhook does not process subscription renewals, failed invoices, cancellations, or customer billing-portal actions, and the app has no automatic membership-entitlement fulfillment. Membership checkout is disabled by default (`FM_MEMBERSHIP_ENABLED=false`) and should stay disabled until these flows are implemented and exercised.
+
+Before production, set `FM_SERVER_SECRET` to at least 32 random characters. Set `FM_TRUST_PROXY=true` **only** behind a trusted reverse proxy that overwrites forwarded-IP headers. The production API reflects only the HTTPS origins in `FM_PUBLIC_ORIGIN` and `FM_CORS_ORIGINS`; configure the actual jobs-site origin there or its browser requests will be blocked. Do not put `FM_SERVER_SECRET`, Stripe secrets, or staff credentials in Vercel's public/client variables.
+
+The API stores application, order, and portal data in `server/data/*.json`; use a persistent disk and a single API instance. The JSON-file store is not a multi-instance database. After installing, check `https://api.forgemodedevelopment.com/api/health` and verify that the frontend can reach the API.
+
+## Static-only behavior and access boundary
+
+The public site and its ordinary builder pages can render without the API. Application submission, stamp verification, order lookup/checkout, and staff features require the API. If the API is unavailable, intake verification fails closed in production and the jobs form does not mint a fake browser-side stamp. Local demo behavior is limited to development builds.
+
+**The training PDFs are currently committed under `public/training/` and are publicly fetchable by URL.** The stamp gates the intake UI and access-count tracking, not the confidentiality of those files. Do not put confidential material in them; real file-level access control would require moving the assets out of the public frontend/repository and serving them from a private authenticated storage path.
+
+## Local development
 
 ```bash
-npm start   # site :5173 + API :8787
+npm start   # Vite frontend on :5173 and API on :8787
 ```
 
-Works as long as the machine is on and reachable (port-forward 8787, or use a tunnel). Upgrade to Option A/B when applications start arriving while the machine sleeps.
-
-## What flips when the API is live
-
-* Jobs form mints stamps server-side (dedupe by email within 10 min works).
-* `/intake` verifies against the server — random well-formed keys get "No stamp found" again.
-* Every training download is counted per stamp (`trainingAccessedAt` / `trainingAccessCount`).
-* Staff Portal → Intake tab shows the queue, sorted by application time, with direct `/intake?code=` links.
-
-## What never breaks
-
-Even with a stale/dead `?api=` override, every call falls back to offline behavior — the funnel degrades to Graceful mode instead of blocking.
+The development server proxies `/api` to the local API. For a separate API origin, build with `VITE_FORGE_API=https://api.example.com npm run build`; only use a real, trusted API origin.

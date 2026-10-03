@@ -1,9 +1,9 @@
 # Forge Mode — Adding App Development
 
-> **STATUS: LAYOUT ONLY. NOTHING IN THIS DOC HAS BEEN APPLIED.**
-> No pricing, no code, no routes, no templates were changed. This is the plan
-> laid out for your approval — mark it up, delete what you hate, then we build
-> from what's left. Every "proposed" number below is a proposal, not a fact.
+> Planning draft only; none of the app prices or recurring plans here are current offers. The current rep commission is 25% base, and the former $50 tiered monthly-plan bonus is inactive for new sales. Revalidate all pricing and implementation assumptions before using this plan.
+
+> **STATUS: UNAPPROVED PRODUCT EXPLORATION — DO NOT SELL OR ADVERTISE FROM THIS FILE.**
+> App development, app tiers, and free ministry websites are not current products. The timeline and prices below are historical proposals, not offers or commitments. Website scope, pricing, and expected timing are confirmed project by project; there is no 24-hour delivery guarantee.
 
 Companion docs: `docs/SOCIAL_MEDIA_PACK.md` (the post images + captions),
 `docs/ASSISTANT_PLAYBOOK.md` (rep-facing), `docs/jobs-patch/partnering.html`
@@ -13,18 +13,9 @@ Companion docs: `docs/SOCIAL_MEDIA_PACK.md` (the post images + captions),
 
 ## 0. The one thing that must not break
 
-Forge Mode's entire promise is **"24-hour builds."** Apps cannot be built in
-24 hours — store review alone can take a week, and Apple/Google can reject you
-for reasons that have nothing to do with how good the app is.
+Earlier drafts treated 24-hour website delivery as a company promise. That is not supported by the current service workflow and must not be repeated. Scope, price, and expected timing are agreed individually. If app development is approved in the future, store review and external platform decisions will need their own estimates and customer-facing caveats.
 
-So the plan is built on one rule:
-
-> **Websites stay 24 hours. Apps get their own honest clock.**
-
-That's not a weakness to hide — it's a selling point. "We'll tell you the truth
-about what your business actually needs" is already the voice of the partnering
-page. A company that says "you probably don't need an app" is more trustworthy
-than one that sells everybody an app.
+This remains an internal product-exploration document, not an implementation plan or sales script.
 
 ---
 
@@ -46,7 +37,7 @@ Tier 1 and Tier 3 have a 10x price difference and a 10x time difference.
 - Do people come back to you at least monthly? → maybe an app.
 - Do you need to reach them with a notification or take money in-app? → yes, consider it.
 - Is it a one-time purchase business (roofer, dentist you visit yearly)? → **you need a better website, not an app.**
-- Do you just want to look legitimate on a phone? → **Tier 1 PWA. $400, same day.**
+- Do you just want an installable site? → **Proposed Tier 1 PWA; pricing and timing are not approved or offered.**
 
 Saying that out loud at the top of the funnel is the differentiator. Every other
 agency in the country will happily sell a $6,000 app to a barber who needs a
@@ -64,8 +55,8 @@ server both read, exactly like today's rep pay. Nothing hardcoded.
 {
   "customBuildMinimum": 500,        // existing
   "commissionRate": 0.25,           // existing
-  "monthlyPlanBonus": 50,           // tier 3 or tier 4 monthly plans only
-  "traineeSiteValue": 250,          // existing
+  "monthlyPlanBonus": 50,           // legacy setting only; no new-sale bonus
+  // No trainee-site dollar value is currently assigned.
 
   "appBuildMinimum": 2500,          // any app build starts here, no exceptions
   "pwaInstallAddOn": 400,           // Tier 1, sold with a website
@@ -83,28 +74,22 @@ is a real decision:
 | Question | Option A | Option B | Recommendation |
 |---|---|---|---|
 | **Commission floor** | Reuse `customBuildMinimum` ($500) so the floor stays $125 | New `appBuildMinimum` ($2,500) floor → **$625 minimum** | **A** for now — one rule, one playbook, no retraining. Move to B once app volume justifies it. |
-| **Monthly-plan bonus** | Keep the $50 for tier 3/4 monthly plans | Scale it | **A.** Apps do not earn it unless the customer signs a qualifying tier 3 or 4 monthly plan. |
+| **Monthly-plan bonus** | Carry forward the legacy $50 threshold | Revisit only after approved recurring fulfillment and terms exist | **Current policy: no new-sale bonus.** Do not carry the legacy threshold into an app plan without explicit approval. |
 | **Recurring `appCareMonthly`** | Rep gets 25% forever | Rep gets 25% for the first 6 months, then it's house money | **B.** Otherwise the person who closed one app in year one still gets paid in year five. |
 
-**Code impact if approved:** `commissionFor()` in `src/config/site.ts` reads
-`commissionFor(amount, monthlyTier, custom)`. Apps use the same explicit
-monthly-plan tier input; a tier 3 or tier 4 monthly plan earns the $50 bonus.
-Any app-specific minimum still needs a matching server-side re-check in
-`server/index.mjs`, or the portal and server will disagree about money — which
-is the one bug class that must never happen.
+**Code impact if approved:** the current `commissionFor()` in `src/config/site.ts` ignores legacy tier inputs for new sales, and the API likewise does not award a new-sale tier bonus. Any future app-specific recurring pay must be explicitly approved, implemented, and tested in both the portal and `server/index.mjs`; do not assume the retired $50 threshold applies.
 
 **Worked examples at 25%** (for playbook §4, after approval):
 
-| Deal | Base commission | + tier 3/4 monthly plan | Notes |
+| Deal | Base commission | New-sale monthly bonus | Notes |
 |---|---|---|---|
 | $400 PWA add-on | $100 | — | Sold on top of an existing site |
 | $2,500 one-job app | $625 | — | App minimum |
-| $5,000 store app | $1,250 | +$50 | Typical Tier 3, if a qualifying monthly plan is signed |
-| $12,000 multi-module app | $3,000 | +$50 | Rare, high-touch, if a qualifying monthly plan is signed |
+| $5,000 store app | $1,250 | — | Hypothetical; requires a separately approved product |
+| $12,000 multi-module app | $3,000 | — | Hypothetical; requires a separately approved product |
 
-> ⚠️ The $50 bonus is not a same-day-close bonus. It is earned only when the
-> customer signs tier 3 or tier 4 of a monthly plan, so a PWA add-on does not
-> trigger it by itself. This is enforced in the shared commission rule.
+> ⚠️ The former $50 tiered-plan bonus is inactive for new sales. These figures
+> show base arithmetic only; do not promise future app pricing or recurring pay.
 
 ---
 
@@ -135,8 +120,11 @@ point.
 
 **The real work is not the CRUD.** It's these five things, in order of pain:
 
-1. **Accounts & roles** — the current auth is a single staff token. Apps need
-   real per-user accounts, password reset, and roles (owner / staff / member).
+1. **Accounts & roles** — the website portal now has per-user staff accounts,
+   role-gated access, hashed passwords, owner-issued accounts, and owner reset
+   of staff passwords. Owner recovery is operator-run; email reset is not wired.
+   Any future customer-facing app would need its own member-auth model, threat
+   review, and recovery flow before it could be offered.
 2. **Push notifications** — device tokens, a send endpoint, and a way for the
    customer to compose a notification without calling you.
 3. **Store submission ops** — Apple Developer Program ($99/yr) and Google Play
@@ -151,31 +139,28 @@ point.
 
 ## 4. The strategic play: Forge Mode for apps
 
-Forge Mode already does the thing no AI website builder does — **let the owner
-change anything, live, without a developer.** The app version of that idea is
-worth more than the apps themselves:
+The current website builder supports generating a template-based site, making a
+limited set of edits in its local editor, and exporting files. It does not
+publish a live site or let an owner change arbitrary production code. Any app
+editor or hosted live-configuration system described below is a future proposal,
+not a current capability.
 
-> **Screens read their text, colors, images and section order from a config
-> object. Change the config, the app changes — no App Store resubmission.**
+> **Possible future model:** screens read text, colors, images and section order
+> from a config object. Customer edits might change presentation without a new
+> app build, subject to platform policy, security and implementation review.
 
-Apple allows this for content and presentation (it's how every news app works);
-it does not allow shipping new *functionality* that way. So:
+Do not promise that remote configuration avoids Apple or Google review. Current
+store rules and the specific app's behavior must be checked before release.
 
-| Changeable without review | Requires a new version |
+| Illustrative content idea | Future behavior/code likely to need a new version |
 |---|---|
-| Text, prices, hours, menu items | New screens or features |
+| Text, hours, menu items | New screens or features |
 | Colors, images, section order | New permissions or data collection |
-| Which sections are visible at all | Payments, accounts, anything native |
+| Showing/hiding approved content sections | Payments, accounts, native functionality |
 
-That single mechanism is:
-- a **retainer** nobody else offers (`appCareMonthly`, $129/mo)
-- a **Sentinel for Apps** upsell — the same 9-check philosophy pointed at an app:
-  crash-free rate, store compliance, dead links, unused permissions, SDK
-  deprecation before Apple forces it
-- the reason a customer stays after the build instead of leaving with the files
-
-**Unchanged principle:** the customer still owns the code. Same as the website.
-"No hostage hosting" carries straight over — we're paid for care, not captivity.
+This is a product hypothesis, not a committed retainer, Sentinel for Apps
+service, monitoring feature, or customer code-ownership term. Those require
+separate implementation, terms, and support plans.
 
 ---
 
@@ -183,10 +168,10 @@ That single mechanism is:
 
 Order of operations matters. Don't open with store apps.
 
-**Wave 1 — sell what you can already deliver (Tier 1 PWA).**
-No new pipeline, no store, no review. Add the install layer to any site,
-charge $400, deliver the same day. It's a bolt-on, it trains the team on app
-language, and it makes every existing customer a candidate.
+**Wave 1 — proposed PWA exploration (not a current offer).**
+A future installable-web-app option would require an implemented scope, owner-approved
+pricing, and project-specific delivery timing. The former $400/same-day estimate is
+not a customer quote or commitment; do not advertise or sell this proposal.
 
 **Wave 2 — internal tools (Tier 4).** Uses stacks the shop already knows
 (React + the same API server). Real recurring value, no store.

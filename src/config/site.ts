@@ -1,51 +1,43 @@
-/* ── Forge Mode Incorporated — single source of truth for the brand ──
+/* ── Forge Mode Development — single source of truth for the brand ──
  * Edit contact details here and they update across the whole site.   */
 
 import pricing from "./pricing.json";
 
 export const SITE = {
   name: "Forge Mode",
-  legalName: "Forge Mode Incorporated",
+  legalName: "Forge Mode Development",
+  domain: "forgemodedevelopment.com",
+  url: "https://forgemodedevelopment.com",
   city: "Abbeville, Louisiana",
   phone: "(337) 296-4793",
   phoneHref: "tel:+13372964793",
   email: "ForgeModeIncorporated@gmail.com",
   slogan: "If the price is right, we'll start tonight.",
-  guarantee: "24-hour builds",
 } as const;
 
-/** Pricing by page count. One-time buy includes a single Forge Mode pass.
- *  1–2 pages are one flat starter price; 3+ scales with size.          */
-export const PAGE_PRICING: { pages: number; price: number }[] = [
-  { pages: 1, price: 149 },
-  { pages: 2, price: 149 },
-  { pages: 3, price: 249 },
-  { pages: 4, price: 329 },
-  { pages: 5, price: 399 },
-  { pages: 6, price: 469 },
-  { pages: 7, price: 539 },
-  { pages: 8, price: 609 },
-  { pages: 9, price: 679 },
-  { pages: 10, price: 749 },
-];
+/** Customer-facing prices also power the server-side Stripe calculation. */
+export const PAGE_PRICING: { pages: number; price: number }[] = Object.entries(pricing.pagePricing).map(([pages, price]) => ({
+  pages: Number(pages),
+  price,
+}));
 
 export const MEMBERSHIP = {
   name: "Forge Membership",
-  price: 49,
+  price: pricing.membershipPrice,
   cadence: "/month",
   perks: [
-    "Unlimited Forge Mode editing on your live site",
-    "Change anything — text, colors, images, sections — forever",
-    "Priority 24-hour turnaround on new pages",
-    "Free hosting walkthrough & domain help",
+    "Forge Mode editing for supported text and styling",
+    "Downloadable site files remain yours if you cancel",
+    "Help with requested changes or pages, with scope and timing agreed first",
+    "Hosting guidance by request; hosting and domain charges are separate",
   ],
 };
 
 export const ONETIME_PERKS = [
-  "Full site built from your brief in 24 hours or less",
-  "One Forge Mode pass — tweak anything, then extract & own it",
-  "You own the files. No hostage hosting, no forever fees",
-  "Free walkthrough to put it online",
+  "A site built from your brief, with scope and delivery timing confirmed before work begins",
+  "Forge Mode editing for supported text and styling, then export your files",
+  "You keep the exported files and choose where to host them",
+  "Sentinel's free manual audit is available separately; it is not ongoing monitoring",
 ];
 
 export function priceFor(pages: number): number {
@@ -57,46 +49,33 @@ export function priceFor(pages: number): number {
  * The numbers live in ./pricing.json so the API server reads the very
  * same file. Change them there, not here.
  *
- *   • Custom (off-template) sale: $500 minimum, no cap.
- *   • Rep commission: 25% of the sale → $125 minimum on a $500 deal.
- *   • Monthly-plan bonus: flat $50 when a rep or partner signs up a
- *     customer on tier 3 or tier 4 of a monthly plan. It is not a
- *     same-day-close bonus and does not apply to the $49 plan or tier 2.
- *   • Trainee build: the practice site each trainee builds is a real
- *     $250+ value site (training language only — not a sale price).   */
+ *   • Custom (off-template) sale: $500 minimum; scope and quote require owner approval.
+ *   • Rep commission: 25% base of the recorded sale amount → $125 on a $500 deal.
+ *   • The $50 tier 3/4 monthly-plan bonus is retained as a future threshold
+ *     only. No tiered monthly customer product is currently offered; the API
+ *     ignores client-supplied monthly tiers and awards no such bonus.
+ *   • The trainee gift is a public concept preview with no assigned dollar value. */
 export const CUSTOM_MIN = pricing.customBuildMinimum;
 export const COMMISSION_RATE = pricing.commissionRate;
-export const MONTHLY_PLAN_BONUS = pricing.monthlyPlanBonus;
-export const MONTHLY_PLAN_BONUS_MIN_TIER = pricing.monthlyPlanBonusMinTier;
-export const MONTHLY_PLAN_BONUS_MAX_TIER = pricing.monthlyPlanBonusMaxTier;
-export const TRAINEE_SITE_VALUE = pricing.traineeSiteValue;
-
-/** Only the top two monthly tiers qualify for the $50 bonus. */
-export function qualifiesForMonthlyPlanBonus(monthlyTier: number | null | undefined): boolean {
-  const tier = Number(monthlyTier);
-  return Number.isInteger(tier) && tier >= MONTHLY_PLAN_BONUS_MIN_TIER && tier <= MONTHLY_PLAN_BONUS_MAX_TIER;
-}
 
 export interface CommissionBreakdown {
-  /** what the customer paid */
+  /** agreed sale amount */
   amount: number;
-  /** 25% of amount */
+  /** base share of the agreed amount */
   base: number;
-  /** $50 when a tier 3 or tier 4 monthly plan is signed, else 0 */
+  /** Reserved for historical records; no monthly-plan bonus is active. */
   bonus: number;
-  /** base + bonus */
+  /** base commission only */
   total: number;
 }
 
-/** Commission on any closed deal. Custom sales are floored at CUSTOM_MIN
- * before the split, so a rep can never book a custom job under $500. The
- * bonus is tied only to the qualifying monthly-plan tier, never timing. */
-export function commissionFor(amount: number, monthlyTier: number | null | undefined, custom = false): CommissionBreakdown {
-  const paid = Math.max(0, Number(amount) || 0);
-  const sale = custom ? Math.max(CUSTOM_MIN, paid) : paid;
+/** Current commission on a logged deal. Custom sales are floored at
+ * CUSTOM_MIN before the split. Tiered monthly products are not offered, so
+ * the retained legacy monthlyTier argument cannot award a bonus. */
+export function commissionFor(amount: number, _monthlyTier: number | null | undefined, custom = false): CommissionBreakdown {
+  const sale = custom ? Math.max(CUSTOM_MIN, Math.max(0, Number(amount) || 0)) : Math.max(0, Number(amount) || 0);
   const base = Math.round(sale * COMMISSION_RATE * 100) / 100;
-  const bonus = qualifiesForMonthlyPlanBonus(monthlyTier) ? MONTHLY_PLAN_BONUS : 0;
-  return { amount: sale, base, bonus, total: Math.round((base + bonus) * 100) / 100 };
+  return { amount: sale, base, bonus: 0, total: base };
 }
 
 /** Minimum rep take-home on a custom sale: 25% of $500 = $125. */
@@ -104,8 +83,8 @@ export const CUSTOM_MIN_COMMISSION = commissionFor(CUSTOM_MIN, null, true).base;
 
 /* ── Additions — the upsell catalog (dossier §6) ─────────────────────
  * Fixed prices auto-fill; the rep's cut is the same 25% (page $18.75,
- * feature $37.50). Custom work is quoted by D like a new project —
- * no floor, no cap, same 25%.                                       */
+ * feature $37.50). Custom work needs owner-approved pricing and is subject
+ * to the API sanity limit.                                          */
 export const ADDITION_PAGE_PRICE = pricing.additionPagePrice;
 export const ADDITION_FEATURE_PRICE = pricing.additionFeaturePrice;
 export const ADDITION_CATALOG: { id: "page" | "feature"; label: string; price: number; blurb: string }[] = [

@@ -15,7 +15,7 @@ export default function FeatureCloset({ open, onClose, selected, onSelected }: {
   const [status, setStatus] = useState<StatusFilter>("available");
   const visible = useMemo(() => FEATURE_CLOSET.filter((f) =>
     (category === "All" || f.category === category) &&
-    (status === "all" || (status === "available" ? f.state !== "roadmap" : f.state === status)) &&
+    (status === "all" || (status === "available" ? f.state === "ready" : f.state === status)) &&
     (!query || `${f.name} ${f.description}`.toLowerCase().includes(query.toLowerCase()))
   ), [category, query, status]);
   /* what the equipped set costs on this order, so the customer sees a
@@ -32,7 +32,7 @@ export default function FeatureCloset({ open, onClose, selected, onSelected }: {
   if (!open) return null;
   const unlocked = (featureTier: FeatureTier) => TIER_RANK[tier] >= TIER_RANK[featureTier];
   const toggle = (id: string) => onSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
-  const availableCount = FEATURE_CLOSET.filter((f) => unlocked(f.tier)).length;
+  const availableCount = FEATURE_CLOSET.filter((f) => unlocked(f.tier) && f.state === "ready").length;
   const roadmapCount = FEATURE_CLOSET.filter((f) => f.state === "roadmap").length;
 
   /* z-60: the closet is opened from *inside* the checkout modal, so it has
@@ -53,7 +53,7 @@ export default function FeatureCloset({ open, onClose, selected, onSelected }: {
       <div className="border-b border-line bg-white px-5 py-4 md:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <label className="relative flex-1"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input className="fm-input !pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search booking, analytics, payments…" /></label>
-          <label className="relative"><select className="fm-input appearance-none !pr-10" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}><option value="available">Available now</option><option value="ready">Ready now</option><option value="beta">Beta preview</option><option value="roadmap">On the roadmap ({roadmapCount})</option><option value="all">Everything</option></select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" /></label>
+          <label className="relative"><select className="fm-input appearance-none !pr-10" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}><option value="available">Ready / orderable</option><option value="ready">Ready now</option><option value="beta">Beta preview</option><option value="roadmap">On the roadmap ({roadmapCount})</option><option value="all">Everything</option></select><ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" /></label>
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">{CATEGORIES.map((c) => <button key={c} onClick={() => setCategory(c)} className={cn("shrink-0 rounded-full border px-3 py-1.5 font-display text-[11px] font-bold", category === c ? "border-ember bg-ember text-white" : "border-line text-muted hover:border-ember")}>{c}</button>)}</div>
       </div>

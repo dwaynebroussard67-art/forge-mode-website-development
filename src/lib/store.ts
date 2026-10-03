@@ -1,35 +1,45 @@
 import { commissionFor, CUSTOM_MIN } from "../config/site";
 import type { CodeRecord, DealRecord, LeadRecord, OrderRecord } from "./types";
 
-/* Data layer: talks to the Forge API server when it's up; falls back
- * to localStorage so the demo works anywhere.                         */
+/* Data layer: staff authentication is server-only. Non-sensitive UI state
+ * can fall back to localStorage when the API is offline.                */
 
 /* ── Where does the API live? ─────────────────────────────────────────
- * Default: this site's own origin (npm start / node server/index.mjs,
- * or any host that serves both the site and the API).
- * When the site is deployed statically (e.g. Vercel) and the API runs
- * on its own always-on host, point the site at it — first match wins:
- *   1. ?api=https://your-api-host   (one visit, remembered automatically)
- *      ?api=clear                   (forgets the override)
- *   2. localStorage.setItem("forge_api", "https://your-api-host")
- *   3. build-time env: VITE_FORGE_API=https://your-api-host
- * A dead or wrong override never bricks anything: every call falls back
- * to offline behavior when the API can't be reached.                    */
+ * Default: this site's own origin (the Node server or Vite proxy).
+ * A build-time VITE_FORGE_API configures a separate API. Runtime API hosts
+ * are never accepted from URLs or localStorage: doing so would let a
+ * phishing link redirect bearer-token requests to an attacker. Old browser
+ * overrides are deleted for safety; api=clear is retained for legacy links.
+ */
+function safeApiOrigin(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+    if (window.location.protocol === "https:" && url.protocol !== "https:") return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 export function apiBase(): string {
   if (typeof window === "undefined") return "";
-  try {
-    const qs = new URLSearchParams(window.location.search).get("api");
-    if (qs) {
-      if (/^(clear|same|reset)$/i.test(qs.trim())) localStorage.removeItem("forge_api");
-      else localStorage.setItem("forge_api", qs.trim());
-    }
-    const stored = localStorage.getItem("forge_api");
-    if (stored) return stored.replace(/\/+$/, "");
-  } catch {}
   const env = (import.meta as { env?: Record<string, string> }).env?.VITE_FORGE_API;
-  if (env) return String(env).replace(/\/+$/, "");
-  return "";
+  try {
+    // Remove values left behind by the former, unsafe browser override.
+    // Arbitrary `?api=` values are ignored; clear/same/reset remain harmless
+    // cleanup aliases for old shared links.
+    const qs = new URLSearchParams(window.location.search).get("api");
+    if (qs && /^(clear|same|reset)$/i.test(qs.trim())) {
+      localStorage.removeItem("forge_api");
+      localStorage.removeItem("forge_api_verified");
+    }
+    localStorage.removeItem("forge_api");
+    localStorage.removeItem("forge_api_verified");
+  } catch {}
+  return env ? safeApiOrigin(String(env)) || "" : "";
 }
+
 /** Prefix an /api/... path with the configured API origin. */
 export const apiUrl = (path: string): string => apiBase() + path;
 
@@ -60,6 +70,7 @@ export interface HealthStatus {
   model?: boolean;
   stripe?: boolean;
   membershipPrice?: boolean;
+  membershipAvailable?: boolean;
   webhook?: boolean;
   sentinel?: boolean;
 }
@@ -107,12 +118,6 @@ const lsSet = (key: string, v: unknown) => localStorage.setItem(key, JSON.string
 const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
 /* ── orders ───────────────────────────────────────────────────────── */
-
-export async function saveOrder(o: OrderRecord): Promise<void> {
-  const all = lsGet<OrderRecord[]>("fm_orders", []);
-  lsSet("fm_orders", [o, ...all]);
-  await api(apiUrl("/api/orders"), { method: "POST", body: JSON.stringify(o) });
-}
 
 export async function listOrders(): Promise<OrderRecord[]> {
   const remote = await api<OrderRecord[]>(apiUrl("/api/orders"));
@@ -171,7 +176,7 @@ const DEAL_ERRORS: Record<string, string> = {
 function dealErrorText(code: string): string {
   if (DEAL_ERRORS[code]) return DEAL_ERRORS[code];
   const m = code.match(/^custom-minimum-(\d+)$/);
-  if (m) return `Custom builds start at $${m[1]}. Quote at least that — there's no cap on the top end.`;
+  if (m) return `Custom builds start at $${m[1]}. The owner must approve scope and quote before an offer.`;
   return "The staff server didn't accept that. Try again.";
 }
 
@@ -251,7 +256,7 @@ export function dealProblem(input: Pick<NewDealInput, "business" | "kind" | "amo
   if (!input.business.trim()) return "Who bought it? Add the business name.";
   if (!(input.amount > 0)) return "Enter what they paid.";
   if (input.kind === "custom" && input.amount < CUSTOM_MIN)
-    return `Custom builds start at $${CUSTOM_MIN}. Quote at least that — there's no cap on the top end.`;
+    return `Custom builds start at $${CUSTOM_MIN}. The owner must approve scope and quote before an offer.`;
   return null;
 }
 
@@ -265,7 +270,7 @@ export async function listCodes(): Promise<CodeRecord[]> {
 function seedCodes(): CodeRecord[] {
   const seeds: CodeRecord[] = [
     { code: "WELCOME10", kind: "discount", value: 10, note: "Public welcome discount", createdAt: new Date().toISOString() },
-    { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — 24h builds", createdAt: new Date().toISOString() },
+    { code: "START-TONIGHT", kind: "discount", value: 15, note: "Owner special — confirm availability", createdAt: new Date().toISOString() },
     { code: "SENTINEL20", kind: "discount", value: 20, note: "Sentinel launch", createdAt: new Date().toISOString() },
   ];
   lsSet("fm_codes", seeds);
@@ -308,56 +313,46 @@ export async function validateCode(code: string): Promise<CodeRecord | null> {
 import type { ApplicationRecord } from "./types";
 
 export type VerifyResult =
-  | { ok: true; valid: true; code: string; offline?: boolean; application: { code: string; name: string; email: string; createdAt: string; status: string } }
+  | { ok: true; valid: true; code: string; offline?: boolean; application: { code: string; name: string; email?: string; createdAt: string; status: string } }
   | { ok: true; valid: false; code: string }
   | { ok: false; error: string };
 
-/* Shape of a real application stamp (server uses the same rule). */
-const STAMP_RE = /^FM-APP-[A-Z0-9]{4,10}$/i;
+function localStamp(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return `FM-APP-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
 
 export async function verifyApplication(code: string): Promise<VerifyResult> {
   const q = String(code || "").trim();
   if (!q) return { ok: false, error: "code-required" };
-  // try server first — it's the source of truth
+  const normalized = q.toUpperCase().replace(/\s+/g, "");
+  // The server is the sole production authority. A 404, 429, timeout, or
+  // malformed response is an outage—not proof that the applicant's stamp is bad.
   try {
-    const r = await fetch(apiUrl(`/api/applications/verify?code=${encodeURIComponent(q)}`), { signal: timeoutSignal(3500) });
+    const r = await fetch(apiUrl(`/api/applications/verify?code=${encodeURIComponent(normalized)}`), { signal: timeoutSignal(3500) });
     if (r.ok) {
       const j = (await r.json()) as VerifyResult & { ok: boolean };
-      if (j && typeof (j as any).valid === "boolean") return j as VerifyResult;
+      if (j && "valid" in j && typeof j.valid === "boolean") return j as VerifyResult;
     }
   } catch {}
-  // offline / demo fallback: allow the seed demo code and any FM-APP- code cached in localStorage
-  const normalized = q.toUpperCase().trim();
-  if (normalized === "FM-APP-DEMO01") {
-    return { ok: true, valid: true, code: normalized, application: { code: normalized, name: "Demo Applicant", email: "demo@forge-mode.test", createdAt: new Date().toISOString(), status: "approved" } };
-  }
-  const cached = lsGet<ApplicationRecord[]>("fm_applications", []);
-  const hit = cached.find((a) => String(a.code || "").toUpperCase() === normalized);
-  if (hit) return { ok: true, valid: true, code: hit.code, application: { code: hit.code, name: hit.name, email: hit.email, createdAt: hit.createdAt, status: hit.status } };
-  // Server unreachable AND the stamp is well-formed: the jobs site mints
-  // FM-APP-XXXXXX locally whenever the API is down, so blocking a correctly
-  // shaped key here would brick the funnel on a static deploy. Accept it,
-  // flag it offline, and cache it. A reachable server is ALWAYS authoritative
-  // — if it says valid:false, that answer is returned above, never softened.
-  if (STAMP_RE.test(normalized)) {
-    const rec: ApplicationRecord = {
-      id: `offline-${normalized}`,
-      code: normalized,
-      name: "Partner",
-      email: "",
-      createdAt: new Date().toISOString(),
-      status: "approved",
-    };
-    if (!cached.some((a) => String(a.code || "").toUpperCase() === normalized)) {
-      cached.unshift(rec);
-      try { localStorage.setItem("fm_applications", JSON.stringify(cached.slice(0, 200))); } catch {}
+
+  // A development-only door keeps local screenshots/test flows usable. It is
+  // deliberately unavailable in production and is never treated as a real stamp.
+  if (import.meta.env.DEV) {
+    if (normalized === "FM-APP-DEMO01") {
+      return { ok: true, valid: true, code: normalized, offline: true, application: { code: normalized, name: "Demo Applicant", email: "demo@forge-mode.test", createdAt: new Date().toISOString(), status: "approved" } };
     }
-    return { ok: true, valid: true, code: normalized, offline: true, application: { code: rec.code, name: rec.name, email: rec.email, createdAt: rec.createdAt, status: rec.status } };
+    const cached = lsGet<ApplicationRecord[]>("fm_applications", []);
+    const hit = cached.find((application) => String(application.code || "").toUpperCase() === normalized);
+    if (hit) {
+      return { ok: true, valid: true, code: hit.code, offline: true, application: { code: hit.code, name: hit.name, email: hit.email, createdAt: hit.createdAt, status: hit.status } };
+    }
   }
-  return { ok: true, valid: false, code: normalized };
+  return { ok: false, error: "verification-unavailable" };
 }
 
-export async function createApplication(payload: Record<string, unknown>): Promise<{ ok: boolean; code?: string; application?: { code: string; name: string; email: string; createdAt: string; status: string }; error?: string; deduped?: boolean }> {
+export async function createApplication(payload: Record<string, unknown>): Promise<{ ok: boolean; code?: string; application?: { code: string; name: string; email?: string; createdAt: string; status: string }; error?: string }> {
   try {
     const r = await fetch(apiUrl("/api/applications"), {
       method: "POST",
@@ -384,9 +379,12 @@ export async function createApplication(payload: Record<string, unknown>): Promi
     }
     return j;
   } catch {
-    // offline — mint a local demo code so the flow can still be tested
-    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
-    const code = `FM-APP-${rand}`;
+    // Offline stamps only exist in a development build. Production must fail
+    // closed because a client-minted code cannot prove an application exists.
+    if (!import.meta.env.DEV) return { ok: false, error: "application-service-unavailable" };
+    let code: string;
+    try { code = localStamp(); }
+    catch { return { ok: false, error: "secure-random-unavailable" }; }
     const rec: ApplicationRecord = {
       id: `local-${code}`,
       code,
@@ -394,10 +392,11 @@ export async function createApplication(payload: Record<string, unknown>): Promi
       email: String((payload as any).email || (payload as any).Email || "").toLowerCase(),
       createdAt: new Date().toISOString(),
       status: "approved",
+      source: "offline-demo",
     };
     const all = lsGet<ApplicationRecord[]>("fm_applications", []);
     all.unshift(rec);
-    lsSet("fm_applications", all);
+    lsSet("fm_applications", all.slice(0, 200));
     return { ok: true, code, application: { code, name: rec.name, email: rec.email, createdAt: rec.createdAt, status: rec.status } };
   }
 }
@@ -415,7 +414,7 @@ export async function recordTrainingAccess(code: string): Promise<{ ok: boolean;
     const j = (await r.json()) as any;
     return { ok: !!j?.ok, error: j?.error };
   } catch {
-    return { ok: true };
+    return { ok: false, error: "training-access-unavailable" };
   }
 }
 
@@ -457,54 +456,61 @@ export async function listApplications(): Promise<ApplicationRecord[]> {
 
 /* ── auth ─────────────────────────────────────────────────────────── */
 
-function rememberSession(token: string, name?: string, role?: string) {
+function rememberSession(token: string, name?: string, role?: string, user?: string, mustChangePassword = false) {
   localStorage.setItem("fm_token", token);
   if (name) localStorage.setItem("fm_user", name);
   if (role) localStorage.setItem("fm_role", role);
+  if (user) localStorage.setItem("fm_login_user", user.toLowerCase());
+  if (mustChangePassword) localStorage.setItem("fm_force_password_change", "1");
+  else localStorage.removeItem("fm_force_password_change");
 }
 
 export async function login(
   user: string,
   pass: string
-): Promise<{ ok: boolean; name?: string; role?: string; error?: string }> {
-  const remote = await api<{ ok: boolean; token?: string; name?: string; role?: string; error?: string }>(apiUrl("/api/login"), {
+): Promise<{ ok: boolean; name?: string; role?: string; user?: string; mustChangePassword?: boolean; error?: string }> {
+  const remote = await api<{
+    ok: boolean; token?: string; name?: string; role?: string; user?: string;
+    mustChangePassword?: boolean; error?: string;
+  }>(apiUrl("/api/login"), {
     method: "POST",
     body: JSON.stringify({ user: String(user || "").trim(), pass }),
   });
   if (remote) {
-    if (remote.ok && remote.token) rememberSession(remote.token, remote.name, remote.role);
-    return { ok: !!remote.ok, name: remote.name, role: remote.role, error: remote.error };
+    if (remote.ok && remote.token) rememberSession(remote.token, remote.name, remote.role, remote.user, remote.mustChangePassword);
+    return {
+      ok: !!remote.ok,
+      name: remote.name,
+      role: remote.role,
+      user: remote.user,
+      mustChangePassword: remote.mustChangePassword,
+      error: remote.error,
+    };
   }
-  // Offline demo credentials so the portal is explorable without the server.
-  const demo: Record<string, { pass: string; name: string; role: string }> = {
-    owner: { pass: "start-tonight", name: "Owner", role: "owner" },
-    assistant: { pass: "research-call-close", name: "Assistant", role: "staff" },
-    trainee: { pass: "first-week", name: "Trainee", role: "trainee" },
-    rep: { pass: "close-tonight", name: "Rep", role: "rep" },
-  };
-  const d = demo[String(user || "").trim().toLowerCase()];
-  if (d && d.pass === pass) {
-    rememberSession(`demo-${String(user).trim().toLowerCase()}`, d.name, d.role);
-    return { ok: true, name: d.name, role: d.role };
-  }
-  return { ok: false, error: "Wrong username or password." };
+  return { ok: false, error: "Staff server is unavailable. Try again when the API is online." };
 }
 
 export async function changePassword(
   current: string,
   next: string,
-  user?: string
-): Promise<{ ok: boolean; error?: string }> {
+  user?: string,
+  newUsername?: string
+): Promise<{ ok: boolean; error?: string; token?: string; user?: string; mustChangePassword?: boolean }> {
   if (!(await serverUp())) return { ok: false, error: "Staff server is offline — start it to change passwords." };
   try {
     const token = localStorage.getItem("fm_token") || "";
     const r = await fetch(apiUrl("/api/change-password"), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ current, next, user }),
+      body: JSON.stringify({ current, next, user, newUsername }),
       signal: timeoutSignal(8000),
     });
-    return (await r.json()) as { ok: boolean; error?: string };
+    const result = (await r.json()) as { ok: boolean; error?: string; token?: string; user?: string; mustChangePassword?: boolean };
+    if (result.ok && result.token) localStorage.setItem("fm_token", result.token);
+    if (result.ok && result.user) localStorage.setItem("fm_login_user", result.user.toLowerCase());
+    if (result.ok && result.mustChangePassword) localStorage.setItem("fm_force_password_change", "1");
+    else if (result.ok) localStorage.removeItem("fm_force_password_change");
+    return result;
   } catch {
     return { ok: false, error: "Couldn't reach the staff server." };
   }
@@ -522,16 +528,26 @@ export function isAuthed(): boolean {
 export async function validateSession(): Promise<boolean> {
   const token = localStorage.getItem("fm_token");
   if (!token) return false;
-  if (!(await serverUp())) return true;
+  // Discard tokens from the former local-only demo implementation.
+  if (token.startsWith("demo-")) {
+    logout();
+    return false;
+  }
+  // A server-issued token must be checked by the API. A cached browser role
+  // alone is never sufficient to open a staff portal.
+  if (!(await serverUp())) return false;
   try {
     const r = await fetch(apiUrl("/api/me"), {
       headers: { authorization: `Bearer ${token}` },
       signal: timeoutSignal(2000),
     });
     if (r.ok) {
-      const j = (await r.json()) as { name?: string; role?: string };
+      const j = (await r.json()) as { user?: string; name?: string; role?: string; mustChangePassword?: boolean };
       if (j?.name) localStorage.setItem("fm_user", j.name);
+      if (j?.user) localStorage.setItem("fm_login_user", j.user.toLowerCase());
       if (j?.role) localStorage.setItem("fm_role", j.role);
+      if (j?.mustChangePassword) localStorage.setItem("fm_force_password_change", "1");
+      else localStorage.removeItem("fm_force_password_change");
       return true;
     }
     if (r.status === 401) {
@@ -539,26 +555,31 @@ export async function validateSession(): Promise<boolean> {
       return false;
     }
   } catch {
-    /* network blip — keep the local session */
+    /* network blip — do not trust a cached session for staff access */
   }
-  return true;
+  return false;
 }
 
 export function sessionName(): string {
-  const stored = localStorage.getItem("fm_user");
-  if (stored) return stored;
-  const token = localStorage.getItem("fm_token") || "";
-  if (token.startsWith("demo-owner")) return "Owner";
-  if (token.startsWith("demo-assistant")) return "Assistant";
-  return "Staff";
+  return localStorage.getItem("fm_user") || sessionUser() || "Staff";
+}
+
+export function sessionUser(): string {
+  return localStorage.getItem("fm_login_user") || "";
 }
 
 export function sessionRole(): string {
   return localStorage.getItem("fm_role") || "staff";
 }
 
+export function requiresPasswordChange(): boolean {
+  return localStorage.getItem("fm_force_password_change") === "1";
+}
+
 export function logout(): void {
   localStorage.removeItem("fm_token");
   localStorage.removeItem("fm_user");
+  localStorage.removeItem("fm_login_user");
   localStorage.removeItem("fm_role");
+  localStorage.removeItem("fm_force_password_change");
 }

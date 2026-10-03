@@ -1,13 +1,15 @@
 /* Customer journey walkthrough — plays a local business owner going from
- * landing on the site to paying, and reports friction at every step.
+ * landing on the site to submitting an order request and checking its status,
+ * and reports friction at every step.
  *
  *   node scripts/customer-journey.mjs          (needs `npm start` running)
  *
- * It drives the REAL bundle in jsdom with REAL user events (typed input,
- * real clicks, real route changes) and hits the REAL API for orders/codes,
+ * It drives the REAL bundle in jsdom with user-like events (typed input,
+ * clicks, route changes) and hits the configured API for orders/codes,
  * so every finding below is something a person would actually experience.
  */
 import { build } from "vite";
+import crypto from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,6 +19,28 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, ".journey");
 const BASE = process.env.SMOKE_URL || "http://localhost:5173";
 const API = process.env.FORGE_API || "http://localhost:8787";
+if (!new Set(["localhost", "127.0.0.1", "::1"]).has(new URL(API).hostname)) {
+  throw new Error("The customer journey fixture may only target a local API, never a deployed server.");
+}
+const dataDir = path.join(ROOT, "server/data");
+const ordersFile = path.join(dataDir, "orders.json");
+const staffFile = path.join(dataDir, "staff.json");
+const ordersBackup = fs.existsSync(ordersFile) ? fs.readFileSync(ordersFile) : null;
+const staffBackup = fs.existsSync(staffFile) ? fs.readFileSync(staffFile) : null;
+const ownerPassword = crypto.randomBytes(24).toString("base64url");
+const ownerSalt = crypto.randomBytes(16).toString("hex");
+const ownerHash = crypto.pbkdf2Sync(ownerPassword, ownerSalt, 50000, 64, "sha512").toString("hex");
+fs.mkdirSync(dataDir, { recursive: true });
+fs.writeFileSync(staffFile, JSON.stringify({ accounts: [{
+  user: "journey-owner", name: "Journey Test Owner", role: "owner", salt: ownerSalt,
+  hash: ownerHash, tokenVersion: 0, passwordChangedAt: new Date().toISOString(),
+}] }, null, 2), { mode: 0o600 });
+process.on("exit", () => {
+  if (ordersBackup === null) fs.rmSync(ordersFile, { force: true });
+  else fs.writeFileSync(ordersFile, ordersBackup);
+  if (staffBackup === null) fs.rmSync(staffFile, { force: true });
+  else fs.writeFileSync(staffFile, staffBackup);
+});
 
 /* the customer */
 const SHOP = {
@@ -100,9 +124,20 @@ window.__boot();
 const tick = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 const settle = async (ms = 400) => { for (let i = 0; i < Math.ceil(ms / 50); i += 1) await tick(50); };
 const doc = () => window.document;
-/* scope reads to <main> where it matters — nav/footer/templates-inject add
- * hundreds of stray dollar amounts and drown the signal */
-const text = () => (doc().querySelector("main")?.textContent || doc().body.textContent || "").replace(/\s+/g, " ");
+/* Scope reads to <main> where it matters, and preserve block boundaries so
+ * adjacent table cells like "$149" and "2 pages" don't become "$1492". */
+const text = () => {
+  const root = doc().querySelector("main") || doc().body;
+  const blocks = new Set(["ARTICLE", "BLOCKQUOTE", "BR", "BUTTON", "DD", "DIV", "DL", "DT", "FIELDSET", "FIGCAPTION", "H1", "H2", "H3", "H4", "H5", "H6", "HR", "LABEL", "LI", "OL", "P", "SECTION", "TABLE", "TBODY", "TD", "TFOOT", "TH", "THEAD", "TR", "UL"]);
+  const walk = (node) => {
+    if (node.nodeType === window.Node.TEXT_NODE) return node.nodeValue || "";
+    if (node.nodeType !== window.Node.ELEMENT_NODE) return "";
+    const tag = node.tagName.toUpperCase();
+    const pad = blocks.has(tag) ? " " : "";
+    return pad + Array.from(node.childNodes).map(walk).join("") + pad;
+  };
+  return walk(root).replace(/\s+/g, " ").trim();
+};
 const priceTokens = () => [...new Set([...(text().match(/\$[\d,]+/g) || [])])];
 const all = (s) => Array.from(doc().querySelectorAll(s));
 const byText = (sel, needle) => all(sel).find((el) => (el.textContent || "").replace(/\s+/g, " ").toLowerCase().includes(needle.toLowerCase()));
@@ -259,7 +294,8 @@ await settle(500);
   const frame = doc().querySelector("iframe");
   const srcdoc = frame?.getAttribute("srcdoc") || "";
   process.stdout.write(`  preview html: ${srcdoc.length} chars\n`);
-  if (!srcdoc.includes(SHOP.businessName)) note("builder", "BLOCKER", "The generated preview does not contain the business name Ray typed", "");
+  const previewText = new JSDOM(srcdoc).window.document.body.textContent || "";
+  if (!previewText.includes(SHOP.businessName)) note("builder", "BLOCKER", "The generated preview does not contain the business name Ray typed", "");
   if (!/phone/.test(srcdoc.toLowerCase()) || !srcdoc.includes("555-0199")) note("builder", "HIGH", "Ray's phone number is missing from the built site", "A local business without a click-to-call is not a working site.");
   if (!/(mailto:|<form)/i.test(srcdoc)) note("builder", "HIGH", "No way to contact the business on the built page", "");
 
@@ -300,9 +336,9 @@ await settle(500);
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   STEP 5 — the exported artifact. This is what Ray actually pays for.
+   STEP 5 — inspect the live preview artifact before export.
    ═══════════════════════════════════════════════════════════════ */
-step("STEP 5 · the artifact Ray receives");
+step("STEP 5 · the live preview artifact");
 {
   const frame = doc().querySelector("iframe");
   const srcdoc = frame?.getAttribute("srcdoc") || "";
@@ -385,40 +421,51 @@ step("STEP 6 · Feature Closet — choosing what he wants");
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   STEP 7 — checkout and payment
+   STEP 7 — review, place an order request, and check payment availability
    ═══════════════════════════════════════════════════════════════ */
-step("STEP 7 · checkout — paying");
+step("STEP 7 · checkout — review and submit an order request");
+let journeyOrderId = "";
 {
+  const acknowledgement = all("input[type='checkbox']").find((input) =>
+    /confirmed or removed its factual claims/i.test(input.closest("label")?.textContent || "")
+  );
+  if (!acknowledgement) {
+    note("checkout", "BLOCKER", "The fact/permission acknowledgement is missing", "The customer must be able to review the draft notice before export, sharing, or checkout.");
+  } else {
+    if (!acknowledgement.checked) acknowledgement.click();
+    await settle(200);
+  }
+
   const orderBtn = byText("button", "order this build");
   if (!orderBtn) { note("checkout", "BLOCKER", "No 'order this build' button after generating a site", ""); }
+  else if (orderBtn.disabled) { note("checkout", "BLOCKER", "Checkout stays disabled after the customer acknowledges the draft review", ""); }
   else {
     await click(orderBtn, "order this build");
     const t = text();
-    const fields = all("input");
+    const fields = all(".modal input").filter((input) => !["checkbox", "color", "range", "hidden"].includes(input.type));
     process.stdout.write(`  checkout fields: ${fields.length} (${fields.map((f) => f.getAttribute("placeholder") || f.type).join(", ")})\n`);
-    if (fields.length <= 2) note("checkout", "HIGH", `Only ${fields.length} field(s) collected at checkout`, "No email, no phone, no domain, no where-to-publish. Nothing to confirm the sale or deliver the site.");
-
+    if (!fieldByLabel("your email")) note("checkout", "HIGH", "No buyer email is collected for the receipt and private order lookup", "");
     const total = (t.match(/\$\d+/g) || []).slice(-3);
     process.stdout.write(`  totals shown: ${total.join(" ")}\n`);
 
     await type(fieldByLabel("your name"), "Ray Boudreaux");
-    const pay = byText("button", "pay with stripe");
-    await click(pay, "pay");
-    await settle(2500);
-    const after = text();
-    const confirm = /order .*saved|is in|stripe/i.test(after);
-    process.stdout.write(`  confirmation shown: ${confirm}\n`);
-    if (!confirm) note("checkout", "BLOCKER", "No confirmation after clicking pay", after.slice(0, 160));
-
-    const stored = JSON.parse(window.localStorage.getItem("fm_orders") || "[]");
-    process.stdout.write(`  orders in localStorage: ${stored.length}\n`);
-    if (stored.length) {
-      const o = stored[0];
-      process.stdout.write(`  order keys: ${Object.keys(o).join(", ")}\n`);
-      if (!o.features?.length) note("checkout", "BLOCKER", "The order record contains NO feature selection", "Ray chose features in the closet. They are not on the order, not in the payload, and never reach the business.");
-      else process.stdout.write(`  features on the order: ${o.features.length} (${o.features.map((f) => `${f.name}$${f.price}`).join(", ")})\n`);
-      if (!o.form?.email) note("checkout", "HIGH", "Order has no customer email", "There is no address to send the site, the receipt, or the walkthrough to.");
-      if (!o.form?.phone) note("checkout", "HIGH", "Order has no customer phone", "The site promises 'we'll be in touch within the hour' but captured no number.");
+    await type(fieldByLabel("your email"), SHOP.email);
+    const submit = byText("button", "submit order request") || byText("button", "continue to secure checkout");
+    if (!submit) {
+      note("checkout", "BLOCKER", "The checkout submission button is missing", "");
+    } else if (/continue to secure checkout/i.test(submit.textContent || "")) {
+      note("checkout", "LOW", "Stripe is configured; skipped the external redirect to avoid creating a checkout session", "Verify payments using Stripe test mode and a signed test webhook.");
+    } else {
+      await click(submit, "submit order request");
+      await settle(1000);
+      const after = text();
+      const confirm = /order .*received|no online payment was confirmed/i.test(after);
+      process.stdout.write(`  order-request confirmation shown: ${confirm}\n`);
+      if (!confirm) note("checkout", "HIGH", "No clear order-request confirmation after submitting", after.slice(0, 200));
+      journeyOrderId = (after.match(/FM-[A-F0-9]{32}/) || [])[0] || "";
+      if (!journeyOrderId) note("checkout", "HIGH", "The order confirmation does not expose a reference ID for customer lookup", after.slice(0, 160));
+      else process.stdout.write(`  order reference captured: ${journeyOrderId}\n`);
+      if (!/No online payment was confirmed/i.test(after)) note("checkout", "MED", "Checkout confirmation does not clearly distinguish an order request from a paid order", after.slice(0, 200));
     }
   }
 }
@@ -430,14 +477,16 @@ step("STEP 8 · the business side — does the order arrive?");
 {
   const login = await fetch(`${API}/api/login`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ user: "owner", pass: "start-tonight" }),
+    body: JSON.stringify({ user: "journey-owner", pass: ownerPassword }),
   }).then((r) => r.json()).catch(() => null);
   if (!login?.token) { note("ops", "HIGH", "Could not log into the staff API to verify the order landed", ""); }
   else {
     const orders = await fetch(`${API}/api/orders`, { headers: { authorization: `Bearer ${login.token}` } }).then((r) => r.json());
-    const mine = (orders || []).filter((o) => String(o.businessName || o.form?.businessName || "").includes("Ray"));
-    process.stdout.write(`  orders server-side: ${(orders || []).length}, matching Ray: ${mine.length}\n`);
-    if (!mine.length) note("ops", "BLOCKER", "Ray's order never reached the staff portal", "He paid and the business has no record of him.");
+    const mine = (orders || []).filter((o) => journeyOrderId
+      ? o.id === journeyOrderId
+      : String(o.businessName || o.form?.businessName || "").includes("Ray"));
+    process.stdout.write(`  orders server-side: ${(orders || []).length}, matching Ray's request: ${mine.length}\n`);
+    if (!mine.length) note("ops", "BLOCKER", "Ray's order request never reached the staff portal", "The customer-facing flow returned a reference, but no matching staff record exists.");
     else {
       const o = mine[0];
       process.stdout.write(`  server order: ${o.templateName} · $${o.amount} · ${o.plan} · status=${o.status}\n`);
@@ -449,47 +498,44 @@ step("STEP 8 · the business side — does the order arrive?");
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   STEP 9 — after paying. Where does Ray go?
+   STEP 9 — after submitting. Can Ray check his request?
    ═══════════════════════════════════════════════════════════════ */
-step("STEP 9 · after the sale — the customer portal");
+step("STEP 9 · after the request — the customer portal");
 {
-  /* can Ray get back to his own order? */
-  const stored = JSON.parse(window.localStorage.getItem("fm_orders") || "[]");
-  const o = stored[0];
-  await goto("/portal");
+  await goto(journeyOrderId ? `/portal?order=${encodeURIComponent(journeyOrderId)}` : "/portal");
   await settle(400);
   let t = text();
   process.stdout.write(`  /portal renders: ${/find my order/i.test(t) ? "YES" : "NO"}\n`);
-  if (!/find my order/i.test(t)) note("after", "BLOCKER", "There is no customer portal to return to", "Every paying customer is a one-time transaction with nowhere to go.");
+  if (!/find my order/i.test(t)) note("after", "BLOCKER", "There is no customer portal to return to", "A customer with an order request needs a private way to check its status.");
 
-  if (o) {
-    const orderId = o.id;
-    const contact = o.form?.email || o.form?.phone || "";
-    // wrong contact must be refused
+  if (!journeyOrderId) {
+    note("after", "HIGH", "Could not capture the order reference for a portal lookup", "The preceding checkout journey did not submit a request.");
+  } else {
+    const orderId = journeyOrderId;
+    const contact = SHOP.email;
     const bad = await fetch(`${API}/api/orders/lookup?id=${encodeURIComponent(orderId)}&email=nope@example.com`);
     if (bad.status !== 404) note("after", "BLOCKER", "The portal handed out an order to a wrong contact detail", "A guessed order number plus any email would expose a customer's order.");
 
-    // the real thing
     const good = await fetch(`${API}/api/orders/lookup?id=${encodeURIComponent(orderId)}&email=${encodeURIComponent(contact)}`);
     const j = good.ok ? await good.json() : null;
-    process.stdout.write(`  lookup with correct contact: ${good.status}${j ? ` · ${j.features.length} features · status ${j.status}` : ""}\n`);
-    if (!good.ok) note("after", "BLOCKER", "The customer cannot look up their own order", `status ${good.status}`);
+    process.stdout.write(`  lookup with correct contact: ${good.status}${j ? ` · ${j.features?.length || 0} features · status ${j.status}` : ""}\n`);
+    if (!good.ok) note("after", "BLOCKER", "The customer cannot look up their own order request", `status ${good.status}`);
     else {
-      if (!j.features?.length) note("after", "BLOCKER", "The portal shows no feature list", "The customer cannot see what they bought.");
+      if (!j.features?.length) note("after", "MED", "The portal shows no feature selection", "The customer chose features in the Builder; verify the order payload preserved them.");
       if (!j.nextStep) note("after", "HIGH", "The portal says nothing about what happens next", "");
+      if (j.status !== "paid") process.stdout.write(`  correctly not represented as paid: status=${j.status}\n`);
     }
 
-    // now do it through the UI like a customer
     await type(fieldByLabel("order number"), orderId);
-    await type(fieldByLabel("email or phone"), contact);
+    await type(fieldByLabel("email used at checkout"), contact);
     const find = byText("button", "find my order");
     await click(find, "find my order");
     await settle(1200);
     t = text();
-    const hasTimeline = /order received|you are here|what happens next/i.test(t);
-    process.stdout.write(`  portal shows a status timeline: ${hasTimeline}\n`);
-    process.stdout.write(`  portal shows "what you ordered": ${/what you ordered/i.test(t)}\n`);
-    if (!hasTimeline) note("after", "HIGH", "The portal has no progress indicator", "A customer with no status has no reason to stop calling you.");
+    const hasStatus = /payment confirmed|awaiting stripe confirmation|request recorded|status needs confirmation/i.test(t);
+    process.stdout.write(`  portal shows a payment/request status: ${hasStatus}\n`);
+    process.stdout.write(`  portal shows request details: ${/build request details/i.test(t)}\n`);
+    if (!hasStatus) note("after", "HIGH", "The portal does not explain the recorded payment/request status", "A customer needs to distinguish a request from a confirmed payment.");
   }
 }
 

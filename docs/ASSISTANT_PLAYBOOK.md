@@ -7,12 +7,13 @@
 
 ## 0. The one-paragraph job
 
-Every morning you research privately owned, established local businesses that are
-invisible online. You log into Forge Mode with the passwords the owner gave you,
-pick a template, and throw together **2–3 quick finished websites** for the best
-leads — populated with that business's real name, address and vibe. Then you call
-them, show them a website that already looks like *theirs*, and sell it.
-One-time buy or membership. If the price is right, we start tonight.
+Use approved, documented sources to identify possible local-business leads and
+record the source and confidence in your notes. The queue can turn supplied
+notes into an **unofficial concept preview**; it does not independently research
+or verify a business. Build Studio exports a draft site but does not publish or
+transfer it. Confirm every customer-provided fact, agree scope and price, and
+obtain permission before sharing any personalized preview. A preview is not an
+official business site, a commissioned deliverable, or proof of a sale.
 
 ---
 
@@ -20,12 +21,13 @@ One-time buy or membership. If the price is right, we start tonight.
 
 You are hunting businesses that check **all three boxes**:
 
-1. **Privately owned.** Not a chain, not a franchise. Somebody's name is on the door.
-2. **In business 5+ years.** Established = proven. A few exceptions can be bent,
-   but the default is: they've survived, so they're good.
-3. **Little to no web presence.** A tired Facebook page. A Google listing with a
-   phone number and nothing else. A website from 2009 that says "under construction."
-   Severely underserved is the sweet spot.
+1. **Ownership.** Check an authoritative public source where practical; do not
+   infer ownership from a family-sounding name or storefront. Record what you
+   checked and mark uncertainty clearly.
+2. **Operating history.** Record the source and date supporting any age estimate.
+   A qualification checkbox is a rep assertion, not independent verification.
+3. **Web presence.** Note which sites or listings you checked and when. Absence
+   from one search result is not proof that a business has no website.
 
 ### Where to look
 
@@ -40,26 +42,30 @@ You are hunting businesses that check **all three boxes**:
 Open **Staff Portal → Pipeline → New lead** (Tonight's targets). Fill in:
 
 - Business name, city, industry
-- Tick the three boxes **honestly** — a lead that fails a box is a wasted call
-- One line of notes: "22 years in, Facebook page only, owner's son runs it"
+- Record the three screening fields only when supported; label estimates and
+  unverified items in the notes rather than turning them into facts
+- Include the source and date, e.g. "Business directory lists 2004; checked
+  2026-10-03; current site not found in the directories checked"
 
-**Got a wall of notes on one business?** Don't fill the boxes by hand — paste
-everything into the **Research ingest** window at the top of the page and hit
-**Plug it in**. It reads the intel and fills the card for you (name, city,
-industry, owner, phone, notes), and it ticks the three boxes when your notes
-say so ("22 years in" → 5+ years, "Facebook page only" → little/no web).
-Every box stays editable — wrong is worse than plain.
+**Got a wall of notes on one business?** Paste your notes into **Research ingest**
+and review its suggested fields before saving. It parses text you provide; it
+is not a browser, source checker, or independent research service. It may infer
+incorrectly. Verify names, contact details, ownership, years in business, and
+web-presence claims against your cited sources; keep uncertainty visible.
 
 The portal gives the lead a **code** (like `FM-8Q2T`). That code follows the lead
 from research to build to call to close. Use it in everything.
 
-**Target: 6–10 qualified leads per morning.**
+**Suggested activity target: 6–10 leads per morning.** This is a planning goal,
+not a promised outcome; count only prospects actually reviewed and logged.
 
 ---
 
 ## 2. Midday block (12:00–15:00) — BUILD
 
-For your 2–3 best leads, build each one a quick finished site.
+For a suitable lead, you may prepare an unofficial concept preview. Do not
+call it a finished, live, commissioned, or customer-owned site before an agreed
+project is delivered.
 
 1. Log into Forge Mode with **your** account (the owner gave you the password;
    never share it, never use someone else's).
@@ -75,14 +81,17 @@ For your 2–3 best leads, build each one a quick finished site.
    fills the boxes, and picks the matching template for you. Then check what
    it filled:
    - **Name** and **physical address** exactly as they use it
-   - **Their own words** — lift a sentence from their Facebook page or a review
-     that answers about them ("walk in a stranger, walk out family"). That line
-     becomes the tagline.
+   - **Voice and tagline** — use a short, attributed source note and paraphrase
+     rather than copying a long review or private content. Do not imply the
+     business supplied or approved the generated tagline.
    - **The vibe** they give off in photos and reviews
-5. Hit **Forge my site**. The engine populates every page. Read it top to bottom.
-   Fix anything that isn't true about *this* business — wrong is worse than plain.
-6. Turn on **Forge Mode** for small fixes: swap a color, kill a section, change a
-   price label. Then **Download** a copy so you can show it on the call.
+5. Hit **Forge my site**. The generator creates draft copy and layout from your
+   brief; it does not verify facts. Review every name, price, hour, claim, image,
+   service and contact detail. Replace unknowns with neutral copy or remove them.
+6. Use **Forge Mode** for supported edits and **Download** an export if needed.
+   Keep a personalized preview private until the business agrees to review it.
+   An export is a file copy, not hosting, publication, client approval, or a
+   transfer of a domain.
 
 **Quality bar:** if you wouldn't be proud to say "we made this," keep editing.
 
@@ -90,56 +99,52 @@ For your 2–3 best leads, build each one a quick finished site.
 
 ## 3. Afternoon block (15:00–18:00) — CALL & CLOSE
 
-Call between 3 and 6. Never during their rush hours (you know their hours —
-you researched them).
+Use only contact channels and hours that are approved and documented; this tool does not independently verify business hours or ownership. Identify yourself, ask if it is a convenient time, and honor any do-not-contact request.
 
 ### The script
 
-> "Hey, is this {owner}? My name's {you} with Forge Mode out of Abbeville.
-> I'll keep this short — we build websites for local businesses, and I already
-> built one for {business name}. Can I text you the link? I'd rather show you
-> than describe it."
+> "Hi, I'm {you} with Forge Mode Development. Is this a convenient time? I prepared an unofficial website concept for {business name} using the notes we have. It is not a live site or an approved business profile, and the sample details may be wrong. Would you like a link to review it?"
 
-Then walk them through **their** site on the phone: their name, their address,
-their words. Let the silence work.
+Do not claim an owner, address, service, price, review, credential, or permission is verified unless you can cite an approved source. Do not present a concept preview as a website the business commissioned or approved. Ask permission before sending it, and stop if they decline.
 
-> "This is a {1/3/10}-page site, built from our {template} template, live inside
-> 24 hours. One-time price is ${price} — you own the files, no hostage fees.
-> Or it's $49 a month and you can edit anything yourself forever with Forge Mode.
-> If the price is right, we start tonight."
+> "If a one-time build is useful, I can quote the current template price for the page count you choose. We confirm the scope, add-ons, and expected timing before work begins. The export is a set of files; hosting and domain services are separate. This preview is unofficial and is not published or approved."
 
 ### When they want something the templates don't do
 
-Booking flow, a menu that changes daily, a gallery of 200 photos, a second
-location — that's a **custom build**. Custom starts at **$500 flat** and there is
-**no ceiling**; quote what the job is actually worth.
+A request outside the available templates may need a **custom build**. The
+configured custom-build minimum is **$500**; that is a floor, not a flat quote.
+Do not promise a feature, price, delivery time, or support plan before the owner
+has reviewed and approved the scope.
 
-> "What you're describing is past our templates — that's a custom build. Those
-> start at $500 and I'd quote this one at ${quote}. Same deal: you own every file,
-> and if the price is right, we start tonight."
+> "What you're describing may need a custom scope. Custom projects currently start at $500; the quote depends on the agreed requirements. We will confirm scope, price, and expected timing before work starts. Exported files are yours; hosting and domains are separate."
 
-Never quote a custom job under $500. The portal won't let you log one, and the
-owner won't honor one.
+Never quote a custom project below the $500 configured minimum. Do not imply an unapproved quote, immediate start, guaranteed completion date, or available support plan.
 
 ### Objections
 
-- **"I already have a Facebook page."** — "That's exactly why I called. A Facebook
-  page is rented land. This is yours, and it's what Google reads."
-- **"Too expensive."** — Size down. "Then let's do the 1-pager tonight and grow it
-  when it pays for itself." Use a discount code if the owner authorized one.
-  (Custom jobs don't size down below $500 — offer a template instead.)
-- **"I need to think about it."** — "Totally fair. The site I built is yours to keep
-  looking at either way. Can I call you Thursday?" — then call Thursday.
-  Do not manufacture urgency: the $50 is earned only when the customer actually signs tier 3 or tier 4 of a monthly plan.
+- **"I already have a Facebook page."** — Acknowledge it. Explain only the
+  specific, agreed benefit of an additional website; do not promise search
+  rankings, traffic, or ownership before the agreed files are delivered.
+- **"Too expensive."** — Offer a smaller page count at the current published
+  price, or let them decline. Apply a discount only if the owner authorized it.
+  Custom projects cannot be quoted below the $500 minimum.
+- **"I need to think about it."** — Give them room. Ask whether they want a
+  follow-up and when; do not assume permission to call again. The unofficial
+  concept preview is not a deliverable or a promise that it will remain online.
 
 ### Closing
 
-- Won: create their order in the portal, send the Stripe payment link, set stage **won**,
-  then **log the close** in Staff Portal → Deals & pay. Your commission is computed
-  on the spot — what you see there is what you're paid.
-- Lost: set stage **lost** with one line why. Lost data makes us smarter.
+- **Agreed project:** record the actual scope and agreed price in Staff Portal →
+  Deals & pay. The server calculates the base commission; a pending ledger entry
+  is not proof of payment or a promise of payout.
+- **Payment:** use only the payment flow the owner has verified as active. A
+  browser success page or order request is not payment proof; a signed Stripe
+  webhook is required for the Stripe order record to become paid. The owner
+  controls the ledger's paid status.
+- **Lost/declined:** record the real outcome and any no-contact request without
+  implying a sale or customer contact that did not happen.
 
-**Target: 1 close per day. Two is a great day.**
+**Suggested activity goal: one close per day.** This is a goal, not a guarantee.
 
 ---
 
@@ -147,18 +152,21 @@ owner won't honor one.
 
 ### How you get paid
 
-Every closed sale pays you **25% of the sale**. Add a **$50 monthly-plan bonus only when the customer signs tier 3 or tier 4**. The $49 plan and tier 2 do not qualify, and closing the same day does not change the pay.
+The current active rate is **25% base commission** on a recorded sale amount.
+The former $50 tier 3/4 monthly-plan bonus and its thresholds are retained only
+for planning; no tiered monthly product is currently offered, and the server
+ignores client-supplied tiers on new sales. Do not promise or count that bonus.
+Confirm any discount and commission basis with the owner before quoting.
 
-| Sale | 25% base | Tier 3/4 monthly plan | You make |
-| ---- | -------- | --------------------- | -------- |
-| $149 starter (1–2 pages) | $37.25 | — | **$37.25** |
-| $399 five-pager | $99.75 | — | **$99.75** |
-| $500 custom (the minimum) | $125 | — | **$125** |
-| $750 custom + tier 3/4 plan | $187.50 | +$50 | **$237.50** |
-| $1,200 custom + tier 3/4 plan | $300 | +$50 | **$350** |
+| Example sale amount | 25% base commission |
+| ------------------- | ------------------- |
+| $149 (1–2-page template) | $37.25 |
+| $399 (5-page template) | $99.75 |
+| $500 (custom minimum) | $125 |
+| $749 (10-page template) | $187.25 |
 
-Two things to notice: a **custom build never pays you less than $125**, and the
-**$50 is tied to the qualifying monthly plan — not the day the sale closes**.
+These examples are arithmetic illustrations, not guaranteed payouts. The
+server records the commission; the owner controls paid status and payout timing.
 
 Log every close in **Staff Portal → Deals & pay**. The portal does the math and
 the owner pays from that ledger; the owner flips each line to **paid** when the
@@ -166,32 +174,40 @@ money hits your account.
 
 ### The rest
 
-- **Discount codes** live in Staff Portal → Codes. Only the owner creates them;
-  you apply them at checkout when authorized. Your 25% is on what the customer
-  actually pays after the discount.
-- Every order goes through **Stripe** — no cash deals, no side arrangements.
-- The owner's email and phone are on every page of every site we sell.
-  If a customer reaches the owner before you, that's fine. We all eat.
+- **Discount codes** live in Staff Portal → Codes. Only the owner creates or
+  authorizes them. Verify the applicable final price before quoting.
+- Do not promise an online payment link unless the owner has confirmed the
+  checkout is configured and tested. A successful browser return is not proof
+  of payment; the signed webhook/payment record is authoritative. Membership
+  checkout is disabled by default until its fulfillment and cancellation flows
+  are complete.
+- Use only contact details the customer has approved for publication. Do not
+  insert the owner's email or phone into a generated site unless explicitly
+  requested and authorized.
 
 ---
 
 ## 5. The rules
 
 1. Never badmouth another business or another builder. We win on work.
-2. Never promise a feature the template can't do. "Within reason" is company law.
-3. The three boxes are sacred. Chains and brand-new businesses get referred out,
-   not sold to.
-4. Your login is yours. Activity is logged to your name.
-5. **Somebody answers at 3 AM.** If a customer calls you at night and you're up —
-   take the note, be kind, we start tonight.
+2. Never promise a feature the implemented template or approved custom scope
+   cannot deliver. Check the current feature list and confirm uncertain work with
+   the owner.
+3. Qualification fields are screening notes, not independent proof. Do not
+   misrepresent a business or claim it was verified by an automated scan.
+4. Your login is yours. Activity is logged to your account. Never share it.
+5. Respond only within your actual availability and approved contact process;
+   do not promise 24/7 support or an immediate start.
 
 ### 5a. Training
 
-Your first week you build a **real site for a real local business** — a
-$250+ value site, done to the same quality bar as anything we sell. That's your
-audition and your practice run in one. It is not a sale price and it's not
-commissioned; it's how you learn the Build Studio before your name is on a close.
+Training includes a requestable **public concept preview** based on a
+trainee-supplied business or project name. It is not a commissioned or production
+website, has no assigned dollar value, and does not include a domain, hosting,
+source-file handoff, or Builder-editor access. The preview may contain unverified
+example content. Completing training does not automatically promote an account;
+follow the portal's current review steps.
 
 ---
 
-*If the price is right, we'll start tonight.* — Forge Mode Incorporated
+*If the price is right, we'll start tonight.* — Forge Mode Development (slogan only; not a start-time or delivery promise)
