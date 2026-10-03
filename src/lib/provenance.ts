@@ -10,6 +10,14 @@ import type { Brief, SiteContent, Theme } from "./types";
 
 export const PROVENANCE_VERSION = "1.0.0";
 
+/** Public manifest identifier, not an authentication token. Use CSPRNG bytes to
+ * reduce accidental collisions; the manifest hashes remain non-cryptographic. */
+export function newSiteId(): string {
+  const bytes = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(bytes);
+  return `FM-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
+
 export interface ProvenanceSection {
   id: string;
   hash: string; // hash of this section's normalized content + prev hash
@@ -60,7 +68,6 @@ export interface ProvenanceManifest {
     prevHash: string;
     newHash: string;
   }>;
-  signature?: string; // optional HMAC if server secret present
 }
 
 /* ── hashing ─────────────────────────────────────────────────────── */
@@ -199,52 +206,110 @@ export function createManifest(opts: {
 
 /* ── embedding / extraction ─────────────────────────────────────── */
 
-export function embedManifestInHtml(html: string, manifest: ProvenanceManifest): string {
-  const json = JSON.stringify(manifest);
-  // Escape for HTML embedding: prevent </script> breakouts
-  const safeJson = json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
-  const tag = `<script id="forge-proof-manifest" type="application/json" data-fp-version="${manifest.version}">${safeJson}</script>`;
-  const ledgerComment = `<!-- FORGE-PROOF:${manifest.chainRoot}:${manifest.siteId}:${manifest.version} -->`;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
-  // Inject data-fp-* attributes into sections if not present (best effort via regex, no DOM dep)
-  let out = html;
+function boundedString(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.length <= max;
+}
+
+function isHash(value: unknown, min = 16): value is string {
+  return typeof value === "string" && value.length >= min && value.length <= 64 && /^[a-f0-9]+$/i.test(value);
+}
+
+/** Runtime validation matters because a manifest can come from pasted HTML. */
+export function isProvenanceManifest(value: unknown): value is ProvenanceManifest {
+  if (!isRecord(value) || !boundedString(value.version, 40) || !boundedString(value.siteId, 120) ||
+      !boundedString(value.createdAt, 80) || !isHash(value.chainRoot)) return false;
+  if (!isRecord(value.generator) || !boundedString(value.generator.engine, 120) ||
+      !boundedString(value.generator.model, 120) || !isHash(value.generator.promptHash) ||
+      !isHash(value.generator.briefHash) || !boundedString(value.generator.themeId, 120)) return false;
+  if (!isRecord(value.intent) || !boundedString(value.intent.businessName, 200) ||
+      !boundedString(value.intent.industry, 120) || !boundedString(value.intent.tagline, 500) ||
+      !boundedString(value.intent.vibe, 500) || !boundedString(value.intent.briefFingerprint, 200) ||
+      !Number.isInteger(value.intent.servicesCount) || Number(value.intent.servicesCount) < 0 || Number(value.intent.servicesCount) > 1000) return false;
+  if (!Array.isArray(value.sections) || value.sections.length > 100 || !Array.isArray(value.images) || value.images.length > 200 ||
+      !Array.isArray(value.heals) || value.heals.length > 500) return false;
+  for (const section of value.sections) {
+    if (!isRecord(section) || !boundedString(section.id, 80) || !/^[A-Za-z0-9_-]{1,80}$/.test(section.id) ||
+        !isHash(section.hash) || !isHash(section.prevHash, 8) || !isHash(section.contentHash) ||
+        !boundedString(section.contentFingerprint, 200) || !isHash(section.promptHash) ||
+        !boundedString(section.modelId, 120) || !boundedString(section.timestamp, 80) ||
+        !Number.isInteger(section.wordCount) || Number(section.wordCount) < 0 || Number(section.wordCount) > 100000) return false;
+  }
+  for (const image of value.images) {
+    if (!isRecord(image) || !boundedString(image.src, 2048) || !isHash(image.hash) ||
+        !boundedString(image.alt, 500) || !boundedString(image.license, 300) ||
+        (image.credit !== undefined && !boundedString(image.credit, 300)) || !boundedString(image.verifiedAt, 80)) return false;
+  }
+  for (const heal of value.heals) {
+    if (!isRecord(heal) || !boundedString(heal.at, 80) || !boundedString(heal.reason, 500) ||
+        (heal.sectionId !== undefined && !boundedString(heal.sectionId, 80)) || !isHash(heal.prevHash, 8) || !isHash(heal.newHash)) return false;
+  }
+  return true;
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;");
+}
+
+function ledgerToken(value: string): string {
+  return /^[A-Za-z0-9._:-]{1,120}$/.test(value) ? value : "invalid";
+}
+
+export function embedManifestInHtml(html: string, manifest: ProvenanceManifest): string {
+  if (!isProvenanceManifest(manifest) || typeof html !== "string") return html;
+  const json = JSON.stringify(manifest);
+  // A JSON script element is still parsed by the HTML tokenizer. Escape every
+  // character that could terminate it or affect HTML parsing.
+  const safeJson = json.replace(/[<>&\u2028\u2029]/g, (char) => ({
+    "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029",
+  })[char] || char);
+  const version = escapeAttribute(manifest.version);
+  const tag = `<script id="forge-proof-manifest" type="application/json" data-fp-version="${version}">${safeJson}</script>`;
+  const ledgerComment = `<!-- FORGE-PROOF:${ledgerToken(manifest.chainRoot)}:${ledgerToken(manifest.siteId)}:${ledgerToken(manifest.version)} -->`;
+
+  let out = html
+    .replace(/<script\b[^>]*id=["']forge-proof-manifest["'][^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<!--\s*FORGE-PROOF:[\s\S]*?-->/gi, "")
+    .replace(/<meta\b[^>]*name=["']forge-proof["'][^>]*>/gi, "");
+
+  // Inject bounded IDs and hex-only hashes as data attributes. Remove earlier
+  // copies first so a second embed never produces duplicate attributes.
   for (const sec of manifest.sections) {
-    const idPattern = new RegExp(`(<section[^>]*id="sec-${sec.id}"[^>]*)(>)`, "i");
-    if (idPattern.test(out)) {
-      out = out.replace(idPattern, `$1 data-fp-id="${sec.id}" data-fp-hash="${sec.hash}" data-fp-prev="${sec.prevHash}"$2`);
-    } else {
-      // fallback: inject on any section with data-fm-sec
-      const fmPattern = new RegExp(`(<section[^>]*data-fm-sec="${sec.id}"[^>]*)(>)`, "i");
-      out = out.replace(fmPattern, `$1 data-fp-id="${sec.id}" data-fp-hash="${sec.hash}"$2`);
+    const id = sec.id;
+    const idPattern = new RegExp(`(<section\\b[^>]*\\bid="sec-${id}"[^>]*)(>)`, "i");
+    const fmPattern = new RegExp(`(<section\\b[^>]*\\bdata-fm-sec="${id}"[^>]*)(>)`, "i");
+    const pattern = idPattern.test(out) ? idPattern : fmPattern;
+    if (pattern.test(out)) {
+      out = out.replace(pattern, (_match, prefix: string, close: string) => {
+        const cleanPrefix = prefix.replace(/\sdata-fp-(?:id|hash|prev)="[^"]*"/gi, "");
+        return `${cleanPrefix} data-fp-id="${id}" data-fp-hash="${sec.hash}" data-fp-prev="${sec.prevHash}"${close}`;
+      });
     }
   }
 
-  // Insert before </head> or after <head>
-  if (out.includes("</head>")) {
-    out = out.replace("</head>", `${tag}\n${ledgerComment}\n</head>`);
-  } else if (out.includes("<body>")) {
-    out = out.replace("<body>", `<body>\n${tag}\n${ledgerComment}\n`);
-  } else {
-    out = tag + "\n" + ledgerComment + "\n" + out;
-  }
+  if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `${tag}\n${ledgerComment}\n</head>`);
+  else if (/<body(?:\s[^>]*)?>/i.test(out)) out = out.replace(/<body(?:\s[^>]*)?>/i, (body) => `${body}\n${tag}\n${ledgerComment}\n`);
+  else out = `${tag}\n${ledgerComment}\n${out}`;
 
-  // Also inject meta provenance
-  const meta = `<meta name="forge-proof" content="${manifest.siteId}:${manifest.chainRoot}" />`;
-  if (out.includes("</head>")) {
-    out = out.replace("</head>", `${meta}\n</head>`);
-  }
-
+  const meta = `<meta name="forge-proof" content="${escapeAttribute(`${ledgerToken(manifest.siteId)}:${ledgerToken(manifest.chainRoot)}`)}" />`;
+  if (/<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `${meta}\n</head>`);
   return out;
 }
 
 export function extractManifest(html: string): ProvenanceManifest | null {
   try {
-    const m = html.match(/<script[^>]*id="forge-proof-manifest"[^>]*>([\s\S]*?)<\/script>/i);
-    if (!m) return null;
-    let raw = m[1].trim();
-    // Unescape unicode escapes
-    raw = raw.replace(/\\u003c/g, "<").replace(/\\u003e/g, ">");
-    return JSON.parse(raw) as ProvenanceManifest;
+    if (typeof html !== "string" || html.length > 2_000_000) return null;
+    const m = html.match(/<script\b[^>]*id=["']forge-proof-manifest["'][^>]*>([\s\S]*?)<\/script>/i);
+    if (!m || m[1].length > 300_000) return null;
+    const raw = m[1].trim()
+      .replace(/\\u003c/gi, "<")
+      .replace(/\\u003e/gi, ">")
+      .replace(/\\u0026/gi, "&");
+    const parsed: unknown = JSON.parse(raw);
+    return isProvenanceManifest(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -260,20 +325,29 @@ export interface VerifyResult {
 }
 
 export function verifyManifest(html: string, manifest?: ProvenanceManifest | null): VerifyResult {
-  const man = manifest || extractManifest(html);
-  if (!man) {
+  const candidate: unknown = manifest || extractManifest(html);
+  if (!candidate) {
     return { valid: false, chainValid: false, sectionsValid: 0, sectionsTotal: 0, errors: ["No provenance manifest found"], manifest: null };
   }
-
+  if (!isProvenanceManifest(candidate)) {
+    return { valid: false, chainValid: false, sectionsValid: 0, sectionsTotal: 0, errors: ["Malformed provenance manifest"], manifest: null };
+  }
+  const man = candidate;
   const errors: string[] = [];
   let chainValid = true;
   let sectionsValid = 0;
 
-  // Verify chain linkage
+  if (man.sections.length === 0) {
+    errors.push("Provenance manifest has no sections");
+    chainValid = false;
+  } else if (man.chainRoot !== man.sections[0].hash) {
+    errors.push("Manifest root does not match the first section");
+    chainValid = false;
+  }
+
   for (let i = 0; i < man.sections.length; i++) {
     const sec = man.sections[i];
     if (i === 0) {
-      // first prev should be hash of siteId+createdAt (we can't fully verify without siteId, but check format)
       if (!sec.prevHash || sec.prevHash.length < 8) {
         errors.push(`Section ${sec.id} has invalid prevHash`);
         chainValid = false;
@@ -281,31 +355,15 @@ export function verifyManifest(html: string, manifest?: ProvenanceManifest | nul
     } else {
       const prevSec = man.sections[i - 1];
       if (sec.prevHash !== prevSec.hash) {
-        errors.push(`Chain broken at ${sec.id}: expected prev ${prevSec.hash.slice(0, 8)} got ${sec.prevHash.slice(0, 8)}`);
+        errors.push(`Chain broken at ${sec.id}`);
         chainValid = false;
-      } else {
-        sectionsValid++;
-      }
+      } else sectionsValid++;
     }
-
-    // Verify content hash format
-    if (!sec.contentHash || sec.hash.length < 16) {
-      errors.push(`Section ${sec.id} has invalid hash`);
-    }
-  }
-
-  // Check if HTML actually contains the data-fp attributes matching manifest
-  for (const sec of man.sections) {
     const attrPattern = new RegExp(`data-fp-id="${sec.id}"[^>]*data-fp-hash="${sec.hash}"`, "i");
-    if (!attrPattern.test(html)) {
-      // Not fatal - could be edited outside Forge, but note it
-      errors.push(`Section ${sec.id} hash not found in DOM (possible external edit)`);
-    }
+    if (!attrPattern.test(html)) errors.push(`Section ${sec.id} hash not found in DOM (possible external edit)`);
   }
 
-  // If chain valid and no critical errors, count as valid
-  const valid = chainValid && errors.filter((e) => e.includes("Chain broken")).length === 0;
-
+  const valid = chainValid;
   return {
     valid,
     chainValid,

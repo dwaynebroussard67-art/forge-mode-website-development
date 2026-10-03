@@ -13,8 +13,15 @@
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
     "journey": "node scripts/customer-journey.mjs",
+    "security:render": "node scripts/render-security.mjs",
     "audit:variety": "node scripts/auditVariety.mjs --strict",
-    "preview:variety": "node scripts/previewVariety.mjs --serve"
+    "preview:variety": "node scripts/previewVariety.mjs --serve",
+    "audit:pricing": "node scripts/audit-pricing.mjs",
+    "test:api-security": "node scripts/api-security.mjs",
+    "test:api-stripe-webhook": "node scripts/api-stripe-webhook.mjs",
+    "test:api-production": "node scripts/api-production-guards.mjs",
+    "test:api-host": "node scripts/api-host-security.mjs",
+    "account:owner": "node scripts/owner-account.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
@@ -35,7 +42,6 @@
     "jsdom": "^30.0.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
-    "vite": "7.3.2",
-    "vite-plugin-singlefile": "2.3.0"
+    "vite": "7.3.6"
   }
 }

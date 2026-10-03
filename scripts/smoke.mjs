@@ -192,6 +192,7 @@ for (const [route, marker] of [
   ["/templates", "template"],
   ["/pricing", "pricing"],
   ["/about", "about"],
+  ["/keep-the-lights-on", "no fundraiser is connected"],
   ["/playbook", "playbook"],
   ["/nope-not-a-page", "404"],
 ]) {
@@ -260,11 +261,12 @@ async function runGeneratedSite(url, wantMulti) {
 const multi = await runGeneratedSite("/builder?pages=5&sample=Smoke%20Test%20Barber%20Co", true);
 check("5-page site renders in the preview", multi.ok && multi.html.length > 2000, `${multi.html.length} chars`);
 check("5-page site has one nav link per page", /data-nav="services"/.test(multi.html) && /data-nav="contact"/.test(multi.html));
+const visibleAfterServicesClick = multi.after.filter(([, hidden]) => !hidden);
 check(
-  "5-page nav click switches the visible page",
-  multi.after.length > 0 &&
-    multi.after.find(([id, hidden]) => id === "services")?.[1] === false &&
-    multi.after.find(([id, hidden]) => id === "home")?.[1] === true,
+  "5-page nav click switches to the selected page",
+  multi.hadLink &&
+    multi.after.find(([id]) => id === "services")?.[1] === false &&
+    visibleAfterServicesClick.length === 1,
   JSON.stringify(multi.after)
 );
 const one = await runGeneratedSite("/builder?pages=1&sample=Smoke%20Test%20Barber%20Co", false);
@@ -286,15 +288,19 @@ await settle(400);
 const user = fieldByLabel("username");
 const pass = doc().querySelector('input[type="password"]');
 check("login form renders", !!user && !!pass, `inputs=${all("input").length}`);
-if (user && pass) {
-  await type(user, "owner");
-  await type(pass, "start-tonight");
+const smokeUser = process.env.FM_SMOKE_USERNAME || "";
+const smokePassword = process.env.FM_SMOKE_PASSWORD || "";
+if (user && pass && smokeUser && smokePassword) {
+  await type(user, smokeUser);
+  await type(pass, smokePassword);
   const signIn = byText("form button", "enter");
   check("Enter button exists", !!signIn);
   await click(signIn);
   await settle(1500);
   const greeted = text().includes("Morning,");
-  check("owner login gets past the door", greeted, text().slice(0, 140));
+  check("configured smoke account gets past the door", greeted, text().slice(0, 140));
+} else {
+  process.stdout.write("  Successful sign-in check skipped; set FM_SMOKE_USERNAME and FM_SMOKE_PASSWORD locally to enable it.\n");
 }
 
 process.stdout.write("\napi\n");

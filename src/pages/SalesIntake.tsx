@@ -9,7 +9,8 @@ type VerifyState =
   | { status: "idle" }
   | { status: "verifying" }
   | { status: "invalid"; code: string }
-  | { status: "valid"; code: string; name: string; email: string; createdAt: string; offline?: boolean };
+  | { status: "unavailable"; code: string }
+  | { status: "valid"; code: string; name: string; createdAt: string; offline?: boolean };
 
 function normalizeCode(v: string) {
   return String(v || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -45,8 +46,7 @@ export default function SalesIntake() {
   }
 
   const effectiveCode = useMemo(() => {
-    if (state.status === "valid") return state.code;
-    if (state.status === "invalid") return state.code;
+    if (state.status === "valid" || state.status === "invalid" || state.status === "unavailable") return state.code;
     return urlCode || normalizeCode(input);
   }, [state, urlCode, input]);
 
@@ -57,7 +57,7 @@ export default function SalesIntake() {
     const res = await verifyApplication(code);
     if ((res as any).valid) {
       const r = res as Extract<typeof res, { valid: true }>;
-      setState({ status: "valid", code: r.code, name: r.application.name, email: r.application.email, createdAt: r.application.createdAt, offline: !!(r as any).offline });
+      setState({ status: "valid", code: r.code, name: r.application.name, createdAt: r.application.createdAt, offline: !!(r as any).offline });
       // fetch manifest and record access
       try {
         const m = await fetchTrainingManifest(r.code);
@@ -72,11 +72,11 @@ export default function SalesIntake() {
         n.set("code", r.code);
         return n;
       }, { replace: true });
-    } else if ((res as any).ok && (res as any).valid === false) {
+    } else if (res.ok && res.valid === false) {
       setState({ status: "invalid", code: normalizeCode(code) });
       setManifest(null);
     } else {
-      setState({ status: "invalid", code: normalizeCode(code) });
+      setState({ status: "unavailable", code: normalizeCode(code) });
       setManifest(null);
     }
   }
@@ -110,7 +110,7 @@ export default function SalesIntake() {
       // Build a ZIP client-side with JSZip so the download works even offline
       const JSZip = (await import("jszip")).default;
       const zip = new JSZip();
-      zip.file("README.txt", `FORGE MODE — SALES TRAINING BUNDLE\nStamp: ${state.code}\nName: ${state.name}\n\nThis bundle was unlocked by your application stamp. Keep your code private.\n\nCONTENTS:\n- Forge-Mode-Sales-Training-Guide.pdf      (full 6-module guide)\n- Sales-Scripts-Cheatsheet.pdf              (one-page call script)\n- Daily-Checklist.pdf                       (print & check daily)\n\nIf PDFs fail to download individually, this ZIP is the canonical copy.\nOpen the guide first, then tape the cheatsheet to your wall.\n\nIf the price is right, we'll start tonight.\n— Forge Mode, Abbeville, LA | ${SITE.phone}\n`);
+      zip.file("README.txt", `FORGE MODE — SALES TRAINING BUNDLE\nStamp: ${state.code}\nName: ${state.name}\n\nThis bundle was unlocked by your application stamp. Keep your code private.\n\nCONTENTS:\n- Forge-Mode-Sales-Training-Guide.pdf      (full 6-module guide)\n- Sales-Scripts-Cheatsheet.pdf              (two-page call reference)\n- Daily-Checklist.pdf                       (print & check daily)\n\nIf PDFs fail to download individually, this ZIP is the canonical copy.\nOpen the guide first, then tape the cheatsheet to your wall.\n\nScope, price, and timing are confirmed individually; the slogan is not a delivery guarantee.\n— Forge Mode Development, Abbeville, LA | ${SITE.phone}\n`);
       // Fetch the three PDFs as blobs and add them if fetch succeeds
       const urls = [
         "/training/Forge-Mode-Sales-Training-Guide.pdf",
@@ -146,7 +146,7 @@ export default function SalesIntake() {
     }, href);
   }
 
-  const demoCode = "FM-APP-DEMO01";
+  const demoCode = import.meta.env.DEV ? "FM-APP-DEMO01" : "";
 
   return (
     <div className="min-h-screen bg-paper">
@@ -157,8 +157,10 @@ export default function SalesIntake() {
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-2xl">
               <p className={state.status === "valid" ? "mlabel on-dark flex items-center gap-2" : "mlabel ember flex items-center gap-2"}>
-                <KeyRound size={12} /> {state.status === "valid" ? "Intake unlocked — private training" : "Sales intake — key required"}
-                {state.status === "valid" && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-go/20 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-go border border-go/30"><BadgeCheck size={10} /> Stamp verified</span>}
+                <KeyRound size={12} /> {state.status === "valid" ? "Sales intake — stamp accepted" : "Sales intake — key required"}
+                {state.status === "valid" && <span className={`ml-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest border ${state.offline ? "bg-amber-200/20 text-amber-200 border-amber-200/30" : "bg-go/20 text-go border-go/30"}`}>
+                  {state.offline ? "Development demo" : <><BadgeCheck size={10} /> Server verified</>}
+                </span>}
               </p>
               <h1 className={state.status === "valid" ? "font-display mt-3 text-3xl font-extrabold tracking-tight md:text-4xl" : "font-display mt-3 text-3xl font-extrabold tracking-tight text-ink md:text-4xl"}>
                 {state.status === "valid" ? (
@@ -169,9 +171,9 @@ export default function SalesIntake() {
               </h1>
               <p className={state.status === "valid" ? "mt-3 text-sm leading-relaxed text-white/75" : "mt-3 text-sm leading-relaxed text-muted"}>
                 {state.status === "valid" ? (
-                  <>Your application stamp <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">{state.code}</code> was cut for you on {new Date(state.createdAt).toLocaleDateString()}. This training is yours — keep the code private. If the price is right, we start tonight.</>
+                  <>Your application stamp <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">{state.code}</code> was cut for you on {new Date(state.createdAt).toLocaleDateString()}. This training is yours — keep the code private. Scope, price, and expected timing are confirmed project by project.</>
                 ) : (
-                  <>Every application on <strong className="text-ink">forge-mode-jobs</strong> gets a stamp like <code className="rounded bg-ink px-1.5 py-0.5 font-mono text-white">FM-APP-XXXXXX</code>. That stamp is the only key that opens this intake. No key, no download — it lines partners up by application time.</>
+                  <>Every application on <strong className="text-ink">forge-mode-jobs</strong> receives a server-issued stamp like <code className="rounded bg-ink px-1.5 py-0.5 font-mono text-white">FM-APP-…</code>. The application server verifies it before opening this intake. Keep the stamp private; it also links your place in the queue.</>
                 )}
               </p>
             </div>
@@ -184,7 +186,7 @@ export default function SalesIntake() {
                   <li>Final button → this intake with <code className="font-mono">?code=FM-APP-...</code></li>
                   <li>Key verified → training bundle downloads</li>
                 </ol>
-                <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted">Demo key: {demoCode}</p>
+                {demoCode && <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-muted">Local demo key: {demoCode}</p>}
               </div>
             )}
           </div>
@@ -200,7 +202,7 @@ export default function SalesIntake() {
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink text-white"><Lock size={16} /></span>
                 <div>
                   <h2 className="font-display text-lg font-bold">Enter your application stamp</h2>
-                  <p className="text-xs text-muted">Found in your email and on the Thanks page — looks like <code className="font-mono">FM-APP-A3K9Q2</code></p>
+                  <p className="text-xs text-muted">Found in your email and on the Thanks page — looks like <code className="font-mono">FM-APP-…</code></p>
                 </div>
               </div>
 
@@ -217,7 +219,7 @@ export default function SalesIntake() {
                     <input
                       value={input}
                       onChange={(e) => setInput(e.target.value.toUpperCase())}
-                      placeholder="FM-APP-XXXXXX"
+                      placeholder="FM-APP-…"
                       className="fm-input font-mono uppercase tracking-widest"
                       autoComplete="off"
                       autoCorrect="off"
@@ -232,7 +234,15 @@ export default function SalesIntake() {
                   <p className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
                     <span>
-                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait 10 seconds and try again — the jobs site may still be minting it. Need help? Text {SITE.phone}.
+                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait a moment and try again. Need help? Text {SITE.phone}.
+                    </span>
+                  </p>
+                )}
+                {state.status === "unavailable" && (
+                  <p role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <span>
+                      <strong>We couldn’t verify your stamp just now.</strong> It hasn’t been rejected. The application server is unavailable or busy; try again in a moment, or call/text {SITE.phone} for help.
                     </span>
                   </p>
                 )}
@@ -240,14 +250,16 @@ export default function SalesIntake() {
                   <p className="mt-3 text-xs text-muted">Tip: if you came from <strong>forge-mode-jobs</strong>, your key should already be in the URL. If not, paste it from your confirmation email.</p>
                 )}
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-muted">Testing?</span>
-                  <button
-                    type="button"
-                    onClick={() => { setInput(demoCode); void doVerify(demoCode); }}
-                    className="rounded-full border border-ink bg-ink px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-white hover:bg-ink/90"
-                  >
-                    Use demo key {demoCode}
-                  </button>
+                  {demoCode && <>
+                    <span className="text-muted">Local testing:</span>
+                    <button
+                      type="button"
+                      onClick={() => { setInput(demoCode); void doVerify(demoCode); }}
+                      className="rounded-full border border-ink bg-ink px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-white hover:bg-ink/90"
+                    >
+                      Use demo key {demoCode}
+                    </button>
+                  </>}
                   <a href="https://github.com/dwaynebroussard67-art/forge-mode-jobs" target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-widest text-muted hover:text-ink">
                     Jobs repo <ExternalLink size={10} />
                   </a>
@@ -258,7 +270,7 @@ export default function SalesIntake() {
                 <p className="font-display text-xs font-bold uppercase tracking-widest text-muted flex items-center gap-2"><Sparkles size={12} className="text-ember" /> What unlocks when the key is right</p>
                 <div className="grid gap-2 text-sm">
                   <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Sales Training Program</strong> — 6 modules, 7 pages, the exact system: research → build → call & close, commission math, Sentinel.</span></p>
-                  <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Call Scripts & Objection Cheatsheet</strong> — one page to keep open on every call.</span></p>
+                  <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Call Scripts & Objection Cheatsheet</strong> — a two-page reference for every call.</span></p>
                   <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-go" /> <span><strong>Daily Checklist & Pipeline Sheet</strong> — print it, check boxes with a pen.</span></p>
                 </div>
               </div>
@@ -275,7 +287,7 @@ export default function SalesIntake() {
                 <p className="mlabel on-dark">Partner walkthrough — forge-mode-jobs</p>
                 <h3 className="font-display mt-3 text-xl font-bold">The path that brings partners here</h3>
                 <ol className="mt-4 space-y-3 text-sm text-white/80">
-                  <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">1</span><span><strong className="text-white">Application</strong> — 2 minutes. Name, email, experience, why you want it. Submit mints <code className="font-mono text-white/90">FM-APP-XXXXXX</code>.</span></li>
+                  <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">1</span><span><strong className="text-white">Application</strong> — 2 minutes. Name, email, experience, why you want it. Submit mints <code className="font-mono text-white/90">FM-APP-…</code>.</span></li>
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold text-white">2</span><span><strong className="text-white">Thanks → “You’re in the queue”</strong> — what Forge Mode actually is and what a day looks like.</span></li>
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold text-white">3</span><span><strong className="text-white">“Who you’re partnering with”</strong> — belief, heart & soul, where we started. The human behind the shop.</span></li>
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">4</span><span><strong className="text-white">This intake</strong> — button appends <code className="font-mono text-white/90">?code=FM-APP-...</code> and lands here. Key verified → training.</span></li>
@@ -304,11 +316,11 @@ export default function SalesIntake() {
               <div className="border-b border-line bg-paper-2/60 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="mlabel ember flex items-center gap-2"><Download size={12} /> Sales Training — stamp {state.code}</p>
-                  <h2 className="font-display mt-1 text-xl font-bold">Your private training bundle</h2>
+                  <h2 className="font-display mt-1 text-xl font-bold">Your sales training bundle</h2>
                   <p className="mt-1 text-xs text-muted">
                     {state.offline
-                      ? <>Stamp format verified for this browser — keep this link private. Re-entering with the same key works forever.</>
-                      : <>Verified for {state.email} — keep this link private. Re-entering with the same key works forever.</>}
+                      ? <>Development demo only — this code was not verified by the application server.</>
+                      : <>Application stamp verified for {state.name}. Keep the code private so someone else can’t use the intake link.</>}
                   </p>
                 </div>
                 <button onClick={downloadBundle} disabled={downloading === "bundle"} className="btn-ember shrink-0">
@@ -336,7 +348,7 @@ export default function SalesIntake() {
                   {
                     title: "Sales Training Guide",
                     subtitle: "6 modules · 7 pages · the system",
-                    desc: "Who you're partnering with, pricing & pay math ($500 min / 25% / $50), research → build → call & close, codes, Sentinel, next 48 hours.",
+                    desc: "Who you're partnering with, current pricing and 25% base commission, source checks, concept review, permission-based outreach, codes, Sentinel, and next steps.",
                     href: "/training/Forge-Mode-Sales-Training-Guide.pdf",
                     meta: "PDF · ~15 KB · prints cleanly",
                     popular: true,
@@ -346,7 +358,7 @@ export default function SalesIntake() {
                     subtitle: "One page for every call",
                     desc: "Opener (30s), walkthrough (60s), price ladder, 6 objections word-for-word, Won vs Lost close.",
                     href: "/training/Sales-Scripts-Cheatsheet.pdf",
-                    meta: "PDF · 1 page · tape to wall",
+                    meta: "PDF · 2 pages · call reference",
                     popular: false,
                   },
                   {
@@ -407,7 +419,7 @@ export default function SalesIntake() {
                 <div className="mt-4 space-y-3">
                   {[
                     { n: "01", t: "Who you're partnering with", d: "Belief, heart & soul, why we concentrate on what's good — the partnering walkthrough on the jobs site is the video version of this." },
-                    { n: "02", t: "Business model in one page", d: "Templates $149-$749 by pages, custom $500 min no cap, 25% + $50 only for tier 3/4 monthly plans, Sentinel $29/$79/$199. Price is the only paywall." },
+                    { n: "02", t: "Business model in one page", d: "Template pricing runs $149–$749 by page count. Custom builds start at $500 after owner approval. New sales earn 25% base commission; the former tiered-plan bonus is inactive. Membership checkout and paid Sentinel plans are not available." },
                     { n: "03", t: "Morning: Research", d: "The 3 boxes — privately owned, 5+ years, weak web presence. Where to hunt, how to log FM-XXXX codes." },
                     { n: "04", t: "Midday: Build", d: "Build Studio: pick template, fill brief in their words, Forge, download to show on the call. Quality bar: would you sign it?" },
                     { n: "05", t: "Afternoon: Call & Close", d: "30-second opener, silence, price ladder, 6 objections, Won vs Lost logging." },
@@ -442,7 +454,7 @@ export default function SalesIntake() {
 
                 <div className="rounded-2xl border border-ember/30 bg-ember/5 p-5">
                   <p className="font-display text-sm font-bold flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> The price — so you’re never unsure</p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink/70">Starter 1-2 pages flat $149. 5 pages $399. 10 pages $749. Custom builds $500 minimum, no cap. Your cut is 25% every sale; add $50 only when the customer signs tier 3 or tier 4 of a monthly plan. The $49 plan and tier 2 do not qualify. Membership $49/mo includes Sentinel Watch. What you see on /pricing is what the server enforces — numbers live in <code className="font-mono">pricing.json</code>.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-ink/70">Starter 1–2 pages: $149; 5 pages: $399; 10 pages: $749. Custom builds start at $500; the owner approves scope and quote. New sales earn 25% base commission on the recorded sale amount ($125 on a $500 sale). The former $50 tier-3/4 monthly-plan bonus is inactive for new sales. Forge Membership has a $49/month reference price, but recurring checkout is paused; do not offer it until verified. Paid Sentinel tiers are proposed only. Current pricing is in <code className="font-mono">pricing.json</code>.</p>
                   <Link to="/pricing" className="btn-ghost mt-3 w-full justify-center !py-2 !text-xs">See full pricing <ArrowRight size={12} /></Link>
                 </div>
 
@@ -471,7 +483,7 @@ export default function SalesIntake() {
 
             <div className="rounded-2xl border border-dashed border-ember/40 bg-ember/5 px-6 py-5 text-center">
               <p className="font-display text-sm font-bold text-ink">Questions? Need your key re-sent?</p>
-              <p className="mt-1 text-xs text-muted">Call or text {SITE.phone} — if we miss, we check messages often. If the price is right, we start tonight. And Sentinel watches it after.</p>
+              <p className="mt-1 text-xs text-muted">Call or text {SITE.phone}; if we miss you, leave a message and we will follow up when available. Scope, price, and project timing are confirmed individually. Sentinel offers a free manual audit preview; scheduled monitoring is not live.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs"><Phone size={12} /> {SITE.phone}</a>
                 <a href={`mailto:${SITE.email}`} className="btn-ghost !py-2 !text-xs"><Mail size={12} /> {SITE.email}</a>
@@ -489,7 +501,7 @@ export default function SalesIntake() {
             <p className="font-mono text-[11px] uppercase tracking-widest text-muted">Pricing truth — single source</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               All numbers are enforced in <code className="font-mono">src/config/pricing.json</code> and read by both the site and the API server. Change there, change everywhere.
-              Custom minimum <strong className="text-ink">$500</strong>, commission <strong className="text-ink">25%</strong> ($125 minimum on a custom), plus a <strong className="text-ink">$50</strong> bonus only for tier 3 or tier 4 monthly plans. The $49 plan and tier 2 do not qualify. Template pages 1–2: <strong className="text-ink">$149</strong> starter flat, 10 pages <strong className="text-ink">$749</strong>, membership <strong className="text-ink">$49/mo</strong>. If a number here disagrees with pricing.json, pricing.json wins.
+              Custom minimum: <strong className="text-ink">$500</strong>; owner-approved scope and quote required. New sales earn <strong className="text-ink">25% base commission</strong> ($125 on a $500 sale); the former $50 tiered monthly bonus is inactive. Membership is listed at <strong className="text-ink">$49/month</strong> as a reference price, but recurring checkout is paused until payment, fulfillment, renewal, and cancellation handling are verified. Template prices run from <strong className="text-ink">$149</strong> for 1–2 pages to <strong className="text-ink">$749</strong> for 10 pages. If a number here disagrees with pricing.json, pricing.json wins.
             </p>
           </div>
         </section>

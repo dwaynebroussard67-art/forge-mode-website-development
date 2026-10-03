@@ -841,3 +841,87 @@ export function generateContent(theme: Theme, brief: Brief): SiteContent {
     vibe: vibe || theme.mood,
   };
 }
+
+/**
+ * Treat local-model JSON as untrusted input. Keep the renderer's collection
+ * and string invariants intact, bound the amount of content we accept, and
+ * use the deterministic engine's output whenever the model omits a field.
+ */
+export function normalizeGeneratedContent(candidate: unknown, fallback: SiteContent): SiteContent {
+  const source = candidate && typeof candidate === "object" && !Array.isArray(candidate)
+    ? candidate as Record<string, unknown>
+    : {};
+
+  const text = (value: unknown, defaultValue: string, limit = 1200): string => {
+    if (typeof value !== "string") return defaultValue;
+    const clean = value.trim().slice(0, limit);
+    return clean || defaultValue;
+  };
+  const record = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === "object" && !Array.isArray(value);
+  const rows = <T>(
+    value: unknown,
+    defaults: T[],
+    limit: number,
+    map: (row: Record<string, unknown>, index: number) => T | null,
+  ): T[] => {
+    if (!Array.isArray(value) || value.length === 0) return defaults;
+    const valid = value.slice(0, limit).flatMap((item, index) => {
+      if (!record(item)) return [];
+      const result = map(item, index);
+      return result === null ? [] : [result];
+    });
+    return valid.length ? valid : defaults;
+  };
+
+  return {
+    businessName: text(source.businessName, fallback.businessName, 160),
+    industry: text(source.industry, fallback.industry, 100),
+    tagline: text(source.tagline, fallback.tagline, 500),
+    intro: text(source.intro, fallback.intro, 3000),
+    about: text(source.about, fallback.about, 5000),
+    address: text(source.address, fallback.address, 300),
+    phone: text(source.phone, fallback.phone, 80),
+    email: text(source.email, fallback.email, 200),
+    vibe: text(source.vibe, fallback.vibe, 500),
+    hours: rows(source.hours, fallback.hours, 14, (row, i) => ({
+      days: text(row.days, fallback.hours[i]?.days || "Hours", 80),
+      time: text(row.time, fallback.hours[i]?.time || "Call for hours", 80),
+    })),
+    services: rows(source.services, fallback.services, 20, (row, i) => ({
+      name: text(row.name, fallback.services[i]?.name || "Service", 120),
+      desc: text(row.desc, fallback.services[i]?.desc || "Call for details.", 800),
+      price: typeof row.price === "string" ? row.price.trim().slice(0, 80) || undefined : fallback.services[i]?.price,
+    })),
+    gallery: rows(source.gallery, fallback.gallery, 20, (row, i) => ({
+      src: text(row.src, fallback.gallery[i]?.src || "/images/brand-studio.jpg", 2048),
+      caption: text(row.caption, fallback.gallery[i]?.caption || "Photo", 200),
+    })),
+    testimonials: rows(source.testimonials, fallback.testimonials, 12, (row, i) => {
+      const rawStars = Number(row.stars);
+      return {
+        name: text(row.name, fallback.testimonials[i]?.name || "Customer", 120),
+        text: text(row.text, fallback.testimonials[i]?.text || "A kind word from a customer.", 1000),
+        stars: Number.isFinite(rawStars) ? Math.max(1, Math.min(5, Math.round(rawStars))) : (fallback.testimonials[i]?.stars || 5),
+      };
+    }),
+    faqs: rows(source.faqs, fallback.faqs, 20, (row, i) => ({
+      q: text(row.q, fallback.faqs[i]?.q || "Have a question?", 240),
+      a: text(row.a, fallback.faqs[i]?.a || "Call us and we will be glad to help.", 1200),
+    })),
+    specials: rows(source.specials, fallback.specials, 20, (row, i) => ({
+      title: text(row.title, fallback.specials[i]?.title || "Ask about this month's special", 160),
+      desc: text(row.desc, fallback.specials[i]?.desc || "Call for details.", 800),
+      price: typeof row.price === "string" ? row.price.trim().slice(0, 80) || undefined : fallback.specials[i]?.price,
+    })),
+    team: rows(source.team, fallback.team, 20, (row, i) => ({
+      name: text(row.name, fallback.team[i]?.name || "Our team", 120),
+      role: text(row.role, fallback.team[i]?.role || "Here to help", 160),
+    })),
+    news: rows(source.news, fallback.news, 20, (row, i) => ({
+      title: text(row.title, fallback.news[i]?.title || "A note from the team", 200),
+      date: text(row.date, fallback.news[i]?.date || "Latest", 80),
+      excerpt: text(row.excerpt, fallback.news[i]?.excerpt || "More news soon.", 1000),
+    })),
+  };
+}

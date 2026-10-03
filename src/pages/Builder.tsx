@@ -9,19 +9,25 @@ import FeatureCloset from "../components/FeatureCloset";
 import { DEFAULT_FEATURES, FEATURE_CLOSET, featureIncludedIn, featurePrice } from "../data/featureCloset";
 import { INTEL_FIELD_LABELS, detectIndustryKey, parseIntel, templateIdFromIntel, type IntelResult } from "../lib/intel";
 import { downloadText, downloadZip } from "../lib/exporter";
-import { buildManualContent, generateContent } from "../lib/contentEngine";
+import { buildManualContent, generateContent, normalizeGeneratedContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
-import { apiUrl, health, saveOrder, validateCode } from "../lib/store";
+import { apiUrl, health, validateCode } from "../lib/store";
 import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, industryList, templates } from "../data/templates";
 import { blankManualBrief, type Brief, type FeaturePick, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
 import { cn } from "../utils/cn";
-import { createManifest, embedManifestInHtml, type ProvenanceManifest } from "../lib/provenance";
+import { createManifest, embedManifestInHtml, newSiteId, type ProvenanceManifest } from "../lib/provenance";
 import { runAudit, type AuditReport } from "../lib/sentinel";
 
 interface Sel {
   tag: string;
   text: string;
+}
+
+function newSecureOrderId(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return `FM-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 }
 
 export default function Builder() {
@@ -81,6 +87,8 @@ export default function Builder() {
     }
     setMode(next);
     setContent(null);
+    setFactsReviewed(false);
+    setHasPreviewEdits(false);
     setEngine("");
     setSel(null);
     setManifest(null);
@@ -218,11 +226,14 @@ export default function Builder() {
 
   /** Manual fill: typed words drop straight into the template. No AI. */
   function applyManual() {
-    const result = buildManualContent(theme, manual);    const eng = "typed-by-you · no-AI";
+    const result = buildManualContent(theme, manual);
+    const eng = "typed-by-you · no-AI";
     setContent(result);
+    setFactsReviewed(false);
+    setHasPreviewEdits(false);
     setEngine(eng);
     setSel(null);
-    const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const siteId = newSiteId();
     const briefFromManual: Brief = {
       businessName: manual.businessName,
       address: manual.address,
@@ -243,6 +254,8 @@ export default function Builder() {
   }
 
   const [content, setContent] = useState<SiteContent | null>(null);
+  const [factsReviewed, setFactsReviewed] = useState(false);
+  const [hasPreviewEdits, setHasPreviewEdits] = useState(false);
   const [engine, setEngine] = useState<string>("");
   const [generating, setGenerating] = useState(false);
   const [manifest, setManifest] = useState<ProvenanceManifest | null>(null);
@@ -264,7 +277,7 @@ export default function Builder() {
       const raw = window.localStorage.getItem("fm_feature_set");
       if (!raw) return DEFAULT_FEATURES;
       const saved = JSON.parse(raw) as unknown;
-      const known = new Set(FEATURE_CLOSET.map((f) => f.id));
+      const known = new Set(FEATURE_CLOSET.filter((f) => featurePrice(f).orderable).map((f) => f.id));
       const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string" && known.has(id)) : [];
       return ids.length ? ids : DEFAULT_FEATURES;
     } catch {
@@ -279,7 +292,7 @@ export default function Builder() {
   const featurePicks: FeaturePick[] = useMemo(
     () => selectedFeatures
       .map((id) => FEATURE_CLOSET.find((f) => f.id === id))
-      .filter((f): f is (typeof FEATURE_CLOSET)[number] => !!f)
+      .filter((f): f is (typeof FEATURE_CLOSET)[number] => !!f && featurePrice(f).orderable)
       .map((f) => ({ id: f.id, name: f.name, price: featurePrice(f).price, includedIn: featureIncludedIn(f) })),
     [selectedFeatures]
   );
@@ -291,8 +304,11 @@ export default function Builder() {
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [campaign, setCampaign] = useState("website-launch");
   const [stripeLive, setStripeLive] = useState<boolean | null>(null);
+  const [membershipAvailable, setMembershipAvailable] = useState(false);
   const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
   const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [portalOrderId, setPortalOrderId] = useState("");
   const [code, setCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [codeMsg, setCodeMsg] = useState("");
@@ -302,10 +318,11 @@ export default function Builder() {
 
   useEffect(() => {
     if (params.get("sample")) void generate();
-    const paid = params.get("paid");
-    if (paid) {
+    const checkout = params.get("checkout");
+    if (checkout) {
       setCheckoutOpen(true);
-      setOrderResult(`Order ${paid} is in. We'll be in touch within the hour: ${SITE.phone}.`);
+      setPortalOrderId(checkout);
+      setOrderResult(`Stripe returned to this page for order ${checkout}. A return URL is not proof of payment; use the order portal and checkout email to verify the current status. Scope and delivery timing are confirmed separately.`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -346,12 +363,24 @@ export default function Builder() {
   useEffect(() => {
     if (!checkoutOpen) return;
     setStripeLive(null);
-    void health().then((h) => setStripeLive(!!h?.stripe));
+    setMembershipAvailable(false);
+    void health().then((h) => {
+      setStripeLive(!!h?.stripe);
+      const available = !!h?.membershipAvailable;
+      setMembershipAvailable(available);
+      if (!available) {
+        setPlan("onetime");
+        setDiscount(0);
+        setCodeMsg("");
+      }
+    });
   }, [checkoutOpen]);
 
   async function generate() {
     const id = ++genId.current;
     setGenerating(true);
+    setFactsReviewed(false);
+    setHasPreviewEdits(false);
     setSel(null);
     let result: SiteContent | null = null;
     let eng = "forge-offline-engine";
@@ -370,7 +399,18 @@ export default function Builder() {
           if (r.ok) {
             const j = await r.json();
             if (j && j.content && typeof j.content === "object") {
-              result = { ...generateContent(theme, brief), ...j.content };
+              const offlineContent = generateContent(theme, brief);
+              const modelContent = normalizeGeneratedContent(j.content, offlineContent);
+              result = {
+                ...modelContent,
+                // The customer's brief is authoritative; a model must not
+                // rename the business or invent contact details.
+                businessName: brief.businessName.trim() || offlineContent.businessName,
+                industry: theme.industry,
+                address: brief.address.trim() || offlineContent.address,
+                phone: brief.phone.trim() || offlineContent.phone,
+                email: brief.email.trim() || offlineContent.email,
+              };
               eng = j.engine || "local-model";
             }
           }
@@ -384,7 +424,7 @@ export default function Builder() {
       setContent(result);
       setEngine(eng);
       // Create provenance manifest
-      const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const siteId = newSiteId();
       const man = createManifest({ siteId, theme, content: result, brief, engine: eng, model: eng });
       setManifest(man);
       // Run quick audit
@@ -401,7 +441,7 @@ export default function Builder() {
         if (id !== genId.current) return;
         setContent(result);
         setEngine("forge-offline-engine");
-        const siteId = `FM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const siteId = newSiteId();
         const man = createManifest({ siteId, theme, content: result, brief, engine: "forge-offline-engine" });
         setManifest(man);
       } catch {
@@ -417,21 +457,35 @@ export default function Builder() {
 
   function applyText() {
     const el = selEl();
-    if (el) el.innerText = editText;
+    if (el) {
+      el.innerText = editText;
+      setHasPreviewEdits(true);
+      setFactsReviewed(false);
+    }
   }
   function styleSel(prop: string, value: string) {
     const el = selEl();
-    if (el) el.style.setProperty(prop, value);
+    if (el) {
+      el.style.setProperty(prop, value);
+      setHasPreviewEdits(true);
+      setFactsReviewed(false);
+    }
   }
   function hideSel() {
     const el = selEl();
-    if (el) el.style.display = el.style.display === "none" ? "" : "none";
+    if (el) {
+      el.style.display = el.style.display === "none" ? "" : "none";
+      setHasPreviewEdits(true);
+      setFactsReviewed(false);
+    }
   }
   function removeSel() {
     const el = selEl();
     if (el) {
       el.remove();
       setSel(null);
+      setHasPreviewEdits(true);
+      setFactsReviewed(false);
     }
   }
   function moveSection(dir: -1 | 1) {
@@ -439,14 +493,24 @@ export default function Builder() {
     const secEl = el?.closest("[data-fm-sec]");
     if (!secEl || !secEl.parentElement) return;
     const parent = secEl.parentElement;
-    if (dir === -1 && secEl.previousElementSibling) parent.insertBefore(secEl, secEl.previousElementSibling);
-    if (dir === 1 && secEl.nextElementSibling) parent.insertBefore(secEl.nextElementSibling, secEl);
+    if (dir === -1 && secEl.previousElementSibling) {
+      parent.insertBefore(secEl, secEl.previousElementSibling);
+      setHasPreviewEdits(true);
+      setFactsReviewed(false);
+    }
+    if (dir === 1 && secEl.nextElementSibling) {
+      parent.insertBefore(secEl.nextElementSibling, secEl);
+      setHasPreviewEdits(true);
+      setFactsReviewed(false);
+    }
   }
 
   function exportHtml() {
+    if (!factsReviewed) return;
     const d = doc();
     if (!d) return;
     const clone = d.documentElement.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll("[data-fm-draft-note]").forEach((el) => el.remove());
     clone.classList.remove("fm-edit");
     clone.querySelectorAll("script[data-forge-bridge]").forEach((s) => s.remove());
     clone.querySelectorAll("[data-fm-sel],[data-fm-hov]").forEach((s) => {
@@ -460,10 +524,10 @@ export default function Builder() {
     downloadText(`${(content?.businessName || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`, html);
   }
   function exportZip() {
-    if (!content) return;
+    if (!content || !factsReviewed || hasPreviewEdits) return;
     let files = renderMulti(theme, content, pages, {
       title: socialTitle, description: socialDescription, image: socialImage, canonicalUrl, campaign,
-    });
+    }, factsReviewed);
     if (manifest) {
       // Embed manifest in each file + add manifest.json
       const withManifest: Record<string, string> = {};
@@ -477,6 +541,11 @@ export default function Builder() {
   }
 
   async function applyCode() {
+    if (plan === "membership") {
+      setDiscount(0);
+      setCodeMsg("Discount codes apply to one-time builds, not memberships.");
+      return;
+    }
     const hit = await validateCode(code);
     if (hit && hit.value) {
       setDiscount(hit.value);
@@ -487,20 +556,47 @@ export default function Builder() {
     }
   }
 
+  function choosePlan(next: "onetime" | "membership") {
+    if (next === "membership" && !membershipAvailable) {
+      setPlan("onetime");
+      setOrderResult("Membership checkout is paused. Choose a one-time build; recurring fulfillment, renewals, and cancellation handling are not ready yet.");
+      return;
+    }
+    setPlan(next);
+    if (next === "membership") {
+      setDiscount(0);
+      setCodeMsg(discount > 0 ? "Discount codes apply to one-time builds, not memberships." : "");
+    } else {
+      setCodeMsg("");
+    }
+  }
+
   const gross = plan === "membership" ? MEMBERSHIP.price : priceFor(pages);
   /* add-ons ride on top of either plan — the build price never silently
    * absorbs them, and the order keeps the two apart so the staff desk can
    * see "site $249 + features $300" at a glance. */
   const grossTotal = gross + featureAddOns;
-  const amount = Math.round(grossTotal * (1 - discount / 100));
+  const amount = Math.round(plan === "membership" ? grossTotal : grossTotal * (1 - discount / 100));
 
   async function placeOrder() {
+    setPortalOrderId("");
     if (!customerName.trim()) {
       setOrderResult("We need a name to put the order under — one more box, then we're in.");
       return;
     }
+    const normalizedCustomerEmail = customerEmail.trim().toLowerCase();
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(normalizedCustomerEmail)) {
+      setOrderResult("Add a valid email address for your receipt and private order lookup.");
+      return;
+    }
+    let orderId: string;
+    try { orderId = newSecureOrderId(); }
+    catch {
+      setOrderResult("Secure checkout needs a modern browser with secure random-number support. Update your browser and try again.");
+      return;
+    }
     const order: OrderRecord = {
-      id: manifest?.siteId || `FM-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+      id: orderId,
       kind: "customer",
       templateId,
       templateName: theme.name,
@@ -509,11 +605,12 @@ export default function Builder() {
       amount,
       buildAmount: gross,
       features: featurePicks,
-      nextStep: "We read the brief and start the build. You'll get a call within the hour to confirm the details.",
+      nextStep: "We’ll review your brief and contact you to confirm scope, delivery timing, and next steps. A delivery date is not set until we agree on it together.",
       discountCode: discount ? code : undefined,
       form: mode === "manual"
         ? {
-            customerName: customerName || manual.businessName,
+            customerName: customerName.trim(),
+            customerEmail: normalizedCustomerEmail,
             businessName: manual.businessName,
             address: manual.address,
             phone: manual.phone,
@@ -522,13 +619,12 @@ export default function Builder() {
             notes: manual.about,
             manual,
           }
-        : { customerName: customerName || brief.businessName, ...brief },
+        : { customerName: customerName.trim(), customerEmail: normalizedCustomerEmail, ...brief },
       status: "pending",
       createdAt: new Date().toISOString(),
       manifestId: manifest?.siteId,
       chainRoot: manifest?.chainRoot,
     };
-    await saveOrder(order);
     try {
       const r = await fetch(apiUrl("/api/checkout"), {
         method: "POST",
@@ -537,24 +633,28 @@ export default function Builder() {
           ...order,
           orderId: order.id,
           description: `${theme.name} template — ${pages} page${pages > 1 ? "s" : ""} build`,
-          successUrl: `${location.origin}/builder?paid=${order.id}`,
-          cancelUrl: `${location.origin}/builder`,
         }),
         signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
           ? AbortSignal.timeout(8000)
           : undefined,
       });
       const j = await r.json();
+      if (!r.ok) {
+        setOrderResult(`We couldn't place this order (${String(j.error || "checkout-rejected")}). Please review the build and try again, or call ${SITE.phone}.`);
+        return;
+      }
+      setPortalOrderId(order.id);
       if (j.url) {
         location.href = j.url;
         return;
       }
       setOrderResult(
-        `Order ${order.id} is in — ${plan === "membership" ? "membership" : "one-time"}, $${amount}. Stripe isn't connected on this server yet, so we've logged it and will take payment by phone within the hour: ${SITE.phone}. Track it any time at /portal.`
+        `Order ${order.id} was received for $${amount}, but online checkout could not be started (${String(j.reason || "payment-unavailable")}). No online payment was confirmed. Call ${SITE.phone} and we’ll confirm the next step, or track the request at /portal.`
       );
     } catch {
+      setPortalOrderId("");
       setOrderResult(
-        `Order ${order.id} is in — ${plan === "membership" ? "membership" : "one-time"}, $${amount}. Saved in demo mode; connect Stripe in server/.env to take live payment. Track it any time at /portal, or call ${SITE.phone}.`
+        `We couldn’t confirm that your order reached the order desk, so no checkout link was created. Please call ${SITE.phone} before retrying if you’re unsure, to avoid a duplicate request.`
       );
     }
   }
@@ -589,11 +689,11 @@ export default function Builder() {
           <div>
             <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with an integrity ledger</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
-              Template → your words → <span className="text-ember">live site + proof</span>
+              Template → your words → <span className="text-ember">site preview + manifest</span>
             </h1>
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); setManifest(null); }}>
+            <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); setFactsReviewed(false); setHasPreviewEdits(false); setManifest(null); }}>
               {industryList().map((ind) => (
                 <optgroup key={ind} label={ind}>
                   {templates.filter((t) => t.industry === ind).map((t) => (
@@ -703,7 +803,7 @@ export default function Builder() {
               </button>
               {engine && content && (
                 <p className="text-center font-mono text-[10px] uppercase tracking-widest text-go">
-                  populated by {engine} {manifest ? `• proof ${manifest.chainRoot.slice(0,8)}` : ""}
+                  populated by {engine} {manifest ? `• manifest ${manifest.chainRoot.slice(0,8)}` : ""}
                 </p>
               )}
             </form>
@@ -726,6 +826,7 @@ export default function Builder() {
                   <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-go">{audit.manifestValid ? "VALID" : "—"}</p><p className="font-mono text-[10px] uppercase">Ledger</p></div>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-muted">{audit.summary}</p>
+                <p className="mt-2 text-[10px] leading-relaxed text-muted">A valid ledger means the section checksums match this manifest; it does not authenticate an author or verify that site copy is true.</p>
                 <div className="mt-3 flex gap-2">
                   <Link to="/sentinel" className="btn-ghost w-full justify-center !py-2 !text-xs"><ShieldCheck size={12} /> Open Sentinel</Link>
                   <button onClick={()=>downloadText(`${manifest.siteId}-manifest.json`, JSON.stringify(manifest, null, 2))} className="btn-ghost w-full justify-center !py-2 !text-xs"><Download size={12} /> Manifest</button>
@@ -758,7 +859,7 @@ export default function Builder() {
                       <button onClick={hideSel} title="Hide / show" className="grid h-9 place-items-center rounded-lg border border-line hover:border-ember hover:text-ember"><EyeOff size={14} /></button>
                       <button onClick={removeSel} title="Delete" className="grid h-9 place-items-center rounded-lg border border-line hover:text-red-600 hover:border-red-400"><Trash2 size={14} /></button>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-muted">Section arrows move the whole section the clicked element lives in. Extract bakes your edits in + updates proof chain.</p>
+                    <p className="text-[11px] leading-relaxed text-muted">Section arrows move the whole section the clicked element lives in. Extract bakes your edits in + updates the manifest checksums.</p>
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-muted">Click any headline, price, photo caption or section in the preview to edit it here.</p>
@@ -768,17 +869,33 @@ export default function Builder() {
 
             {/* extract + order */}
             {content && (
+              <div role="note" className="rounded-xl border border-amber-500/50 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950">
+                <strong>Draft content needs review.</strong> Templates and AI-generated copy may contain invented prices, hours, reviews, credentials, or service claims. The preview is permanently labeled as a draft. Before exporting, ordering, or sharing, verify or remove each business-specific claim and confirm you are authorized to use the material. Checksums do not prove authorship or factual accuracy.
+                <label className="mt-3 flex items-start gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-amber-700"
+                    checked={factsReviewed}
+                    onChange={(e) => setFactsReviewed(e.target.checked)}
+                  />
+                  <span>I reviewed the current page and metadata, confirmed or removed its factual claims, and am authorized to export, order, or share this content.</span>
+                </label>
+              </div>
+            )}
+            {content && (
               <div className="fm-card space-y-3 p-6">
                 <p className="mlabel">Take it with you — now with proof</p>
-                <button onClick={exportHtml} className="btn-ghost w-full justify-center !py-2.5 !text-xs">
-                  <Download size={14} /> Download page + proof ledger
+                <button onClick={exportHtml} disabled={!factsReviewed} className="btn-ghost w-full justify-center !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50">
+                  <Download size={14} /> Download page + build manifest
                 </button>
-                <button onClick={exportZip} className="btn-ghost w-full justify-center !py-2.5 !text-xs">
+                <button onClick={exportZip} disabled={!factsReviewed || hasPreviewEdits} className="btn-ghost w-full justify-center !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50">
                   <FileArchive size={14} /> Download full site .zip + manifest.json ({pages} page{pages > 1 ? "s" : ""})
                 </button>
-                <button onClick={() => setCheckoutOpen(true)} className="btn-ember w-full justify-center">
+                <button onClick={() => setCheckoutOpen(true)} disabled={!factsReviewed} className="btn-ember w-full justify-center disabled:cursor-not-allowed disabled:opacity-50">
                   <CreditCard size={15} /> Order this build — ${grossTotal}
                 </button>
+                {!factsReviewed && <p className="text-center text-[11px] text-muted">Complete the fact-review acknowledgement to enable export, sharing, and checkout.</p>}
+                {hasPreviewEdits && <p className="text-center text-[11px] text-ember">The full-site ZIP uses saved content and does not include click-to-edit changes. The edited single-page export remains available after review.</p>}
                 <p className="text-center text-[11px] text-muted">
                   {priceFor(pages)} build{featureAddOns > 0 ? ` + ${featureAddOns} in features you've equipped` : ""} · integrity ledger + Sentinel free scan included
                 </p>
@@ -793,7 +910,7 @@ export default function Builder() {
               <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
               <span className="ml-2 hidden rounded-md bg-ink-3 px-3 py-1 font-mono text-[10px] text-white/60 sm:block">
-                {(brief.businessName || theme.name).toLowerCase().replace(/[^a-z0-9]+/g, "")}.com {manifest ? `• proof:${manifest.chainRoot.slice(0,8)}` : ""} {audit ? `• sentinel:${audit.score}` : ""}
+                {(brief.businessName || theme.name).toLowerCase().replace(/[^a-z0-9]+/g, "")}.com {manifest ? `• manifest:${manifest.chainRoot.slice(0,8)}` : ""} {audit ? `• sentinel:${audit.score}` : ""}
               </span>
               <div className="ml-auto flex items-center gap-2">
                 <button
@@ -806,8 +923,9 @@ export default function Builder() {
                 {content && (
                   <button
                     onClick={() => setGrowOpen(true)}
-                    className="flex items-center gap-1.5 rounded-full bg-go px-3.5 py-1.5 font-display text-xs font-bold text-white hover:brightness-110"
-                    title="Create the social preview and campaign share kit"
+                    disabled={!factsReviewed}
+                    className="flex items-center gap-1.5 rounded-full bg-go px-3.5 py-1.5 font-display text-xs font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                    title={factsReviewed ? "Create the social preview and campaign share kit" : "Complete the fact and permission review before sharing"}
                   >
                     <Share2 size={13} /> Grow
                   </button>
@@ -835,7 +953,7 @@ export default function Builder() {
               {content && srcDoc ? (
                 <iframe
                   ref={frameRef}
-                  title="Live site preview"
+                  title="Draft site preview"
                   srcDoc={srcDoc}
                   onLoad={() => pushEdit(editModeRef.current)}
                   className="h-full w-full border-0"
@@ -871,11 +989,11 @@ export default function Builder() {
               <button onClick={() => setGrowOpen(false)} aria-label="Close Growth Share System" className="text-muted hover:text-ink"><X size={20} /></button>
             </div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <Field label="Social title"><input className="fm-input" value={socialTitle} onChange={(e) => setSocialTitle(e.target.value)} placeholder={`${content.businessName} — ${content.tagline}`} /></Field>
-              <Field label="Campaign name"><input className="fm-input" value={campaign} onChange={(e) => setCampaign(e.target.value.replace(/\s+/g, "-").toLowerCase())} placeholder="website-launch" /></Field>
-              <div className="sm:col-span-2"><Field label="Social description"><textarea className="fm-input" rows={2} value={socialDescription} onChange={(e) => setSocialDescription(e.target.value)} placeholder={`${content.tagline} ${content.address}`} /></Field></div>
-              <Field label="Canonical live URL"><input type="url" className="fm-input" value={canonicalUrl} onChange={(e) => setCanonicalUrl(e.target.value)} placeholder="https://yourbusiness.com/" /></Field>
-              <Field label="Social image URL"><input type="url" className="fm-input" value={socialImage} onChange={(e) => setSocialImage(e.target.value)} placeholder={theme.image} /></Field>
+              <Field label="Social title"><input className="fm-input" value={socialTitle} onChange={(e) => { setFactsReviewed(false); setSocialTitle(e.target.value); }} placeholder={`${content.businessName} — ${content.tagline}`} /></Field>
+              <Field label="Campaign name"><input className="fm-input" value={campaign} onChange={(e) => { setFactsReviewed(false); setCampaign(e.target.value.replace(/\s+/g, "-").toLowerCase()); }} placeholder="website-launch" /></Field>
+              <div className="sm:col-span-2"><Field label="Social description"><textarea className="fm-input" rows={2} value={socialDescription} onChange={(e) => { setFactsReviewed(false); setSocialDescription(e.target.value); }} placeholder={`${content.tagline} ${content.address}`} /></Field></div>
+              <Field label="Canonical live URL"><input type="url" className="fm-input" value={canonicalUrl} onChange={(e) => { setFactsReviewed(false); setCanonicalUrl(e.target.value); }} placeholder="https://yourbusiness.com/" /></Field>
+              <Field label="Social image URL"><input type="url" className="fm-input" value={socialImage} onChange={(e) => { setFactsReviewed(false); setSocialImage(e.target.value); }} placeholder={theme.image} /></Field>
             </div>
             <div className="mt-5 rounded-xl border border-line bg-paper-2 p-4">
               <p className="font-display text-sm font-bold">Social preview health</p>
@@ -887,7 +1005,8 @@ export default function Builder() {
               </ul>
               {!canonicalUrl && <p className="mt-2 text-[11px] text-muted">Add the final HTTPS address before publishing so social networks identify and preview the right page.</p>}
             </div>
-            <div className="mt-5 flex flex-wrap justify-end gap-3"><button className="btn-ghost" onClick={() => setGrowOpen(false)}>Keep editing</button><button className="btn-ember" onClick={() => setGrowOpen(false)}><Share2 size={15} /> Apply share kit</button></div>
+            {!factsReviewed && <p className="mt-3 text-xs text-ember">Close this panel and repeat the fact/permission acknowledgement before applying share metadata.</p>}
+            <div className="mt-5 flex flex-wrap justify-end gap-3"><button className="btn-ghost" onClick={() => setGrowOpen(false)}>Keep editing</button><button className="btn-ember disabled:cursor-not-allowed disabled:opacity-50" disabled={!factsReviewed} onClick={() => setGrowOpen(false)}><Share2 size={15} /> Apply share kit</button></div>
           </div>
         </div>
       )}
@@ -907,7 +1026,7 @@ export default function Builder() {
                   )}
                   {stripeLive === false && (
                     <span className="rounded-full bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">
-                      Order saved · pay by phone
+                      Online payment unavailable
                     </span>
                   )}
                 </div>
@@ -924,28 +1043,31 @@ export default function Builder() {
             <div className="mt-6 grid grid-cols-2 gap-3">
               {(
                 [
-                  ["onetime", `One-time buy`, `$${priceFor(pages)}`, "One Forge pass + proof ledger"],
-                  ["membership", `Membership`, `$${MEMBERSHIP.price}/mo`, "Unlimited Forge + Sentinel Watch"],
+                  ["onetime", `One-time build`, `$${priceFor(pages)}`, "Exportable site files + build manifest"],
+                  ["membership", `Membership${membershipAvailable ? "" : " — paused"}`, membershipAvailable ? `$${MEMBERSHIP.price}/mo` : "Not available", "Supported Builder edits + scoped help"],
                 ] as const
               ).map(([id, label, price, sub]) => (
                 <button
                   key={id}
-                  onClick={() => setPlan(id)}
+                  onClick={() => choosePlan(id)}
+                  disabled={id === "membership" && !membershipAvailable}
+                  aria-disabled={id === "membership" && !membershipAvailable}
                   className={cn(
                     "rounded-xl border p-4 text-left transition-all",
-                    plan === id ? "border-ember bg-ember/5 ring-2 ring-ember/30" : "border-line hover:border-ember/50"
+                    plan === id ? "border-ember bg-ember/5 ring-2 ring-ember/30" : "border-line hover:border-ember/50",
+                    id === "membership" && !membershipAvailable && "cursor-not-allowed opacity-60 hover:border-line"
                   )}
                 >
                   <p className="font-display text-sm font-bold">{label}</p>
                   <p className="font-display mt-1 text-xl font-extrabold text-ember">{price}</p>
-                  <p className="mt-1 text-[11px] text-muted">{sub}</p>
+                  <p className="mt-1 text-[11px] text-muted">{id === "membership" && !membershipAvailable ? "Recurring billing and service are paused until fulfillment, renewals, and cancellation are ready." : sub}</p>
                 </button>
               ))}
             </div>
 
             <div className="mt-4 flex gap-2">
-              <input className="fm-input" placeholder="Discount code" value={code} onChange={(e) => setCode(e.target.value)} />
-              <button onClick={applyCode} className="btn-ghost shrink-0 !py-2 !text-xs">Apply</button>
+              <input className="fm-input" placeholder="Discount code" value={code} onChange={(e) => setCode(e.target.value)} disabled={plan === "membership"} />
+              <button onClick={applyCode} disabled={plan === "membership"} className="btn-ghost shrink-0 !py-2 !text-xs disabled:cursor-not-allowed disabled:opacity-50">Apply</button>
             </div>
             {codeMsg && <p className="mt-2 text-xs text-muted">{codeMsg}</p>}
 
@@ -969,7 +1091,11 @@ export default function Builder() {
 
             <label className="mt-4 block">
               <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your name (for the order)</span>
-              <input className="fm-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Coco" />
+              <input className="fm-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Coco" autoComplete="name" />
+            </label>
+            <label className="mt-3 block">
+              <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your email (receipt + private order lookup)</span>
+              <input type="email" className="fm-input" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
             </label>
 
             <div className="mt-6 rounded-xl bg-paper-2 px-5 py-4">
@@ -1005,26 +1131,26 @@ export default function Builder() {
                 <span className="font-display text-sm font-bold">Total {plan === "membership" ? "today" : "due"}</span>
                 <span className="font-display text-2xl font-extrabold text-ember">
                   ${amount}
-                  {plan === "membership" && <span className="text-sm font-medium text-muted">/mo</span>}
                 </span>
               </div>
+              {plan === "membership" && <p className="mt-2 text-right text-[10px] leading-relaxed text-muted">Then ${MEMBERSHIP.price}/mo recurring; selected feature add-ons are charged once. Contact {SITE.email} to request cancellation. Sentinel monitoring is not included.</p>}
             </div>
 
             <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
-              <CreditCard size={16} /> Pay with Stripe + get Sentinel
+              <CreditCard size={16} /> {stripeLive === true ? "Continue to secure checkout" : "Submit order request"}
             </button>
             {orderResult && (
-              <div className="mt-4 rounded-xl border border-go/40 bg-go/10 p-4">
+              <div className="mt-4 rounded-xl border border-line bg-paper-2 p-4">
                 <p className="text-xs leading-relaxed text-ink/80">{orderResult}</p>
-                <Link
-                  to={`/portal?order=${encodeURIComponent(manifest?.siteId || "")}&contact=${encodeURIComponent(customerName)}`}
+                {portalOrderId && <Link
+                  to={`/portal?order=${encodeURIComponent(portalOrderId)}`}
                   className="mt-3 inline-flex items-center gap-1.5 font-display text-xs font-bold text-go hover:underline"
                 >
                   Open your order portal <ArrowRight size={12} />
-                </Link>
+                </Link>}
               </div>
             )}
-            <p className="mt-3 text-center text-[11px] text-muted">Secure checkout via Stripe. Includes provenance ledger. Questions? {SITE.phone}.</p>
+            <p className="mt-3 text-center text-[11px] text-muted">A Stripe return URL does not confirm payment; verify the order status in the portal. Work starts only after scope, payment, and timing are confirmed. The manifest checksums do not prove factual accuracy. Questions? {SITE.phone}.</p>
           </div>
         </div>
       )}

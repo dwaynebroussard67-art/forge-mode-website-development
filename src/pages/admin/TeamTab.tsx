@@ -22,7 +22,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 function genPassword(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  const bytes = new Uint8Array(12);
+  const bytes = new Uint8Array(20);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
@@ -92,7 +92,8 @@ export default function TeamTab() {
         const messages: Record<string, string> = {
           "username-3-plus-chars": "Username needs at least 3 characters.",
           "name-required": "Add the person's name.",
-          "password-8-plus-chars": "Password needs at least 8 characters.",
+          "password-must-be-12-to-256-chars": "Password needs 12–256 characters.",
+          "password-12-plus-chars": "Password needs at least 12 characters.",
           "username-taken": "That username is already on the ring — pick another.",
         };
         setFormErr(messages[r.error || ""] || "The server didn't accept that. Try again.");
@@ -220,8 +221,8 @@ export default function TeamTab() {
               </div>
             </label>
             <p className="self-end text-xs leading-relaxed text-muted">
-              The password is shown once after you create the key — send it to them yourself (text or email).
-              They can change it on their first visit.
+              The temporary password is shown once after account creation — send it through a separate private channel.
+              The user must choose a private password at first sign-in before any portal features unlock.
             </p>
           </div>
 
@@ -250,7 +251,7 @@ export default function TeamTab() {
           <button
             type="button"
             onClick={() => {
-              const text = `Forge Mode portal — your key.\n\nSign in: ${window.location.origin}/training\nUsername: ${credentials.user}\nPassword: ${credentials.pass}\n\nTraining starts the moment you log in. If the price is right, we start tonight.`;
+              const text = `Forge Mode portal — your account.\n\nSign in: ${window.location.origin}/training\nUsername: ${credentials.user}\nTemporary password: ${credentials.pass}\n\nChoose a private password at first sign-in. Follow the training portal steps for your next actions.`;
               void navigator.clipboard?.writeText(text);
             }}
             className="btn-ember mt-4 !py-2.5 !text-xs"

@@ -3,11 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Forge Mode — Custom websites built in 24 hours</title>
+    <title>Forge Mode Development — Custom websites with project-specific timing</title>
     <meta
       name="description"
-      content="Forge Mode Incorporated. Real websites for real local businesses, built in 24 hours. Pick a template, say it in your own words, own the result. If the price is right, we'll start tonight."
+      content="Forge Mode Development builds real websites for local businesses. Pick a template, say it in your own words, and own the result. If the price is right, we'll start tonight."
     />
+    <link rel="canonical" href="https://forgemodedevelopment.com/" />
+    <meta property="og:site_name" content="Forge Mode Development" />
+    <meta property="og:url" content="https://forgemodedevelopment.com/" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,7 +23,16 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        role="status"
+        aria-live="polite"
+        style="box-sizing:border-box;min-height:100vh;display:grid;place-items:center;padding:2rem;background:#0b0b0d;color:#f5f2ed;font:500 1rem/1.5 system-ui,sans-serif;text-align:center"
+      >
+        <p>Forge Mode is still booting. If this message remains, refresh the page.</p>
+      </div>
+    </div>
+    <noscript>Forge Mode needs JavaScript enabled to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

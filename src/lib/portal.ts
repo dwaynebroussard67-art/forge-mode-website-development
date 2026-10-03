@@ -27,6 +27,7 @@ export interface PortalUser {
   promotedToRepAt: string | null;
   notApprovedAt: string | null;
   applicationCode: string | null;
+  mustChangePassword?: boolean;
 }
 
 export interface TrainingModule {
@@ -51,11 +52,8 @@ export interface GiftRecord {
   id: string;
   userId: string;
   businessOrProjectName: string;
-  industry: string;
-  notes: string;
   specSiteUrl: string;
   builtAt: string | null;
-  editorAccessGranted: boolean;
   requestedAt: string;
 }
 
@@ -85,7 +83,7 @@ export interface TargetRecord {
   } | null;
   specSiteUrl: string;
   pitchNotes: string;
-  source: "auto" | "self_sourced";
+  source: "auto" | "self_sourced" | "demo";
   status: TargetStatus;
   requestedAt: string;
   builtAt: string | null;
@@ -106,7 +104,7 @@ export interface SaleRecord {
   amount: number;
   kind: "template" | "custom";
   pages: number | null;
-  /** monthly plan tier sold with this close; tiers 3 and 4 earn the bonus */
+  /** Legacy monthly-tier value retained for older sales; new sales ignore it. */
   monthlyTier: number | null;
   commissionBase: number;
   commissionBonus: number;
@@ -372,8 +370,6 @@ export async function getGift(): Promise<{ gift: GiftRecord | null; offline?: bo
 
 export async function requestGift(input: {
   businessOrProjectName: string;
-  industry: string;
-  notes: string;
 }): Promise<{ ok: boolean; gift?: GiftRecord; error?: string }> {
   return post("/api/training/gift", input);
 }

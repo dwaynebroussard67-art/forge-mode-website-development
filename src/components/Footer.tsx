@@ -8,7 +8,7 @@ export default function Footer() {
       <div className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <p className="mlabel on-dark">Forge Mode Incorporated</p>
+            <p className="mlabel on-dark">Forge Mode Development</p>
             <p className="font-display mt-4 text-4xl md:text-6xl font-extrabold tracking-tight leading-none">
               FORGE<span className="text-ember">MODE</span>
             </p>
@@ -27,6 +27,7 @@ export default function Footer() {
               ["/pricing", "Pricing"],
               ["/portal", "Customer portal"],
               ["/about", "Our story"],
+              ["/keep-the-lights-on", "Campaign concept preview"],
               ["/playbook", "Staff playbook"],
               ["/admin", "Staff portal"],
             ].map(([to, label]) => (
@@ -46,7 +47,7 @@ export default function Footer() {
               <Mail size={15} /> {SITE.email}
             </a>
             <p className="pt-2 text-xs leading-relaxed text-white/80">
-              Call us at 3 AM. If we miss, we check messages often — and if the price is right, we start tonight.
+              Call or text us; if we miss you, leave a message and we will follow up when available. Project timing is confirmed individually.
             </p>
           </div>
         </div>

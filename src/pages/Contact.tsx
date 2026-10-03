@@ -20,7 +20,7 @@ export default function Contact() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    /* Try the mail app first; the panel below is the guaranteed path. */
+    /* This form prepares a message locally; it does not submit to a server. */
     const a = document.createElement("a");
     a.href = mailtoHref();
     a.rel = "noopener";
@@ -54,17 +54,19 @@ export default function Contact() {
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
-      <SectionHead label="Contact" title={<>A human answers. <Italic>That's the whole page.</Italic></>}>
-        Call, write, or send the form — whatever's easiest. We check messages often, and nights are fine.
+      <SectionHead label="Contact" title={<>Tell us about your <Italic>next website.</Italic></>}>
+        Call, email, or prepare a message draft below. The form opens your email app; it does not
+        submit directly to our server. If we miss your call, leave a message and we’ll follow up
+        when available.
       </SectionHead>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-4">
           {[
-            { icon: <Phone size={18} />, t: SITE.phone, d: "Call or text, any hour. 3 AM included.", href: SITE.phoneHref },
-            { icon: <Mail size={18} />, t: SITE.email, d: "Our direct line in writing. We reply fast.", href: `mailto:${SITE.email}` },
-            { icon: <MapPin size={18} />, t: SITE.city, d: "Proudly local. We build everywhere the internet reaches.", href: undefined },
-            { icon: <Clock size={18} />, t: "Always, within reason", d: "If we miss the call, we check messages often.", href: undefined },
+            { icon: <Phone size={18} />, t: SITE.phone, d: "Call or text. If we miss you, leave a message.", href: SITE.phoneHref },
+            { icon: <Mail size={18} />, t: SITE.email, d: "Email Forge Mode Development.", href: `mailto:${SITE.email}` },
+            { icon: <MapPin size={18} />, t: SITE.city, d: "Based in Louisiana; project scope and location are confirmed individually.", href: undefined },
+            { icon: <Clock size={18} />, t: "Response timing varies", d: "Leave your contact details and we’ll follow up when available.", href: undefined },
           ].map((c) => (
             <div key={c.t} className="fm-card flex items-start gap-4 p-6">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-ember">{c.icon}</span>
@@ -97,16 +99,16 @@ export default function Contact() {
             <textarea className="fm-input" rows={6} required value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="I run a barbershop. I need something that looks like my shop feels…" />
           </label>
           <button className="btn-ember w-full justify-center" type="submit">
-            <Send size={16} /> Send it
+            <Send size={16} /> Prepare email draft
           </button>
           {sent && (
             <div className="rounded-2xl border border-go/40 bg-go/5 p-5">
               <p className="mlabel flex items-center gap-2 text-go">
-                <Check size={13} /> Ready to send
+                <Check size={13} /> Email draft prepared—not sent
               </p>
               <p className="mt-2 text-sm leading-relaxed text-ink/80">
-                If your mail app popped open, just hit send there. No mail app? Use either
-                button below — the message is already written for you.
+                This site does not transmit the form directly. Send the draft from your mail app,
+                open a prefilled Gmail draft, or copy the message and send it yourself.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <a href={mailtoHref()} className="btn-ember !px-4 !py-2 !text-xs">

@@ -1,73 +1,41 @@
-# Forge Sentinel — product plan
+# Forge Sentinel — roadmap and current status
 
-## One-liner
+## Current release (manual beta)
 
-Watch an AI-built site after it ships. Score it, catch rot, patch the safe
-stuff. $29 Watch / $79 Auto-Heal / $199 Agency. No patent talk on the tin.
+The site currently provides a **free manual audit and local repair preview**:
 
-## Problem
+- `src/lib/sentinel.ts` runs nine heuristic checks against HTML supplied by the user.
+- `src/lib/healer.ts` can produce a patched HTML copy for review. It does not deploy changes to a live site.
+- Pasted HTML can be checked in the browser. A public-URL scan requires the separately hosted Node API.
+- `POST /api/sentinel/scan` records a summary when the API is configured. The API does not have a customer-site registry or a scheduled scan job.
+- Build manifests use synchronous FNV-1a/DJB2 checksums. They are unsigned and **not cryptographic proof, authentication, or tamper protection**; an editor can change content and recompute hashes.
 
-- AI website builders ship sites that rot: link rot, missing alt, SEO drift,
-  http downgrade.
-- Uptime monitors only check HTTP 200, not whether the page still means what
-  it meant.
-- Agencies charge hundreds a month for QA that is mostly mechanical.
+Do not represent this beta as continuous monitoring, customer alerts, automatic repairs, or a paid service.
 
-## Product
+## Proposed product direction (not live or for sale)
 
-1. **Integrity ledger** — at build time, each section gets a content hash
-   chained to the previous one, plus a fingerprint of the brief. Embedded in
-   the HTML so a scan can run offline. Useful audit trail, not a patent claim.
-2. **Sentinel audit** — 9 checks: provenance, links, images, a11y, SEO,
-   contact, perf, security, intent drift (is the business name / tagline /
-   service count still on the page).
-3. **Auto-heal** — deterministic regex patches for the safe set (`rel=noopener`,
-   https upgrade, alt, extra H1, missing meta). Intent / contact drift stays
-   human-approved.
+The following are planning targets only, not current capabilities or a commitment to deliver:
 
-## Pricing — autonomous
+- Watch: proposed $29/month; scheduled checks and alerts.
+- Auto-Heal: proposed $79/month; reviewed, reversible fixes and deployment integrations.
+- Agency: proposed $199/month; multiple sites, reports, and API access.
 
-- **Free scan:** paste HTML or URL → full report + score. Lead capture.
-- **Watch $29/mo:** daily scans, email alerts, 30-day history, ledger check.
-- **Auto-Heal $79/mo:** Watch + auto-patch safe fixes, re-chain, deploy hook.
-- **Agency $199/mo:** 20 sites, white-label certificate, API, priority queue.
+No Sentinel-specific subscription checkout, customer-site scheduling, alert delivery, deployment hook, or multi-tenant site management is currently connected. The Forge Membership does not include Sentinel monitoring.
 
-**Unit economics:** safe heals cost CPU, not an LLM. Margin is Stripe fees plus
-storage. CAC is the free scan.
+## Implementation roadmap
 
-## How it runs with nobody watching
+1. Establish a customer-owned site registry with explicit consent, ownership, retention, and deletion controls.
+2. Add URL verification, safe scheduled scanning, real-page snapshots, and per-customer isolation.
+3. Implement opt-in notifications and auditable approval before any deployment.
+4. Add billing only after each paid feature is implemented, tested, and reflected accurately in customer terms.
+5. Replace the non-cryptographic manifest with signed or cryptographically secure proofs only if the product needs that assurance; never market the current hashes as a signature.
 
-1. Builder creates the site + ledger + score client-side. Works offline.
-2. Server (`server/index.mjs`):
-   - `POST /api/sentinel/scan` — html or url, audit, save history
-   - `POST /api/sentinel/heal` — patched HTML + new ledger
-   - `GET /api/sentinel/history` / `stats` / `autoscan`
-   - Loop: every 60s demo / 1h prod, scan recent orders into `sentinel.json`
-3. Stripe: existing checkout. Watch / Auto-Heal / Agency are subscription
-   prices to add in `.env` when live keys exist.
-4. Unsafe fixes (`autoFixable: false`) stay in the UI for the owner.
+## Manual API behavior
 
-## IP — hold
+- `POST /api/sentinel/scan` accepts HTML or a public URL, performs bounded validation/fetching, and stores a scan summary.
+- `POST /api/sentinel/heal` recalculates the audit from submitted HTML and returns a patched copy; it does not trust a client-supplied check list or deploy the result.
+- `GET /api/sentinel/history` returns a limited public projection; admins can see the full stored history.
+- `GET /api/sentinel/stats` summarizes recorded manual scans.
+- `POST /api/sentinel/autoscan` returns `501 scheduled-site-scans-not-configured` for admins. It is intentionally unavailable until scans are based on real customer-owned sites.
 
-Do **not** file. Do **not** mark Patent Pending. Prior art covers hash-chained
-documents, HTML auto-repair, and commercial drift monitors. See
-`docs/PATENT_DRAFT.md` (hold notes for counsel, not a draft to file). Moat is
-the shop: 24-hour builds, Forge Mode editor, Sentinel watching after, a human
-on the phone at 3 AM.
-
-## Go-to-market
-
-1. Free scan on `/sentinel`.
-2. Cold: scan AI-built local sites, send the score, offer Watch.
-3. Membership already includes Watch as a perk.
-
-## Not tonight
-
-- Stripe price IDs for the three Sentinel tiers
-- Email / Slack on fail
-- Multi-page crawl
-- SQLite when `sentinel.json` outgrows a file
-
----
-
-Ship the scanner. Leave filings to an attorney.
+The static Vercel frontend and Node API are separate deployments. See [`API_HOSTING.md`](API_HOSTING.md) before configuring a public API hostname.

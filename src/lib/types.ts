@@ -238,7 +238,7 @@ export interface OrderRecord {
   plan: "onetime" | "membership";
   amount: number;
   discountCode?: string;
-  form: { customerName: string } & Partial<Brief> & { manual?: ManualBrief };
+  form: { customerName: string; customerEmail: string; customerPhone?: string } & Partial<Brief> & { manual?: ManualBrief };
   status: "pending" | "paid" | "demo";
   createdAt: string;
   manifestId?: string;
@@ -277,12 +277,12 @@ export interface CodeRecord {
 }
 
 /* ── Sales intake — stamped applications (forge-mode-jobs → /intake) ──
- * Every partner fills the app on forge-mode-jobs and gets a stamp code
- * like FM-APP-XXXXXX. That code is the only key that opens /intake.
- * Verified codes unlock the Sales Training download.                  */
+ * Every partner fills the app on forge-mode-jobs and gets a server-minted
+ * stamp code like FM-APP-[32 hex characters]. It links the application to /intake.
+ * Verified codes unlock the Sales Training hub.                        */
 export interface ApplicationRecord {
   id: string;
-  code: string; // FM-APP-XXXXXX — the stamp/key
+  code: string; // FM-APP- plus 128-bit hexadecimal stamp
   name: string;
   email: string;
   phone?: string;
@@ -301,10 +301,10 @@ export interface ApplicationRecord {
 /** A closed sale logged by a rep, with the commission math baked in.
  *  Pay structure (see src/config/pricing.json):
  *    template  — any page-count price from PAGE_PRICING
- *    custom    — off-template build, $500 minimum, no cap
+ *    custom    — off-template build, $500 minimum; owner-approved quote required
  *    base      = amount × 25%  (≥ $125 on a custom sale)
- *    bonus     = $50 flat when a tier 3 or tier 4 monthly plan is signed
- *    total     = base + bonus                                          */
+ *    bonus     = legacy-only; new sales receive no tiered-plan bonus
+ *    total     = base for new sales; legacy ledger values may remain   */
 export interface DealRecord {
   id: string;
   /** lead code (FM-XXXX) if this came out of the pipeline */
@@ -315,7 +315,7 @@ export interface DealRecord {
   pages?: number;
   /** what the customer paid */
   amount: number;
-  /** monthly plan tier sold with the close; only 3 or 4 earns the bonus */
+  /** Legacy monthly-tier value retained for older deals; new sales ignore it. */
   monthlyTier?: number | null;
   /** Legacy field retained when reading older ledger rows. It never earns a bonus. */
   sameDay?: boolean;

@@ -123,20 +123,21 @@
     <h1>Sales Representative Application</h1>
     <p class="sub">No experience required. We train you on our system, our way. Fill this out — takes about 2 minutes.</p>
     <div class="callout">
-      <strong>How this works:</strong> submit → you’re stamped <code>FM-APP-XXXXXX</code> → queue → walkthrough → that stamp is the only key that opens the private training on the main site.
+      <strong>How this works:</strong> submit → the application server issues a private stamp → queue → walkthrough → the stamp opens the intake portal.
     </div>
   </header>
 
   <!--
-    FORGE_API is the origin of forge-mode-website-development (the API + gated intake).
-    Change only this one string if you put the main site on a custom domain.
-    It can also be overridden via ?api=https://... or localStorage "forge_api".
+    FORGE_API is the separately hosted Node API (not the static Vercel frontend).
+    FORGE_INTAKE is the public .com frontend. Configure both before deploying.
+    Runtime URL parameters are ignored; never mint a fallback stamp in the browser.
   -->
-  <form id="appForm" action="https://formsubmit.co/forgemodeincorporated@gmail.com" method="POST">
+  <noscript><p class="status show err">JavaScript is required to securely register your application with the application server. Enable JavaScript before submitting.</p></noscript>
+  <form id="appForm" action="#" method="POST">
     <input type="hidden" name="_subject" value="New Sales Application — Forge Mode">
     <input type="hidden" name="_template" value="table">
     <input type="hidden" name="_captcha" value="false">
-    <!-- _next is rewritten by JS to include ?code=FM-APP-... ; fallback is plain thanks.html for no-JS -->
+    <!-- JavaScript sends the application to the API first; no client-minted fallback stamp is accepted. -->
     <input type="hidden" name="_next" value="./thanks.html" id="nextField">
     <!-- stamp minted by JS and included in the email so the owner sees the queue key -->
     <input type="hidden" name="Application Stamp" id="stampField" value="">
@@ -195,20 +196,19 @@
     <div id="status" class="status info"></div>
   </form>
 
-  <div class="foot">Forge Mode Incorporated · Abbeville, Louisiana<br><span style="font-size:11px;opacity:.7">If the price is right, we'll start tonight.</span></div>
+  <div class="foot">Forge Mode Development · Abbeville, Louisiana<br><span style="font-size:11px;opacity:.7">A slogan, not a delivery promise.</span></div>
 
 </div>
 <script>
 (function(){
   // ---- config: change only here if the main site moves off vercel ----
-  var FORGE_API = (
-    new URLSearchParams(location.search).get("api") ||
-    localStorage.getItem("forge_api") ||
-    (location.hostname === "localhost" || location.hostname === "127.0.0.1"
-      ? "http://localhost:8787"
-      : "https://forge-mode-website-development-iv5rl97bb.vercel.app")
-  ).replace(/\/$/, "");
-  var FORGE_INTAKE = FORGE_API + "/intake";
+  var isLocalForge = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  // The static Vercel frontend does not run server/index.mjs. Point this at
+  // the separately hosted API; the applicant portal itself stays on the .com.
+  var FORGE_API = (isLocalForge ? "http://localhost:8787" : "https://api.forgemodedevelopment.com").replace(/\/$/, "");
+  var FORGE_INTAKE = isLocalForge
+    ? "http://localhost:5173/intake"
+    : "https://forgemodedevelopment.com/intake";
   var FORM_ENDPOINT = "https://formsubmit.co/forgemodeincorporated@gmail.com";
 
   var form = document.getElementById("appForm");
@@ -222,12 +222,6 @@
     status.textContent = msg;
     status.className = "status show " + (isErr ? "err" : "info");
   }
-  function genLocalStamp(){
-    var r = Math.random().toString(36).slice(2,8).toUpperCase();
-    // add a second chunk to avoid collisions on fast submits
-    var r2 = Math.random().toString(36).slice(2,6).toUpperCase();
-    return "FM-APP-" + (r + r2).slice(0,6);
-  }
   function collectPayload(){
     var fd = new FormData(form);
     var selfEval = [];
@@ -240,17 +234,14 @@
       selfEvaluation: selfEval,
       availability: (fd.get("Availability") || "").toString().trim(),
       why: (fd.get("Why This Job") || "").toString().trim(),
-      source: "forge-mode-jobs",
-      // let the server mint the canonical stamp; we also send a hint
-      // so the email thread has something even if JS is disabled
-      _hintStamp: genLocalStamp()
+      source: "forge-mode-jobs"
     };
     return payload;
   }
 
   form.addEventListener("submit", async function(e){
-    // if JS is disabled, the form posts directly to FormSubmit and _next is plain thanks.html — fine.
-    // with JS, we mint the stamp first so the redirect carries ?code=FM-APP-...
+    // JavaScript is required because only the API can issue a production stamp.
+    // The success redirect carries the server-issued code through the funnel.
     e.preventDefault();
     var payload = collectPayload();
     if(!payload.name || !payload.email){ show("Add your name and email.", true); return; }
@@ -267,16 +258,24 @@
         body: JSON.stringify(payload)
       });
       var j = await r.json().catch(function(){ return null; });
-      if(j && j.ok && j.code){
-        stamp = String(j.code).toUpperCase();
-        if(stamp && j.deduped) show("Found your existing stamp — lining you up with the earlier application.", false);
+      if(!r.ok || !j || !j.ok || !j.code){
+        show("The application server did not issue a stamp, so your application was not submitted. " + ((j && j.error) ? String(j.error) : "Please try again in a moment."), true);
+        btn.disabled = false;
+        btn.textContent = "Try again";
+        return;
+      }
+      stamp = String(j.code).toUpperCase();
+      if(!/^FM-APP-(?:[A-F0-9]{32}|[A-Z0-9]{4,10})$/.test(stamp)){
+        show("The application server returned an invalid stamp. Your application was not forwarded; please contact us at " + FORGE_API + ".", true);
+        btn.disabled = false;
+        btn.textContent = "Try again";
+        return;
       }
     }catch(err){
-      // API down — fall back to local stamp so funnel never blocks
-      show("Main site is waking up — stamping locally and continuing...", false);
-    }
-    if(!stamp){
-      stamp = payload._hintStamp || genLocalStamp();
+      show("The application server is unavailable. Your application was not submitted; please try again in a moment.", true);
+      btn.disabled = false;
+      btn.textContent = "Try again";
+      return;
     }
 
     // put stamp into the email payload so the owner sees the queue key
@@ -294,7 +293,7 @@
 
     // stash for the thanks/walkthrough pages if the POST redirect strips query
     try{
-      localStorage.setItem("fm_last_application", JSON.stringify({ code: stamp, name: payload.name, email: payload.email, at: new Date().toISOString() }));
+      localStorage.setItem("fm_last_application", JSON.stringify({ code: stamp, name: payload.name, at: new Date().toISOString() }));
       sessionStorage.setItem("fm_last_code", stamp);
     }catch{}
 
@@ -319,9 +318,6 @@
     var target = "./thanks.html?code=" + encodeURIComponent(stamp);
     // also pass name for a friendlier thanks page
     if(payload.name) target += "&name=" + encodeURIComponent(payload.name);
-    // if we have a FORGE_API override, keep it
-    var apiOverride = new URLSearchParams(location.search).get("api");
-    if(apiOverride) target += "&api=" + encodeURIComponent(apiOverride);
 
     show((emailed ? "Application sent. " : "Stamping done. ") + "Taking you to your queue slip...", false);
     // small delay so user sees the stamp flash

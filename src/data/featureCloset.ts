@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import pricing from "../config/pricing.json";
 import { BarChart3, CalendarDays, FileText, Globe2, Images, Languages, LayoutDashboard, LockKeyhole, Mail, MapPin, MessageCircle, MousePointerClick, Palette, QrCode, Search, Share2, ShieldCheck, ShoppingBag, Sparkles, Star, Users, Video, WandSparkles, Workflow, Zap } from "lucide-react";
 
 export type FeatureTier = "core" | "growth" | "pro" | "founder";
@@ -59,10 +60,10 @@ export const FEATURE_CLOSET: ClosetFeature[] = [
   { id: "personalization", name: "Audience Personalization", description: "Approved offer and content variants for known campaign audiences.", category: "Conversion", tier: "founder", icon: WandSparkles, state: "roadmap", evidence: "Personalization and smart traffic are praised by conversion teams." },
   { id: "roles", name: "Team Roles & Approvals", description: "Owner, editor and reviewer permissions with publish approval gates.", category: "Trust", tier: "founder", icon: LockKeyhole, state: "roadmap", evidence: "Collaboration, audit logs and governance matter as customers scale." },
   { id: "multisite", name: "Multi-site Command Center", description: "Manage locations, brands and client sites from one workspace.", category: "Business", tier: "founder", icon: Globe2, state: "roadmap", evidence: "Agencies favor reusable systems and multi-client management." },
-  { id: "sentinel", name: "Sentinel Auto-Heal", description: "Detect bounded failures, apply reversible safe fixes and record proof.", category: "Trust", tier: "founder", icon: ShieldCheck, state: "beta", evidence: "Reliability, rollback and visible verification address common builder complaints." },
+  { id: "sentinel", name: "Sentinel Auto-Heal", description: "Future managed monitoring and reversible production repairs; this service is not offered yet.", category: "Trust", tier: "founder", icon: ShieldCheck, state: "roadmap", evidence: "Reliability and approved rollback are planned capabilities, not current delivery promises." },
 
   /* Research expansion — the second rack. These stay visible but cannot be
-   * sold until their state advances from roadmap to beta/ready. */
+   * sold until their state advances to ready. */
   { id: "announcement", name: "Announcement & Promo Bar", description: "Scheduled notices, offers and emergency updates with dismissal controls.", category: "Conversion", tier: "core", icon: Zap, state: "roadmap", evidence: "Reusable promotion bars are a common conversion-builder favorite." },
   { id: "accessibility", name: "Accessibility Preferences", description: "Contrast, readable type, reduced motion and keyboard-first controls.", category: "Trust", tier: "core", icon: ShieldCheck, state: "roadmap", evidence: "Accessibility is moving from an audit item to product infrastructure." },
   { id: "dark-mode", name: "Light & Dark Themes", description: "Respect device preference while preserving contrast and brand tokens.", category: "Design", tier: "core", icon: Palette, state: "roadmap", evidence: "Preference-aware theming is now an expected interface behavior." },
@@ -121,8 +122,9 @@ export const DEFAULT_FEATURES = FEATURE_CLOSET.filter((f) => f.tier === "core" &
  * `includedIn` is the sentence the customer reads on the card and in the
  * portal, so the same words are used everywhere.                     */
 
-export const FEATURE_ADDON_PRICE = 150;
-export const FEATURE_CUSTOM_FLOOR = 500;
+export const FEATURE_ADDON_PRICE = pricing.featureAddonPrice;
+export const FEATURE_CUSTOM_FLOOR = pricing.featureCustomFloor;
+const FEATURE_PRICES = pricing.featurePrices as Record<string, number>;
 
 export interface FeaturePrice {
   /** dollars added to the order (0 = included) */
@@ -134,16 +136,23 @@ export interface FeaturePrice {
 }
 
 export function featurePrice(f: ClosetFeature): FeaturePrice {
+  const configuredPrice = FEATURE_PRICES[f.id];
   if (f.state === "roadmap") {
     return { price: 0, label: "Coming — not sold yet", orderable: false };
   }
-  if (f.tier === "core") {
+  if (f.state === "beta") {
+    return { price: 0, label: "Beta preview — not orderable", orderable: false };
+  }
+  if (configuredPrice === undefined) {
+    return { price: 0, label: "Not configured — not sold yet", orderable: false };
+  }
+  if (configuredPrice === 0) {
     return { price: 0, label: "Included in every build", orderable: true };
   }
-  if (f.tier === "growth") {
-    return { price: FEATURE_ADDON_PRICE, label: `$${FEATURE_ADDON_PRICE} add-on`, orderable: true };
+  if (f.tier === "founder") {
+    return { price: configuredPrice, label: `Custom — from $${configuredPrice}`, orderable: true };
   }
-  return { price: FEATURE_CUSTOM_FLOOR, label: `Custom — from $${FEATURE_CUSTOM_FLOOR}`, orderable: true };
+  return { price: configuredPrice, label: `$${configuredPrice} add-on`, orderable: true };
 }
 
 export function featureIncludedIn(f: ClosetFeature): string {

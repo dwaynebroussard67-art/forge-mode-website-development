@@ -1,90 +1,57 @@
-# Forge Sentinel — Autonomous Operation Manual
+# Forge Sentinel — current behavior and operations
 
-This business runs with zero humans after deploy. Here's how.
+This document describes the code that exists today. Sentinel is a **manual audit beta**, not an autonomous monitoring service.
 
-## Loops
+## What is implemented
 
-### 1. Client-Side Immediate (Builder)
-- User fills brief → `generateContent()` → `createManifest()` → `embedManifestInHtml()` → `runAudit()` → show score 0-100 in Builder UI.
-- No server needed. Offline-first.
+### Browser audit
 
-### 2. Server-Side Autonomous (Cron)
-`server/index.mjs` → `startSentinelLoop()`:
-```js
-setInterval(every 60s demo / 3600s prod) {
-  orders = readJson("orders.json")
-  for last 5 orders:
-    fakeHtml = build minimal html from order.form
-    report = runAudit(fakeHtml, siteId=order.id)
-    history.unshift({ at, siteId, score, failures, warnings, summary, report })
-    writeJson("sentinel.json", history)
-}
-```
-- Env: `SENTINEL_INTERVAL_MS=60000` (demo) or `3600000` (prod)
-- Logs: `[sentinel] scanned X sites, history Y`
+- The Sentinel page accepts pasted HTML and runs nine heuristic checks in the browser.
+- With an API configured, the page can request a scan of a public URL. If the API is unavailable, pasted HTML can still be checked locally; the UI labels that result as local and unsaved.
+- URL-only scans require the API. They do not silently fall back to an empty-page audit.
+- The browser can create a local patched HTML copy and let the user inspect or download it. It does not modify a live site.
 
-### 3. On-Demand Scan (API)
-- `POST /api/sentinel/scan { html, url? }`
-  - If url provided, server fetches with 8s timeout, caps 2MB, UA `ForgeSentinel/1.0`
-  - Runs audit, saves to history, returns report
-- `POST /api/sentinel/heal { html, report }`
-  - Returns patched HTML + new manifest + fixesApplied[]
+### Manual API endpoints
 
-### 4. Stripe Autonomous Revenue
-- Existing `/api/checkout` creates order in `orders.json`
-- Stripe webhook `/api/stripe-webhook` marks `status=paid`
-- No human needed: Watch $29/mo, Auto-Heal $79/mo, Agency $199/mo all via Stripe Checkout Sessions
-- To add Sentinel price IDs: set `STRIPE_MEMBERSHIP_PRICE_ID` etc in `server/.env`, or create new env `STRIPE_SENTINEL_WATCH_PRICE_ID`, etc. Code already generic.
+- `POST /api/sentinel/scan` accepts HTML or a URL. URL fetches are bounded, reject private/reserved addresses, pin the resolved public address for the request, and accept only HTML/XHTML/plain-text content types. Manual scans may add a summary to `server/data/sentinel.json`.
+- `POST /api/sentinel/heal` re-runs the audit on bounded submitted HTML, ignores any client-supplied report/check list, and returns a patched copy. It does not deploy.
+- `GET /api/sentinel/history` returns a limited summary to public callers; admins can see full stored scan records.
+- `GET /api/sentinel/stats` summarizes recorded scans.
+- `POST /api/sentinel/autoscan` is intentionally disabled and returns `501 scheduled-site-scans-not-configured` to an authenticated admin. The former implementation generated synthetic HTML from order forms and falsely represented that as customer-site monitoring.
 
-## Deployment
+The scan/heal endpoints have API rate limits. See the rate-limit summary in the red-team report and the `enforceRateLimit` calls in `server/index.mjs` for the source of truth.
 
-### Dev (tonight)
+## Separate system: sales-prospecting draft pipeline
+
+- `server/pipeline.mjs` schedules a daily run (default 01:00; configurable with `FM_PIPELINE_TIME`) and also supports an admin-triggered run. This is an internal sales-operations feature, not Sentinel.
+- The pipeline turns operator-supplied target details into an unofficial concept site and draft call notes. An optional local model can draft text from those details, but the server does **not** search the web or verify ownership, tenure, contact details, services, prices, or current web presence.
+- Qualification checkboxes are rep assertions. The operator must verify every fact and contact method, disclose that a concept is unofficial, and honor opt-outs before outreach.
+- Development-only seed targets are illustrative demo data, not researched prospects. Demo rows cannot be pulled as contact packets or logged as sales. Production seeding is disabled.
+- Public concept pages are marked unofficial, `noindex`, and omit synthetic testimonials. Their remaining sample copy still requires business review before reuse.
+
+## Important limitations
+
+- There is no customer-site registry, scheduled scan job, email/Slack alert delivery, automatic production patching, deployment integration, or Sentinel subscription checkout.
+- Proposed $29 / $79 / $199 monthly tiers are not live or for sale. Forge Membership does not include Sentinel monitoring.
+- Build manifests use synchronous FNV-1a/DJB2 checksums. They are unsigned and non-cryptographic. They can detect accidental changes only when recomputed consistently; they cannot authenticate a publisher or prevent deliberate edits.
+- `sentinel.json` stores manual scan summaries, capped by the API. It is not a tenant-isolated production monitoring database.
+- A successful static scan is not a guarantee of uptime, accessibility, SEO rank, or error-free behavior.
+
+## Local development
+
 ```bash
 npm install
-node server/index.mjs &   # :8787, sentinel loop starts
-npm run dev               # :5173, /api proxied
-# Open http://localhost:5173/sentinel
+npm start
 ```
 
-### Prod
-```bash
-npm run build
-PORT=8787 SENTINEL_INTERVAL_MS=3600000 node server/index.mjs
-# serves dist/ + api
-```
+The Vite development server proxies `/api` to the Node process. To test URL-fetch behavior, use a public test URL; private and reserved network destinations should be rejected. Production requires a separately hosted Node API configured with `VITE_FORGE_API`; see [`API_HOSTING.md`](API_HOSTING.md).
 
-## Monitoring Without Humans
-- `GET /api/sentinel/stats` → `{ totalScans, avgScore, failing, healthy, lastScan }`
-- Hook to UptimeRobot or BetterStack: ping `/api/health` and `/api/sentinel/stats`
-- If `failing / totalScans > 0.3`, trigger alert (future: email via Resend)
+## Before offering monitoring commercially
 
-## Security — Red Agent Hardened
-- HTML input capped 2MB, regex loops capped 500 matches, no ReDoS via simple regexes
-- No `eval`, no external deps, no PII in manifest (only hashes + public business info)
-- `fastHash` is FNV-1a + djb2 double hash, not cryptographic but collision-resistant enough for ledger; for legal proof, upgrade to SHA256 via WebCrypto in future
-- Fetch timeout 8s, no follow more than default, no internal IP fetch (future: block 127.0.0.1/10.x)
-- CORS * for demo, lock to domain in prod
+1. Add explicit customer/site ownership and consent records.
+2. Implement a real scheduler over registered site URLs, with per-tenant rate limits and deletion/retention policies.
+3. Add verified notifications and a human-reviewed deployment workflow.
+4. Add subscription billing only after each paid feature works end-to-end.
+5. Test against real sites and revise customer-facing claims before launch.
 
-## Scaling
-- Current JSON file storage → 200 history cap → ~1MB file. For 1000 sites, migrate to SQLite: `npm i better-sqlite3`, replace `readJson` with DB.
-- Audit is O(n) on HTML length, <50ms for 100KB page (tested).
-- Heal is regex, <10ms.
-
-## Manual Triggers
-- `curl -X POST http://localhost:8787/api/sentinel/autoscan` → scans 10 orders now
-- `curl http://localhost:8787/api/sentinel/stats`
-
-## Zero-Human Promise
-After `node server/index.mjs` starts, no human needs to:
-- Approve scans
-- Apply safe heals (autoFixable)
-- Process payments (Stripe)
-- Generate reports (history)
-
-Human only needed for:
-- Unsafe fixes (intent drift, contact) → user must approve in UI
-- Sales: reply to 3 AM calls (per brand promise)
-- IP: none of this is marked patent-pending; hold notes in docs/PATENT_DRAFT.md
-
----
-Autonomous tonight, profitable tomorrow.
+Do not mark Sentinel “autonomous,” “continuous,” or “protecting every site” until those capabilities are implemented and verified.

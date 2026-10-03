@@ -21,8 +21,9 @@ priority date on claims that likely will not hold.
 ## What the three claims actually were
 
 1. **Hash-chained content ledger embedded in the page** — hash each section,
-   chain the hashes, stick the signed record in the HTML (`<script
-   id="forge-proof-manifest">`, `data-fp-*`, comment, meta).
+   chain the hashes, and embed the manifest in the HTML (`<script
+   id="forge-proof-manifest">`, `data-fp-*`, comment, meta). The current
+   implementation is unsigned and uses non-cryptographic hashes.
 2. **Semantic intent drift** — fingerprint business name / tagline / vibe /
    service count at build, compare live DOM later. Not pixel diff.
 3. **Deterministic auto-heal** — regex rewrites (`javascript:` → `#`, `http` →
@@ -62,8 +63,8 @@ business. It makes them a **product**, not a filing.
 
 - Ship Sentinel: scan, score, heal, Watch / Auto-Heal / Agency pricing, Stripe
   path that already exists.
-- Keep the ledger as an **integrity feature** (proof of what we built, audit
-  trail of heals). Drop the invention costume.
+- Keep the manifest as an **informational build record** and the heal history
+  as an audit aid—not as proof of authorship, a digital signature, or tamper protection.
 - If/when an attorney reviews the re-anchor engine, hand them this note as a
   second matter and let them say if anything here is worth a filing.
 

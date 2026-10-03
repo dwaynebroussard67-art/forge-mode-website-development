@@ -26,6 +26,8 @@ export interface RenderOpts {
   edit?: boolean;
   onlyPage?: PageId;
   social?: SocialConfig;
+  /** Removes the visible draft notice only after the operator attests fact review. */
+  factReviewed?: boolean;
 }
 
 export const PAGE_ORDER = [
@@ -87,8 +89,37 @@ export function planPages(pageCount: number, order?: readonly string[]): PageId[
   return [...head, "contact"];
 }
 
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s: unknown) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+/** JSON string literal safe to place inside an inline <script> element. */
+const scriptJson = (value: unknown) =>
+  JSON.stringify(String(value ?? ""))
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+
+const safeImageSrc = (value: unknown): string => {
+  const raw = String(value ?? "").trim();
+  const fallback = "/images/brand-studio.jpg";
+  if (!raw || raw.length > 2048 || /[\u0000-\u001f\\]/.test(raw)) return fallback;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return esc(raw);
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password) return fallback;
+    return esc(url.href);
+  } catch {
+    return fallback;
+  }
+};
+
 const fam = (f: string) => f.replace(/ /g, "+");
 const tel = (s: string) => s.replace(/[^0-9+]/g, "");
 const town = (c: SiteContent) => c.address.split(",").slice(-2).join(",").trim();
@@ -323,7 +354,7 @@ function galleryHtml(c: SiteContent, cards: CardStyle): string {
   <div class="mosaic shots">
     ${c.gallery.map((g, i) => `
       <figure class="shot ${i === 0 ? "lead" : ""}">
-        <img src="${g.src}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
+        <img src="${safeImageSrc(g.src)}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
         <figcaption>${esc(g.caption)}</figcaption>
       </figure>`).join("")}
   </div>`
@@ -332,7 +363,7 @@ function galleryHtml(c: SiteContent, cards: CardStyle): string {
   <div class="rows shots">
     ${c.gallery.map((g) => `
       <figure class="shot wide">
-        <img src="${g.src}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
+        <img src="${safeImageSrc(g.src)}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
         <figcaption>${esc(g.caption)}</figcaption>
       </figure>`).join("")}
   </div>`
@@ -340,7 +371,7 @@ function galleryHtml(c: SiteContent, cards: CardStyle): string {
   <div class="grid g3">
     ${c.gallery.map((g) => `
       <figure class="shot">
-        <img src="${g.src}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
+        <img src="${safeImageSrc(g.src)}" alt="${esc(g.caption)}" loading="lazy" onerror="this.closest('figure').classList.add('noimg')">
         <figcaption>${esc(g.caption)}</figcaption>
       </figure>`).join("")}
   </div>`;
@@ -441,14 +472,41 @@ const contactHtml = (c: SiteContent) => sec("contact", "Come see us", "Contact",
         ${c.hours.map((h) => `<tr><td>${esc(h.days)}</td><td>${esc(h.time)}</td></tr>`).join("")}
       </table>
     </div>
-    <form class="card solid" onsubmit="var f=this,btn=f.querySelector('button');btn.disabled=true;btn.textContent='Sending...';fetch('/api/leads/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value,phone:f.phone.value,email:'${esc(c.email)}',message:f.message.value,site:'${esc(c.businessName)}'})}).then(function(r){if(r.ok){f.innerHTML='<div style=\'padding:1.5rem;text-align:center;\'><h3 style=\'margin:0 0 0.5rem 0;\'>Message Sent!</h3><p style=\'margin:0;opacity:0.85;\'>Thanks for reaching out. We received your note and will be in touch shortly.</p></div>';}else{throw new Error();}}).catch(function(){location.href='mailto:${esc(c.email)}?subject='+encodeURIComponent('Inquiry from '+f.name.value)+'&body='+encodeURIComponent(f.message.value+' — '+f.name.value+', '+f.phone.value);btn.disabled=false;btn.textContent='Send it';});return false;">
+    <form class="card solid" action="mailto:${esc(c.email)}" method="post" enctype="text/plain" data-contact-form>
       <h3>Send a message</h3>
       <label>Name <input name="name" required placeholder="Your name"></label>
       <label>Phone <input name="phone" placeholder="(555) 555-5555"></label>
       <label>Message <textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
       <button class="btn" type="submit">Send it</button>
+      <p class="contact-status" role="status" aria-live="polite"></p>
     </form>
   </div>`);
+
+function contactJs(email: string, businessName: string): string {
+  return `<script data-forge-contact>
+(function(){
+  var form=document.querySelector('[data-contact-form]');
+  if(!form)return;
+  var recipient=${scriptJson(email)},business=${scriptJson(businessName)};
+  function value(name){var field=form.querySelector('[name="'+name+'"]');return field?field.value:'';}
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    var btn=form.querySelector('button[type="submit"]');
+    var status=form.querySelector('.contact-status');
+    if(btn){btn.disabled=true;btn.textContent='Sending...';}
+    fetch('/api/leads/submit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:value('name'),phone:value('phone'),email:recipient,message:value('message'),site:business})})
+      .then(function(r){if(!r.ok)throw new Error('delivery-failed');form.innerHTML='<div style="padding:1.5rem;text-align:center"><h3>Message sent</h3><p>Thanks for reaching out. We received your note and will be in touch shortly.</p></div>';})
+      .catch(function(){
+        var subject=encodeURIComponent('Inquiry from '+value('name'));
+        var body=encodeURIComponent(value('message')+' — '+value('name')+', '+value('phone'));
+        location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+subject+'&body='+body;
+        if(btn){btn.disabled=false;btn.textContent='Send it';}
+        if(status)status.textContent='Your email app should open with the message ready to send.';
+      });
+  });
+})();
+</script>`;
+}
 
 function sectionFor(id: PageId, t: Theme, c: SiteContent): string {
   const { cards } = layoutOf(t);
@@ -595,6 +653,7 @@ ${canonicalUrl ? `<link rel="canonical" href="${esc(canonicalUrl)}">` : ""}
 <style>${css(t)}</style>
 </head>
 <body class="r-${layout.rhythm} hero-${layout.hero} nav-${layout.nav} cards-${layout.cards}">
+${opts.factReviewed ? "" : `<aside data-fm-draft-note role="note" style="position:sticky;top:0;z-index:9999;padding:12px 18px;background:#fff4d6;color:#3f2600;border-bottom:3px solid #b45309;font:700 13px/1.45 system-ui,sans-serif;text-align:center">DRAFT CONTENT — template and generated business details may be inaccurate. Verify or remove every price, hour, service, credential, review, contact detail, and other claim before publication. This notice is not a verification.</aside>`}
 ${header}
 <main>
 ${bodyPages}
@@ -625,6 +684,7 @@ ${bodyPages}
     <p class="fm-share-status" role="status" aria-live="polite"></p>
   </section>
 </div>
+${contactJs(c.email, c.businessName)}
 ${!physical ? routerJs() : ""}
 ${shareJs(socialTitle, socialDescription, campaign)}
 ${opts.edit ? bridgeJs() : ""}
@@ -641,17 +701,17 @@ function shareJs(title: string, description: string, campaign: string): string {
   function campaignUrl(){
     var u;
     try{u=new URL(location.href);if(u.protocol==='about:')u=new URL('https://example.com/');}catch(e){u=new URL('https://example.com/');}
-    u.searchParams.set('utm_source','share');u.searchParams.set('utm_medium','referral');u.searchParams.set('utm_campaign',${JSON.stringify(campaign)});return u.href;
+    u.searchParams.set('utm_source','share');u.searchParams.set('utm_medium','referral');u.searchParams.set('utm_campaign',${scriptJson(campaign)});return u.href;
   }
-  function setLinks(){var u=campaignUrl(),t=${JSON.stringify(title)},d=${JSON.stringify(description)};
+  function setLinks(){var u=campaignUrl(),t=${scriptJson(title)},d=${scriptJson(description)};
     var links={email:'mailto:?subject='+encodeURIComponent(t)+'&body='+encodeURIComponent(d+' '+u),linkedin:'https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(u),x:'https://twitter.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(u),facebook:'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(u),whatsapp:'https://wa.me/?text='+encodeURIComponent(t+' '+u)};
     Object.keys(links).forEach(function(k){var a=backdrop.querySelector('[data-share="'+k+'"]');if(a)a.href=links[k];});
   }
   function open(){setLinks();backdrop.hidden=false;document.body.classList.add('fm-share-open');close.focus();}
   function shut(){backdrop.hidden=true;document.body.classList.remove('fm-share-open');trigger.focus();}
-  trigger.addEventListener('click',function(){var data={title:${JSON.stringify(title)},text:${JSON.stringify(description)},url:campaignUrl()};if(navigator.share){navigator.share(data).then(function(){status.textContent='Share sheet closed. Visits are measured separately.';}).catch(function(e){if(e&&e.name!=='AbortError')open();});}else open();});
+  trigger.addEventListener('click',function(){var data={title:${scriptJson(title)},text:${scriptJson(description)},url:campaignUrl()};if(navigator.share){navigator.share(data).then(function(){status.textContent='Share sheet closed. Visits are measured separately.';}).catch(function(e){if(e&&e.name!=='AbortError')open();});}else open();});
   close.addEventListener('click',shut);backdrop.addEventListener('click',function(e){if(e.target===backdrop)shut();});
-  backdrop.querySelector('[data-share="native"]').addEventListener('click',function(){if(navigator.share)navigator.share({title:${JSON.stringify(title)},text:${JSON.stringify(description)},url:campaignUrl()});else status.textContent='Device sharing is not available here. Choose a channel below.';});
+  backdrop.querySelector('[data-share="native"]').addEventListener('click',function(){if(navigator.share)navigator.share({title:${scriptJson(title)},text:${scriptJson(description)},url:campaignUrl()});else status.textContent='Device sharing is not available here. Choose a channel below.';});
   backdrop.querySelector('[data-share="copy"]').addEventListener('click',function(){var u=campaignUrl();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(function(){status.textContent='Campaign link copied.';});else{var x=document.createElement('textarea');x.value=u;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();status.textContent='Campaign link copied.';}});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!backdrop.hidden)shut();});
 })();
@@ -946,7 +1006,7 @@ function layoutCss(layout: Required<ThemeLayout>): string {
 }
 
 /** Zip export: one physical HTML file per page. */
-export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?: SocialConfig): Record<string, string> {
+export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?: SocialConfig, factReviewed = false): Record<string, string> {
   const plan = planPages(pageCount, layoutOf(t).order);
   const out: Record<string, string> = {};
   for (const p of plan) {
@@ -954,6 +1014,7 @@ export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?
       pageCount,
       onlyPage: p,
       social,
+      factReviewed,
     });
   }
   return out;

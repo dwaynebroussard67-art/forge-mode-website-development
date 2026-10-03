@@ -7,7 +7,7 @@ export default function Pricing() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
       <SectionHead label="Pricing — Builds + Sentinel" title={<>A clear build price. <Italic>A feature plan you can see.</Italic></>}>
-        Pay for the build and own the files. Member website features are included; advanced Builder, Partner and Founder capabilities are labeled in the Feature Closet before you order—never discovered as a surprise after checkout.
+        Pay for the one-time build and own the exported files. The Builder labels included, paid, and unavailable features in the Feature Closet before checkout.
       </SectionHead>
 
       {/* ── which one do I need? ──────────────────────────────────────
@@ -20,34 +20,33 @@ export default function Pricing() {
           <p className="mlabel">Start here — which of these is you?</p>
           <h3 className="font-display mt-2 text-xl font-bold">Three questions, three answers.</h3>
           <p className="mt-1 text-sm text-muted">
-            Pick the one that sounds like your business. You can change your mind later — nothing here
-            locks you in, and a one-time build is never charged twice.
+            One-time builds are available. The proposed $49/month membership is paused and not accepting signups while recurring service, renewal, and cancellation processes are verified. Site hosting and domains are separate.
           </p>
           <div className="mt-6 grid gap-3 md:grid-cols-3">
             {[
               {
                 id: "build",
                 q: "I just need a website",
-                a: "One price, built tonight, the files are yours.",
+                a: "One-time pricing, a project-specific timeline, and exported files.",
                 price: `from $${PAGE_PRICING[0].price}`,
                 anchor: "one-time",
-                points: ["1–2 pages flat $149", "One Forge pass", "You own every file", "No subscription"],
+                points: ["1–2 pages flat $149", "Preview and export your files", "You receive an integrity manifest", "No subscription"],
               },
               {
                 id: "membership",
-                q: "I'll be changing it a lot",
-                a: "Unlimited edits, whenever you want them.",
-                price: `$${MEMBERSHIP.price}/mo`,
+                q: "I want ongoing editing help",
+                a: "The recurring membership is paused and not currently accepting signups.",
+                price: "Paused",
                 anchor: "membership",
-                points: ["Forge Mode forever", "New pages on 24h turnaround", "Sentinel Watch included", "Cancel anytime"],
+                points: [`Proposed reference price: $${MEMBERSHIP.price}/mo`, "Recurring service and renewal handling are not ready", "Cancellation process is not yet verified", "Choose a one-time build meanwhile"],
               },
               {
                 id: "watch",
-                q: "I want someone keeping an eye on it",
-                a: "We scan it, and fix what breaks.",
-                price: "$29/mo",
+                q: "I want monitoring later",
+                a: "Scheduled monitoring is planned, not live yet.",
+                price: "Coming later",
                 anchor: "sentinel",
-                points: ["Daily autonomous scans", "Email when something fails", "Drift history", "Safe auto-heals on Auto-Heal"],
+                points: ["Free manual audit available now", "Daily scans are not running", "Email alerts are not live", "No Sentinel subscription is sold"],
               },
             ].map((c) => (
               <a
@@ -76,7 +75,7 @@ export default function Pricing() {
             <a href={SITE.phoneHref} className="font-display font-bold text-ember hover:underline">
               custom build from ${CUSTOM_MIN}
             </a>
-            . Same 25% rep rate, no cap on the top end.
+            . Scope, price, and timing require owner approval.
           </p>
         </div>
       </Reveal>
@@ -89,7 +88,7 @@ export default function Pricing() {
               <h3 className="font-display text-xl font-bold">One-time builds — now with an integrity ledger</h3>
               <p className="mt-1 text-sm text-muted">
                 <span className="font-bold text-ink">Starter special: 1 or 2 pages, one flat $149.</span>{" "}
-                Every build includes an embedded provenance manifest and a free Sentinel scan. Bigger site? The price scales with the pages.
+                Each export includes a non-cryptographic provenance manifest; a free manual Sentinel audit is available separately. Bigger site? The price scales with the pages.
               </p>
             </div>
             <table className="fm-table w-full">
@@ -124,7 +123,7 @@ export default function Pricing() {
                   <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk} + integrity ledger
                 </p>
               ))}
-              <p className="flex items-start gap-2.5 text-sm text-ink/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Free Sentinel scan (score + 9 checks) included</p>
+              <p className="flex items-start gap-2.5 text-sm text-ink/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Free manual Sentinel audit available separately</p>
             </div>
           </div>
 
@@ -145,23 +144,29 @@ export default function Pricing() {
             </div>
           </div>
 
-          {/* Sentinel tiers */}
-          <div id="sentinel" className="mt-8 grid scroll-mt-28 gap-4 md:grid-cols-3 lg:grid-cols-3">
+          {/* Sentinel roadmap — do not sell until monitoring and billing exist. */}
+          <div id="sentinel" className="mt-8">
+            <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              <strong>Roadmap only:</strong> the prices below are proposed. Scheduled monitoring, alerts, hosted repairs, and Sentinel subscription checkout are not available today. The free manual audit is available now.
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
             {[
-              { name: "Sentinel Watch", price: "$29", cadence: "/mo", perks: ["Daily autonomous scans", "9-dimensional audit", "Email alerts on fail", "Provenance verification", "Drift history (30 days)"], cta: "Start Watch" },
-              { name: "Sentinel Auto-Heal", price: "$79", cadence: "/mo", perks: ["Everything in Watch", "Auto-patch safe fixes", "Re-chain provenance ledger", "Deploy hook (Netlify/Vercel)", "Slack + webhook alerts"], cta: "Auto-Heal", popular: true },
-              { name: "Agency Sentinel", price: "$199", cadence: "/mo", perks: ["20 sites included", "White-label certificate", "API access", "Client reports PDF", "Priority heal queue"], cta: "Agency" },
+              { name: "Sentinel Watch", price: "$29", cadence: "/mo", availability: "Planned — not available", perks: ["Daily scans (planned)", "9-check manual audit available", "Email alerts (planned)", "Manifest checks (manual)", "Monitoring history (planned)"], cta: "Not available yet" },
+              { name: "Sentinel Auto-Heal", price: "$79", cadence: "/mo", availability: "Planned — not available", perks: ["Watch features (planned)", "Local repair preview available", "Hosted auto-patching (planned)", "Deployment hooks (planned)", "Alerts (planned)"], cta: "Not available yet", popular: true },
+              { name: "Agency Sentinel", price: "$199", cadence: "/mo", availability: "Planned — not available", perks: ["20 monitored sites (planned)", "White-label reports (planned)", "API access (planned)", "Client PDF reports (planned)", "Priority repair queue (planned)"], cta: "Not available yet" },
             ].map((tier) => (
               <div key={tier.name} className={`fm-card p-6 ${tier.popular ? "border-ember ring-2 ring-ember/20" : ""}`}>
                 {tier.popular && <span className="mb-2 inline-block rounded-full bg-ember px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-white">Most Popular</span>}
                 <h4 className="font-display font-bold">{tier.name}</h4>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-widest text-ember">{tier.availability}</p>
                 <p className="font-display mt-2 text-3xl font-extrabold">{tier.price}<span className="text-sm font-medium text-muted">{tier.cadence}</span></p>
                 <ul className="mt-4 space-y-2">
                   {tier.perks.map((pk) => <li key={pk} className="flex gap-2 text-xs"><Check size={12} className="mt-0.5 shrink-0 text-go" />{pk}</li>)}
                 </ul>
-                <Link to="/sentinel" className={`btn-ember mt-5 w-full justify-center !py-2 !text-xs ${tier.popular ? "" : "bg-ink"}`}>{tier.cta} <ArrowRight size={12} /></Link>
+                <Link to="/sentinel" className={`btn-ghost mt-5 w-full justify-center !py-2 !text-xs ${tier.popular ? "border-ember text-ember" : ""}`}>Try the free manual audit <ArrowRight size={12} /></Link>
               </div>
             ))}
+            </div>
           </div>
         </Reveal>
 
@@ -169,36 +174,35 @@ export default function Pricing() {
         <Reveal delay={0.1}>
           <div className="space-y-6">
             <div id="membership" className="grain relative scroll-mt-28 overflow-hidden rounded-[18px] bg-ink p-8 text-white">
-              <p className="mlabel on-dark">The membership — now Sentinel included</p>
+              <p className="mlabel on-dark">The Forge Membership · Paused</p>
               <p className="font-display mt-4 text-5xl font-extrabold">
                 ${MEMBERSHIP.price}
-                <span className="text-base font-medium text-white/60">{MEMBERSHIP.cadence}</span>
+                <span className="text-base font-medium text-white/60">{MEMBERSHIP.cadence} reference price</span>
               </p>
-              <p className="font-serifit mt-3 italic text-white/70">Forge Mode, unlimited + Sentinel Watch. Change anything, anytime, and know it still works.</p>
+              <p className="font-serifit mt-3 italic text-white/70">Proposed benefits only: supported Builder edits and scoped help. No recurring signup is available while delivery, renewal, and cancellation handling are finalized. Sentinel monitoring is not included.</p>
               <ul className="mt-7 space-y-3">
                 {MEMBERSHIP.perks.map((perk) => (
                   <li key={perk} className="flex items-start gap-2.5 text-sm text-white/80">
                     <BadgeCheck size={16} className="mt-0.5 shrink-0 text-ember" /> {perk}
                   </li>
                 ))}
-                <li className="flex items-start gap-2.5 text-sm text-white/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Sentinel Watch included ($29 value) — daily scans</li>
               </ul>
               <Link to="/builder" className="btn-ember mt-9 w-full justify-center">
-                Start with any template <ArrowRight size={16} />
+                Start a one-time build <ArrowRight size={16} />
               </Link>
-              <p className="mt-4 text-center text-xs text-white/50">Cancel anytime. Your site files + manifest stay yours.</p>
+              <p className="mt-4 text-center text-xs text-white/50">Monthly checkout is disabled. Downloaded one-time build files remain yours.</p>
             </div>
 
             <div className="fm-card border-ember/30 bg-ember/5 p-6">
-              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Autonomous Business — No Ops</p>
+              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Sentinel — current scope</p>
               <ul className="mt-3 space-y-2 text-xs leading-relaxed">
-                <li><strong>Lead gen:</strong> Free scan widget → email capture → $29/mo conversion</li>
-                <li><strong>Auto:</strong> Server cron scans orders every 60s (demo) / hourly (prod)</li>
-                <li><strong>Stripe:</strong> Webhook → paid → history → email via your ESP</li>
-                <li><strong>Zero human:</strong> Heal patches are deterministic, no LLM cost for safe fixes</li>
-                <li><strong>Moat:</strong> 24-hour builds, Forge Mode, Sentinel watching after, a human on the phone</li>
+                <li><strong>Manual audit:</strong> paste HTML for an in-browser 9-check report</li>
+                <li><strong>Public URL:</strong> requires the separately hosted API</li>
+                <li><strong>Repair:</strong> download and review a patched copy; no live deploy</li>
+                <li><strong>Not connected:</strong> scheduled site scans, email alerts, paid tiers, and auto-deploy</li>
+                <li><strong>Current history:</strong> server scans may be recorded when the API is configured</li>
               </ul>
-              <Link to="/sentinel" className="btn-ghost mt-4 w-full justify-center !py-2 !text-xs"><Activity size={12} /> Live Sentinel Dashboard</Link>
+              <Link to="/sentinel" className="btn-ghost mt-4 w-full justify-center !py-2 !text-xs"><Activity size={12} /> Try the manual audit</Link>
             </div>
           </div>
         </Reveal>
@@ -206,11 +210,12 @@ export default function Pricing() {
 
       <Reveal className="mt-12">
         <div className="rounded-[18px] border border-dashed border-ember/50 bg-ember/5 px-7 py-6 text-sm leading-relaxed text-ink/80">
-          <p className="font-display font-bold text-ink">The 3 AM rule + Sentinel.</p>
+          <p className="font-display font-bold text-ink">Clear scope + Sentinel.</p>
           <p className="mt-1">
-            Call us at {SITE.phone} any hour. Somebody answers; if not, we check messages often.
-            24-hour build guarantee scales with size — a ten-page dynamic build at 3 AM may cost extra,
-            but if the price is right, we start tonight. And Sentinel watches it after — autonomously.
+            Call or text {SITE.phone}; if we miss you, leave a message. We confirm scope, pricing, and
+            expected delivery timing for each project before work begins. “If the price is right, we
+            start tonight” is our slogan, not a 24-hour turnaround guarantee. Sentinel’s free manual
+            audit is available now; ongoing monitoring is not live.
           </p>
         </div>
       </Reveal>

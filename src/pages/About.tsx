@@ -4,48 +4,47 @@ import { Italic, MLabel, Reveal, SectionHead } from "../components/ui";
 import { SITE } from "../config/site";
 
 const boxes = [
-  { t: "Privately owned", d: "Not a chain, not a franchise. Somebody's name is on the door." },
-  { t: "Established 5+ years", d: "Still here because they're good. A few exceptions, but proven success is the rule." },
-  { t: "Invisible online", d: "A tired Facebook page at best. Great business, zero web presence. That's the gap we close." },
+  { t: "Independent businesses", d: "A straightforward website for a local shop, trade, or service business." },
+  { t: "Clear project scope", d: "Agree on the pages, price, and timing before work begins." },
+  { t: "Files you can keep", d: "Download the exported site and choose a hosting provider that fits your needs." },
 ];
 
 export default function About() {
   return (
     <div className="pt-32 md:pt-40">
       <div className="mx-auto max-w-7xl px-5 md:px-8">
-        <SectionHead label="Our story" title={<>We got tired of watching good people <Italic>get played.</Italic></>}>
-          Forge Mode Incorporated started with one observation: the two options small businesses
-          had were both traps.
+        <SectionHead label="Our approach" title={<>Clear scope. Useful sites. <Italic>Files you can keep.</Italic></>}>
+          Forge Mode Development is a website studio in {SITE.city}, Louisiana. We focus on the work,
+          the agreed price, and a clear handoff—not blanket promises about timing or search results.
         </SectionHead>
 
         <div className="grid gap-10 lg:grid-cols-2">
           <Reveal>
             <div className="space-y-5 text-base leading-relaxed text-ink/80">
               <p>
-                Option one: the big builders. Hundreds of thousands of dollars, months of waiting,
-                and forever enslaved — every tiny change costs another invoice. Option two: the AI
-                builders. “Tell us a sentence and we'll build it!” Then it's never right, and the
-                second it starts getting right, the paywall slams down and they take your idea with them.
+                Website projects differ in scope, ongoing costs, and file ownership. We built Forge
+                Mode Development in {SITE.city} to offer a clear project price, a practical build
+                preview, and downloadable files you can keep. Compare the deliverables and hosting
+                terms before choosing any provider; no single plan is right for every business.
               </p>
               <p>
-                So we built the third option out of {SITE.city}. Fast, human, and honest. Call us at
-                3 in the morning — somebody answers. If we miss, we check our messages often.
-                We guarantee 24-hour builds: any website you want, within reason, online in a day.
-                Want a ten-page dynamic site overnight? That's a price conversation. But if the price
-                is right, we start tonight.
+                We review each brief and confirm scope and delivery timing for that project before
+                work begins. “If the price is right, we start tonight” is our slogan, not a blanket
+                same-day or 24-hour service guarantee. Call or text us; if we miss you, leave a
+                message and we’ll follow up when available.
               </p>
               <p>
-                And because your website should belong to you, every build ships with{" "}
-                <strong>Forge Mode</strong> — our universal editor that lets you change anything on
-                any page. Buy it once, or join the membership. Either way: your files, your business,
-                your name on the door.
+                Forge Mode lets you edit text and selected styling in the builder, then export site
+                files and a build manifest. The manifest uses non-cryptographic checksums; it does
+                not verify who authored the site or whether its business claims are accurate.
+                Hosting and domain arrangements are separate from the exported files.
               </p>
             </div>
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
               {[
-                { icon: <Clock size={18} />, t: "24-hour builds", d: "Guaranteed turnaround, scaled to size." },
-                { icon: <Handshake size={18} />, t: "Humans answer", d: "A person, not a ticket queue." },
-                { icon: <ShieldCheck size={18} />, t: "You own it", d: "Files extracted, no hostage hosting." },
+                { icon: <Clock size={18} />, t: "Project-specific timing", d: "Scope and delivery timing are confirmed before work begins." },
+                { icon: <Handshake size={18} />, t: "Direct contact", d: "Call or text; leave a message if we miss you." },
+                { icon: <ShieldCheck size={18} />, t: "You keep the files", d: "Download your export and choose where to host it." },
               ].map((v) => (
                 <div key={v.t} className="fm-card p-5">
                   <span className="text-ember">{v.icon}</span>
@@ -60,10 +59,11 @@ export default function About() {
             <div className="overflow-hidden rounded-[18px] border border-line">
               <img src="/images/real/team-meeting.jpg" alt="The Forge Mode team at work" className="h-72 w-full object-cover" />
               <div className="bg-white p-7">
-                <MLabel>Who we hunt for</MLabel>
+                <MLabel>Who we build for</MLabel>
                 <p className="mt-3 text-sm text-muted">
-                  Every morning our team researches businesses that check all three boxes — they're
-                  the ones who need us most.
+                  We work with independent businesses that want a clear, practical web presence.
+                  Any speculative demo is unofficial; its facts and example copy must be reviewed
+                  by the business before publication.
                 </p>
                 <ul className="mt-5 space-y-4">
                   {boxes.map((b, i) => (
@@ -86,9 +86,9 @@ export default function About() {
 
         <div className="my-24 grid gap-5 md:grid-cols-3 md:my-32">
           {[
-            { img: "/images/brand-studio.jpg", cap: "The build floor, most nights." },
-            { img: "/images/brand-craft.jpg", cap: "Measured twice. Shipped in 24." },
-            { img: "/images/real/team-collab.jpg", cap: "Research hour, every morning." },
+            { img: "/images/brand-studio.jpg", cap: "The Forge Mode studio." },
+            { img: "/images/brand-craft.jpg", cap: "Measured twice. Built to the brief." },
+            { img: "/images/real/team-collab.jpg", cap: "Planning the next project." },
           ].map((g) => (
             <figure key={g.cap} className="fm-card overflow-hidden">
               <img src={g.img} alt={g.cap} className="h-56 w-full object-cover" />

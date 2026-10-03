@@ -23,7 +23,7 @@ The useful pattern is not “copy every competitor.” Reviews reward a few outc
 - **Performance degradation:** larger visual projects can make editors or generated apps slow.
 - **Billing and support friction:** negative reviews cluster around unexpected billing and slow help, even when the builder itself is capable.
 
-These cautions are why the closet labels each item **Ready**, **Beta**, or **Roadmap**, prevents roadmap features from being selected or billed, and exposes the required tier before checkout.
+These cautions are why the closet labels each item **Ready**, **Beta**, or **Roadmap**. Only **Ready** features are selectable on paid orders. Beta previews and roadmap features cannot be selected or billed; the required tier is shown before checkout.
 
 ## Closet architecture
 
@@ -56,7 +56,7 @@ The second research pass expanded the closet from 29 to 75 capabilities. The mos
 
 ## Product rule
 
-A listing in the closet is not automatically a claim that it ships. Only **Ready** features may be sold as complete. **Beta** must state its limits. **Roadmap** remains visible for planning but disabled and cannot be charged. This protects the customer from vaporware and gives Forge Mode an honest delivery ledger.
+A listing in the closet is not automatically a claim that it ships. Only **Ready** features may be selected on a paid order. **Beta** items are visible previews but cannot be selected or charged until their limits and fulfillment are verified. **Roadmap** remains visible for planning but disabled and cannot be charged. This protects the customer from vaporware and gives Forge Mode an honest delivery ledger.
 
 ## Scale recommendation: 1,000 templates and 1,000 features
 

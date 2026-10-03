@@ -1,10 +1,7 @@
-/* ── The ingest window ─────────────────────────────────────────────
- * One textarea, one button. Paste everything you found out about the
- * business — labeled lines or a wall of notes — and the boxes fill
- * themselves. The window is deliberately mode-agnostic: the page
- * decides what "fill the boxes" means (the Build Studio brief, the
- * Tonight's-targets entry card). Filled boxes come back as green
- * chips; each chip has an ✕ that puts that one box back.            */
+/* ── The notes ingest window ────────────────────────────────────────
+ * One textarea, one button. Parse operator-provided notes into editable
+ * fields. Extraction is a convenience only; it never verifies facts or
+ * sources. The component is shared by the Builder and target queue.  */
 
 import { Check, Inbox, Loader2, X, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -39,7 +36,7 @@ export default function IntelIngest({
   onUndo,
   onReset,
   hint,
-  cta = "Plug it in — fill the boxes",
+  cta = "Extract fields from notes",
   placeholder = INTEL_PLACEHOLDER,
   rows = 5,
 }: Props) {
@@ -85,7 +82,7 @@ export default function IntelIngest({
     <div className="fm-card border-ember/30 bg-ember/5 p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="mlabel ember flex items-center gap-2">
-          <Inbox size={13} /> Research ingest
+          <Inbox size={13} /> Notes ingest
         </p>
         {filledRows.length > 0 && (
           <button
@@ -102,7 +99,7 @@ export default function IntelIngest({
       </div>
       <p className="mt-1 text-xs leading-relaxed text-muted">
         {hint ??
-          "Paste everything you found out about the business — labels optional. We read it and fill the boxes for you."}
+          "Paste notes to prefill editable fields. Check each value against its source; this tool extracts text but does not verify facts."}
       </p>
 
       <textarea

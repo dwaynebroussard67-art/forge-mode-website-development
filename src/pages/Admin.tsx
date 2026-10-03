@@ -3,11 +3,10 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { MLabel } from "../components/ui";
 import {
   COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor,
-  MONTHLY_PLAN_BONUS, MONTHLY_PLAN_BONUS_MIN_TIER,
 } from "../config/site";
 import {
-  addCode, apiUrl, changePassword, dealProblem, health, isAuthed, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
-  login, logout, newDeal, newLead, removeDeal, saveDeal, saveLead, sessionName, sessionRole, validateSession,
+  addCode, apiUrl, changePassword, dealProblem, health, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
+  login, logout, newDeal, newLead, removeDeal, requiresPasswordChange, saveDeal, saveLead, sessionName, sessionRole, sessionUser, validateSession,
   type HealthStatus,
 } from "../lib/store";
 import { isAdmin } from "../lib/portal";
@@ -19,6 +18,13 @@ import { cn } from "../utils/cn";
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const pct = `${Math.round(COMMISSION_RATE * 100)}%`;
 
+function generateTemporaryPassword(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_!";
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
 const STAGES: LeadRecord["stage"][] = ["researched", "built", "called", "won", "lost"];
 const STAGE_STYLE: Record<string, string> = {
   researched: "bg-paper-2 text-muted border-line",
@@ -29,7 +35,8 @@ const STAGE_STYLE: Record<string, string> = {
 };
 
 export default function Admin() {
-  const [authed, setAuthed] = useState(isAuthed());
+  const [authed, setAuthed] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
@@ -51,22 +58,24 @@ export default function Admin() {
   const [dKind, setDKind] = useState<DealRecord["kind"]>("template");
   const [dPages, setDPages] = useState(1);
   const [dAmount, setDAmount] = useState<string>(String(CUSTOM_MIN));
-  const [dMonthlyTier, setDMonthlyTier] = useState<number | null>(null);
   const [dNotes, setDNotes] = useState("");
   const [dMsg, setDMsg] = useState("");
   const [dBusy, setDBusy] = useState(false);
   const dealAmount = dKind === "template" ? priceFor(dPages) : Number(dAmount) || 0;
-  const dealPreview = useMemo(() => commissionFor(dealAmount, dMonthlyTier, dKind === "custom"), [dealAmount, dMonthlyTier, dKind]);
+  const dealPreview = useMemo(() => commissionFor(dealAmount, null, dKind === "custom"), [dealAmount, dKind]);
   const dealErr = dealProblem({ business: dBusiness, kind: dKind, amount: dealAmount });
 
   const [status, setStatus] = useState<HealthStatus | null | undefined>(undefined);
   const [staff, setStaff] = useState<{ user: string; name: string; role: string }[]>([]);
   const [pwCur, setPwCur] = useState("");
   const [pwNext, setPwNext] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [ownerUsername, setOwnerUsername] = useState(sessionUser());
   const [pwMsg, setPwMsg] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
   const [resetUser, setResetUser] = useState("");
-  const [resetPass, setResetPass] = useState("");
   const [resetMsg, setResetMsg] = useState("");
+  const [resetCredentials, setResetCredentials] = useState<{ user: string; pass: string } | null>(null);
 
   async function refresh() {
     setLeads(await listLeads());
@@ -95,7 +104,6 @@ export default function Admin() {
           kind: dKind,
           pages: dKind === "template" ? dPages : undefined,
           amount: dealAmount,
-          monthlyTier: dMonthlyTier,
           rep: sessionName(),
           notes: dNotes,
         })
@@ -106,10 +114,9 @@ export default function Admin() {
         return;
       }
       const d = r.deal; // what the server actually stored — not what we sent
-      setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} to you${d.commissionBonus ? ` (incl. ${money(d.commissionBonus)} tier ${d.monthlyTier} monthly-plan bonus)` : ""}.`);
+      setDMsg(`Logged ${d.business} — ${money(d.amount)} sale, ${money(d.commissionTotal)} base commission pending owner review/payout.`);
       setDBusiness("");
       setDLead("");
-      setDMonthlyTier(null);
       setDNotes("");
     } finally {
       setDBusy(false);
@@ -144,7 +151,8 @@ export default function Admin() {
       const ok = await validateSession();
       if (!alive) return;
       setAuthed(ok);
-      if (ok) await refresh();
+      setAuthChecking(false);
+      if (ok && !requiresPasswordChange()) await refresh();
     })();
     return () => {
       alive = false;
@@ -153,7 +161,7 @@ export default function Admin() {
   }, []);
 
   useEffect(() => {
-    if (authed) void refresh();
+    if (authed && !requiresPasswordChange()) void refresh();
   }, [authed]);
 
   async function doLogin(e: FormEvent) {
@@ -164,6 +172,7 @@ export default function Admin() {
       const r = await login(user, pass);
       if (r.ok) {
         setAuthed(true);
+        if (r.user) setOwnerUsername(r.user);
         setPass("");
       } else setErr(r.error || "Nope.");
     } catch {
@@ -173,9 +182,36 @@ export default function Admin() {
     }
   }
 
+  async function submitForcedPassword(e: FormEvent) {
+    e.preventDefault();
+    if (pwNext.length < 12) {
+      setPwMsg("Choose at least 12 characters.");
+      return;
+    }
+    if (pwNext !== pwConfirm) {
+      setPwMsg("The passwords do not match.");
+      return;
+    }
+    setPwBusy(true);
+    const result = await changePassword("", pwNext);
+    setPwBusy(false);
+    if (!result.ok) {
+      setPwMsg(result.error || "Couldn't set the new password.");
+      return;
+    }
+    setPwNext("");
+    setPwConfirm("");
+    setPwMsg("");
+    await refresh();
+  }
+
   async function update(l: LeadRecord) {
     await saveLead(l);
     setLeads(await listLeads());
+  }
+
+  if (authChecking) {
+    return <div className="grid min-h-[70vh] place-items-center bg-ink px-5 text-sm text-white">Checking staff session…</div>;
   }
 
   if (!authed) {
@@ -184,7 +220,7 @@ export default function Admin() {
         <form onSubmit={doLogin} className="fm-card w-full max-w-sm bg-white p-8">
           <MLabel ember>Staff portal</MLabel>
           <h1 className="font-display mt-3 text-2xl font-extrabold">Clock in.</h1>
-          <p className="mt-1 text-sm text-muted">Owner-issued credentials only. Activity logs to your name.</p>
+          <p className="mt-1 text-sm text-muted">Use the owner-issued account. If staff access is lost, ask the owner for a reset. Owner recovery requires access to the API server; there is no email reset.</p>
           <label className="mt-6 block">
             <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Username</span>
             <input className="fm-input" value={user} onChange={(e) => setUser(e.target.value)} autoFocus autoComplete="username" required />
@@ -197,7 +233,7 @@ export default function Admin() {
           <button type="submit" disabled={busy} className="btn-ember mt-6 w-full justify-center">
             <KeyRound size={15} /> {busy ? "Checking…" : "Enter"}
           </button>
-          <p className="mt-4 text-center font-mono text-[10px] uppercase tracking-widest text-muted">demo: owner / start-tonight</p>
+          <p className="mt-3 text-center text-xs leading-relaxed text-muted">Usernames are case-insensitive. A new or reset account must replace its temporary password on first sign-in.</p>
         </form>
       </div>
     );
@@ -216,6 +252,30 @@ export default function Admin() {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a href="/training" className="btn-ember">Back to your portal</a>
         </div>
+      </div>
+    );
+  }
+
+  if (requiresPasswordChange()) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-ink px-5 py-20">
+        <form onSubmit={submitForcedPassword} className="fm-card w-full max-w-md bg-white p-8">
+          <MLabel ember>Security setup</MLabel>
+          <h1 className="font-display mt-3 text-2xl font-extrabold">Set a private password.</h1>
+          <p className="mt-1 text-sm leading-relaxed text-muted">This temporary sign-in is restricted. Choose a new password of at least 12 characters before using the staff portal.</p>
+          <label className="mt-6 block">
+            <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">New password</span>
+            <input type="password" className="fm-input" value={pwNext} onChange={(e) => setPwNext(e.target.value)} autoFocus autoComplete="new-password" required minLength={12} />
+          </label>
+          <label className="mt-4 block">
+            <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Confirm new password</span>
+            <input type="password" className="fm-input" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" required minLength={12} />
+          </label>
+          {pwMsg && <p className="mt-3 text-sm text-red-600">{pwMsg}</p>}
+          <button type="submit" disabled={pwBusy} className="btn-ember mt-6 w-full justify-center">
+            <KeyRound size={14} /> {pwBusy ? "Updating…" : "Set password and continue"}
+          </button>
+        </form>
       </div>
     );
   }
@@ -365,10 +425,10 @@ export default function Admin() {
           <div className="grid gap-4 md:grid-cols-4">
             {(
               [
-                ["Custom builds", `${money(CUSTOM_MIN)} min`, "No cap. Quote what the job is worth — never under the floor."],
+                ["Custom builds", `${money(CUSTOM_MIN)} min`, "Owner-approved scope and quote required; portal amounts are capped at $1,000,000."],
                 ["Your cut", pct, `Of every sale. A ${money(CUSTOM_MIN)} custom job pays you ${money(CUSTOM_MIN_COMMISSION)} minimum.`],
-                ["Monthly-plan bonus", `+${money(MONTHLY_PLAN_BONUS)}`, `Only when a customer signs tier ${MONTHLY_PLAN_BONUS_MIN_TIER} or tier 4 monthly. The $49 plan and tier 2 do not qualify.`],
-                ["Template builds", `${money(PAGE_PRICING[0].price)}–${money(PAGE_PRICING[PAGE_PRICING.length - 1].price)}`, `Base ${pct}; the monthly-plan bonus is separate and only applies to tiers 3–4.`],
+                ["Tiered-plan bonus", "Inactive", "The $50 tier 3–4 threshold is retained for future planning; no tiered monthly product is offered and the API awards no bonus."],
+                ["Template builds", `${money(PAGE_PRICING[0].price)}–${money(PAGE_PRICING[PAGE_PRICING.length - 1].price)}`, `${pct} base commission; no monthly-plan bonus is active.`],
               ] as const
             ).map(([label, big, hint]) => (
               <div key={label} className="fm-card p-5">
@@ -430,10 +490,11 @@ export default function Admin() {
                 </label>
               ) : (
                 <label className="mt-3 block">
-                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Sale price (≥ {money(CUSTOM_MIN)}, no cap)</span>
+                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Sale price (≥ {money(CUSTOM_MIN)}, ≤ $1,000,000)</span>
                   <input
                     type="number"
                     min={CUSTOM_MIN}
+                    max={1000000}
                     step={25}
                     className="fm-input"
                     value={dAmount}
@@ -443,21 +504,9 @@ export default function Admin() {
                 </label>
               )}
 
-              <label className="mt-4 block">
-                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Monthly plan sold with this close</span>
-                <select
-                  className="fm-input"
-                  value={dMonthlyTier ?? ""}
-                  onChange={(e) => setDMonthlyTier(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">No monthly plan</option>
-                  <option value="1">Tier 1 — $49/mo plan (no bonus)</option>
-                  <option value="2">Tier 2 monthly plan (no bonus)</option>
-                  <option value="3">Tier 3 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
-                  <option value="4">Tier 4 monthly plan — qualifies for +{money(MONTHLY_PLAN_BONUS)}</option>
-                </select>
-                <span className="mt-1 block text-[11px] text-muted">The $50 is for signing a tier 3 or tier 4 monthly customer — not for closing the same day.</span>
-              </label>
+              <div className="mt-4 rounded-lg border border-line bg-paper-2 px-3 py-2 text-[11px] leading-relaxed text-muted">
+                Recurring membership sales are paused. The legacy $50 tier 3–4 bonus is inactive until a tiered monthly product and its verification process exist.
+              </div>
 
               <textarea
                 className="fm-input mt-3 !py-2 text-xs"
@@ -738,7 +787,7 @@ export default function Admin() {
           {!isOwner ? (
             <div className="fm-card p-8 text-center">
               <p className="mlabel ember">Owner only</p>
-              <p className="mt-2 text-sm text-muted">The intake queue is visible to the owner account.<br/>Log in as <code className="font-mono">owner / start-tonight</code> to see stamped applications.</p>
+              <p className="mt-2 text-sm text-muted">The intake queue is visible to the owner account. The API host provisions the owner login; this page does not create a default account.</p>
             </div>
           ) : (
             <>
@@ -746,9 +795,9 @@ export default function Admin() {
                 <div>
                   <p className="mlabel ember">Gated intake</p>
                   <h2 className="font-display text-xl font-bold">Stamped applications → intake keys</h2>
-                  <p className="mt-1 text-xs text-muted">Every forge-mode-jobs submit mints <code className="font-mono">FM-APP-XXXXXX</code>. That key opens <code className="font-mono">/intake?code=FM-APP-...</code> and unlocks the training download. Newest first — queue order is application time.</p>
+                  <p className="mt-1 text-xs text-muted">The API mints a high-entropy stamp when an application is submitted. That key opens <code className="font-mono">/intake?code=FM-APP-...</code> and unlocks the training download. Newest first — queue order is application time.</p>
                 </div>
-                <a href="/intake?code=FM-APP-DEMO01" target="_blank" className="btn-ghost !py-2 !text-xs">Open intake (demo key)</a>
+                {import.meta.env.DEV && <a href="/intake?code=FM-APP-DEMO01" target="_blank" rel="noreferrer" className="btn-ghost !py-2 !text-xs">Open intake (local demo)</a>}
               </div>
               <div className="mt-5 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full border border-line bg-white px-3 py-1 font-mono uppercase tracking-widest">Total: {apps.length}</span>
@@ -782,7 +831,7 @@ export default function Admin() {
               </div>
               <div className="mt-4 rounded-xl border border-dashed border-line bg-paper-2/60 px-4 py-3 text-xs leading-relaxed text-muted">
                 <strong className="text-ink">Wiring:</strong> forge-mode-jobs form should <code className="font-mono">POST</code> to <code className="font-mono">{apiUrl("/api/applications")}</code> (CORS * allowed, no auth) on submit, take the returned <code className="font-mono">code</code>, and redirect to <code className="font-mono">{window.location.origin}/intake?code=FM-APP-...</code> via the final walkthrough button. The key is the queue position — earliest <code className="font-mono">createdAt</code> is first in line.{" "}
-                <strong className="text-ink">API host:</strong> <code className="font-mono">{apiUrl("") || window.location.origin}</code>{apiUrl("") ? "" : " (same origin — visit with ?api=https://your-api-host to point elsewhere, ?api=clear to reset)"}
+                <strong className="text-ink">API host:</strong> <code className="font-mono">{apiUrl("") || window.location.origin}</code>{apiUrl("") ? "" : " (same origin — set VITE_FORGE_API at build time to use a separate API; runtime URL overrides are disabled)"}
               </div>
             </>
           )}
@@ -794,7 +843,7 @@ export default function Admin() {
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
           <div className="fm-card h-fit p-6">
             <p className="mlabel">Hookup status</p>
-            <p className="mt-1 text-xs text-muted">Green means money and orders flow. Red tells you exactly what to add in <span className="font-mono">server/.env</span>.</p>
+            <p className="mt-1 text-xs text-muted">These are configuration signals, not end-to-end payment tests. Verify a test checkout and signed webhook delivery before accepting live payments.</p>
             <div className="mt-5 space-y-3">
               <StatusRow
                 ok={status != null}
@@ -803,18 +852,23 @@ export default function Admin() {
               />
               <StatusRow
                 ok={!!status?.stripe}
-                label="Stripe payments"
-                hint={status?.stripe ? "Connected — checkout takes real cards." : "Add STRIPE_SECRET_KEY in server/.env, restart server."}
+                label="Stripe secret key"
+                hint={status?.stripe ? "Key is configured; complete a test checkout before accepting live payments." : "Add STRIPE_SECRET_KEY on the API host and restart the server."}
               />
               <StatusRow
                 ok={!!status?.membershipPrice}
-                label="Membership price ($49/mo)"
-                hint={status?.membershipPrice ? "Recurring price set." : "Create the $49/mo price in Stripe → STRIPE_MEMBERSHIP_PRICE_ID."}
+                label="Membership reference amount"
+                hint={status?.membershipPrice ? "Amount comes from src/config/pricing.json; no Stripe Price ID is used." : "Check membershipPrice in src/config/pricing.json."}
+              />
+              <StatusRow
+                ok={!!status?.membershipAvailable}
+                label="Recurring membership checkout"
+                hint={status?.membershipAvailable ? "Enabled by configuration; verify fulfillment, renewals, and cancellation in test mode." : "Paused by default. Keep it paused until recurring fulfillment, renewal, and cancellation are ready."}
               />
               <StatusRow
                 ok={!!status?.webhook}
-                label="Stripe webhook (marks orders paid)"
-                hint={status?.webhook ? "Signing secret set." : "Point a webhook at /api/stripe-webhook → STRIPE_WEBHOOK_SECRET."}
+                label="Stripe webhook signing secret"
+                hint={status?.webhook ? "Secret is configured; send a signed test event to verify endpoint reachability." : "Point a webhook at /api/stripe-webhook and set its signing secret on the API host."}
               />
               <StatusRow
                 ok={!!status?.model}
@@ -829,27 +883,47 @@ export default function Admin() {
 
           <div className="space-y-8">
             <div className="fm-card p-6">
-              <p className="mlabel">Change my password</p>
+              <p className="mlabel">Login security</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Passwords are one-way hashed. They cannot be recovered; a reset replaces the credential and revokes existing sessions.
+              </p>
+              {isOwner && (
+                <label className="mt-4 block">
+                  <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Owner username (case-insensitive)</span>
+                  <input className="fm-input font-mono" value={ownerUsername} onChange={(e) => setOwnerUsername(e.target.value.toLowerCase())} autoComplete="username" />
+                </label>
+              )}
               <label className="mt-4 block">
                 <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Current password</span>
                 <input type="password" className="fm-input" value={pwCur} onChange={(e) => setPwCur(e.target.value)} autoComplete="current-password" />
               </label>
               <label className="mt-3 block">
-                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">New password (8+ characters)</span>
-                <input type="password" className="fm-input" value={pwNext} onChange={(e) => setPwNext(e.target.value)} autoComplete="new-password" />
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">New password (12+ characters)</span>
+                <input type="password" className="fm-input" value={pwNext} onChange={(e) => setPwNext(e.target.value)} autoComplete="new-password" minLength={12} />
+              </label>
+              <label className="mt-3 block">
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Confirm new password</span>
+                <input type="password" className="fm-input" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" minLength={12} />
               </label>
               <button
                 onClick={async () => {
-                  const r = await changePassword(pwCur, pwNext);
-                  setPwMsg(r.ok ? "Password changed. Use the new one next time you clock in." : r.error || "Couldn't change it.");
+                  if (pwNext.length < 12) { setPwMsg("Choose a password of at least 12 characters."); return; }
+                  if (pwNext !== pwConfirm) { setPwMsg("The passwords do not match."); return; }
+                  setPwBusy(true);
+                  const r = await changePassword(pwCur, pwNext, undefined, isOwner ? ownerUsername : undefined);
+                  setPwBusy(false);
+                  setPwMsg(r.ok ? `Login security updated${r.user ? ` for ${r.user}` : ""}.` : r.error || "Couldn't update login security.");
                   if (r.ok) {
                     setPwCur("");
                     setPwNext("");
+                    setPwConfirm("");
+                    if (r.user) setOwnerUsername(r.user);
                   }
                 }}
-                className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs"
+                disabled={pwBusy}
+                className="btn-ember mt-4 w-full justify-center !py-2.5 !text-xs disabled:opacity-60"
               >
-                <KeyRound size={14} /> Update password
+                <KeyRound size={14} /> {pwBusy ? "Updating…" : isOwner ? "Update username and password" : "Update password"}
               </button>
               {pwMsg && <p className="mt-3 text-center text-xs text-muted">{pwMsg}</p>}
             </div>
@@ -867,24 +941,40 @@ export default function Admin() {
                   {staff.length === 0 && <p className="text-xs text-muted">Start the staff server to manage accounts.</p>}
                 </div>
                 <p className="mlabel mt-6">Reset a staff password</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <input className="fm-input" placeholder="username" value={resetUser} onChange={(e) => setResetUser(e.target.value)} />
-                  <input type="password" className="fm-input" placeholder="new password" value={resetPass} onChange={(e) => setResetPass(e.target.value)} autoComplete="new-password" />
-                </div>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Issues a random temporary password, revokes that user’s active sessions, and requires a private password change at next sign-in. Deliver it through a separate private channel.</p>
+                <input className="fm-input mt-3" placeholder="staff username" value={resetUser} onChange={(e) => setResetUser(e.target.value)} autoComplete="off" />
                 <button
                   onClick={async () => {
-                    const r = await changePassword("", resetPass, resetUser);
-                    setResetMsg(r.ok ? `Password for “${resetUser.trim()}” reset.` : r.error || "Couldn't reset it.");
+                    const target = resetUser.trim().toLowerCase();
+                    if (!target) { setResetMsg("Enter the staff username first."); return; }
+                    if (target === sessionUser().toLowerCase()) { setResetMsg("Use Login security above to change your own password."); return; }
+                    const temporary = generateTemporaryPassword();
+                    const r = await changePassword("", temporary, target);
+                    setResetMsg(r.ok ? "Temporary password issued. It is shown below once; copy it now." : r.error || "Couldn't reset it.");
                     if (r.ok) {
+                      setResetCredentials({ user: target, pass: temporary });
                       setResetUser("");
-                      setResetPass("");
                     }
                   }}
                   className="btn-ghost mt-3 w-full justify-center !py-2.5 !text-xs"
                 >
-                  Reset staff password
+                  Generate temporary password
                 </button>
                 {resetMsg && <p className="mt-3 text-center text-xs text-muted">{resetMsg}</p>}
+                {resetCredentials && (
+                  <div className="mt-4 rounded-xl border border-go/40 bg-go/5 p-4">
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-muted">Temporary login — send privately</p>
+                    <p className="mt-2 font-mono text-sm"><strong>Username:</strong> {resetCredentials.user}</p>
+                    <p className="mt-1 break-all font-mono text-sm"><strong>Password:</strong> {resetCredentials.pass}</p>
+                    <button
+                      type="button"
+                      onClick={() => void navigator.clipboard?.writeText(`Username: ${resetCredentials.user}\nTemporary password: ${resetCredentials.pass}\nSign in to ${window.location.origin}/training and choose a private password immediately.`)}
+                      className="btn-ghost mt-3 w-full justify-center !py-2 !text-xs"
+                    >
+                      Copy reset details
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

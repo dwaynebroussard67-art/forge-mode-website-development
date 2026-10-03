@@ -3,171 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Forge Mode — Social Post Contact Sheet</title>
+<title>Forge Mode Development — social asset review</title>
 <style>
-  :root{ --ink:#0b0b0d; --ember:#c2410c; --ember-soft:#e36a3a; --paper:#f7f5f1; --line:#d8d3ca; --muted:#4f4c47; }
+  :root{--ink:#0b0b0d;--ember:#c2410c;--paper:#f7f5f1;--line:#d8d3ca;--muted:#cbc5bc}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--ink);color:#fff;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:1180px;margin:0 auto;padding:48px 24px 80px}
-  .mark{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.28em;color:var(--ember-soft);text-transform:uppercase}
-  h1{font-size:clamp(28px,5vw,46px);line-height:1.05;margin:14px 0 10px;letter-spacing:-.02em}
-  h1 em{font-family:Georgia,serif;color:var(--ember-soft);font-style:italic}
-  .lead{color:#c9c5bc;max-width:62ch;font-size:16px;line-height:1.65;margin:0}
-  .rule{height:1px;background:linear-gradient(90deg,var(--ember),transparent);margin:34px 0 26px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:26px}
-  .card{background:#14161a;border:1px solid #262a30;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-  .card img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#000}
-  .body{padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
-  .tag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ember-soft)}
-  .card h2{font-size:16px;margin:0;line-height:1.3;letter-spacing:-.01em}
-  .head{font-size:13px;color:#fff;border-left:2px solid var(--ember);padding-left:9px;font-family:Georgia,serif;font-style:italic}
-  .meta{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:#8d8a84;word-break:break-all;margin-top:auto;padding-top:10px;border-top:1px solid #23262b}
-  .uses{font-size:12.5px;color:#a9a5a0;line-height:1.55}
-  .note{margin-top:44px;border:1px solid #2a2f36;background:#111318;border-radius:14px;padding:20px 22px}
-  .note h3{margin:0 0 8px;font-size:14px;letter-spacing:.02em}
-  .note p{margin:0;color:#a9a5a0;font-size:13.5px;line-height:1.6}
-  code{background:#1a1d21;border:1px solid #2c3138;padding:1px 6px;border-radius:5px;font-size:12px;color:#e0dcd6}
+  body{margin:0;background:var(--ink);color:#fff;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:900px;margin:0 auto;padding:48px 24px 80px}
+  .mark{font:11px ui-monospace,monospace;letter-spacing:.28em;color:#ff8a5b;text-transform:uppercase}
+  h1{font-size:clamp(28px,5vw,46px);line-height:1.05;margin:16px 0}
+  h1 em{font-family:Georgia,serif;color:#ff8a5b}
+  .warning{margin:24px 0;padding:20px;border:2px solid #fb923c;border-radius:14px;background:#431407;color:#ffedd5;font-weight:700;line-height:1.6}
+  p,li{color:var(--muted);font-size:15px;line-height:1.7}
+  h2{margin-top:32px;font-size:20px}
+  code{background:#1a1d21;border:1px solid #2c3138;padding:2px 6px;border-radius:5px;color:#fff}
+  a{color:#ff8a5b}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="mark">Forge Mode Incorporated</div>
-  <h1>Social post contact sheet <em>— 11 posts, all ready</em></h1>
-  <p class="lead">Every image below is square (1080×1080 friendly) and generated in-house to the site palette — ink <code>#0b0b0d</code>, ember <code>#c2410c</code>. Captions for each post live in <code>docs/SOCIAL_MEDIA_PACK.md</code>.</p>
-  <div class="rule"></div>
-
-  <div class="grid">
-
-    <div class="card">
-      <img src="../public/images/social/forge-announce-hero.jpg" alt="Molten metal poured into a mold, sparks flying">
-      <div class="body">
-        <div class="tag">Post 1 · The announcement</div>
-        <h2>The Forge Mode announcement</h2>
-        <div class="head">“If the price is right, we start tonight.”</div>
-        <div class="uses">Dark space on the left half — headline sits clean over it. Facebook, Instagram, LinkedIn, Google Business.</div>
-        <div class="meta">public/images/social/forge-announce-hero.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/social/forge-24hr-craft.jpg" alt="Craftsman at a workbench with a glowing laptop inside a dark forge">
-      <div class="body">
-        <div class="tag">Post 2 · The promise</div>
-        <h2>24 hours. Not 24 days.</h2>
-        <div class="head">“You tell us who you are. It’s live tomorrow.”</div>
-        <div class="uses">Left two-thirds is dark — room for three or four lines of headline. Works as the pinned post.</div>
-        <div class="meta">public/images/social/forge-24hr-craft.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/social/forge-apps-forge-pour.jpg" alt="A smartphone rising out of a glowing crucible of molten metal">
-      <div class="body">
-        <div class="tag">Post 3 · Apps announcement</div>
-        <h2>Websites in 24 hours. Apps on a real clock.</h2>
-        <div class="head">“Most people who ask for an app don’t need one.”</div>
-        <div class="uses">Clean space across the top third. The single best apps-announcement visual in the set.</div>
-        <div class="meta">public/images/social/forge-apps-forge-pour.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/apps/app-forge-phone.jpg" alt="Phone standing on an anvil with a glowing ember interface">
-      <div class="body">
-        <div class="tag">Apps · General</div>
-        <h2>Yes, we build apps too.</h2>
-        <div class="head">“Forged, not assembled.”</div>
-        <div class="uses">Dark upper third. Good for the top of the /apps page hero as well.</div>
-        <div class="meta">public/images/apps/app-forge-phone.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/apps/app-trio-devices.jpg" alt="Phone, tablet and laptop with glowing ember interfaces">
-      <div class="body">
-        <div class="tag">Apps · Scope</div>
-        <h2>Phone, tablet, desktop — one build.</h2>
-        <div class="head">Booking, dispatch, punch clock, member directory.</div>
-        <div class="uses">Sells internal tools and portals. Top third is clear for a headline.</div>
-        <div class="meta">public/images/apps/app-trio-devices.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/apps/app-blueprint-forge.jpg" alt="Glowing wireframe of an app interface burning into a dark steel workbench">
-      <div class="body">
-        <div class="tag">Apps · Discovery</div>
-        <h2>Your idea, drawn in fire.</h2>
-        <div class="head">Every app starts as a brief, not a bill.</div>
-        <div class="uses">Lower third is dark. Best paired with the “honest filter” copy from the plan.</div>
-        <div class="meta">public/images/apps/app-blueprint-forge.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/misfit/misfit-ministry-hero.jpg" alt="Small country church glowing at dusk at the end of a gravel road">
-      <div class="body">
-        <div class="tag">Post 5 · Misfit Ministries</div>
-        <h2>The heart and the soul.</h2>
-        <div class="head">Forge Mode is the heart. Misfit Ministries is the soul.</div>
-        <div class="uses">Storm sky in the upper third is deliberately empty — headline goes there.</div>
-        <div class="meta">public/images/misfit/misfit-ministry-hero.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/misfit/misfit-open-door.jpg" alt="Open church doors spilling warm light onto a dark street with a silhouette in the doorway">
-      <div class="body">
-        <div class="tag">Post 4 · To administrators</div>
-        <h2>Your doors are open. Does anybody know?</h2>
-        <div class="head">A free website for your ministry. Real. Yours.</div>
-        <div class="uses">The administrator message. Heavy dark space upper-left for the headline.</div>
-        <div class="meta">public/images/misfit/misfit-open-door.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/misfit/misfit-free-website.jpg" alt="A church office at night with an open laptop, a Bible, a mug and a warm lamp">
-      <div class="body">
-        <div class="tag">Post 4b · To administrators</div>
-        <h2>The free website offer.</h2>
-        <div class="head">Built in 24 hours. Yours. No catch.</div>
-        <div class="uses">Alternate image for the administrator post — addressed to the person doing the work, not the building.</div>
-        <div class="meta">public/images/misfit/misfit-free-website.jpg</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <img src="../public/images/social/forge-quote-backdrop.jpg" alt="Dark chiseled steel plate split by a glowing molten seam">
-      <div class="body">
-        <div class="tag">Quote series · 6 posts</div>
-        <h2>Any quote, any scripture line.</h2>
-        <div class="head">“You own the files. That’s the whole point.”</div>
-        <div class="uses">Lay text in the upper third with a soft dark scrim behind it — the chiseled texture fights thin type otherwise. Six captions are written already.</div>
-        <div class="meta">public/images/social/forge-quote-backdrop.jpg</div>
-      </div>
-    </div>
-
-  </div>
-
-  <div class="note">
-    <h3>Every asset is in the repo</h3>
-    <p>Eleven images, three folders: <code>public/images/social</code> for the announcement and quote posts, <code>public/images/apps</code> for the app pitch, <code>public/images/misfit</code> for the ministry side. Captions and placement live in <code>docs/SOCIAL_MEDIA_PACK.md</code>.</p>
-  </div>
-
-  <div class="note" style="margin-top:18px">
-    <h3>Two posts to hold until you decide</h3>
-    <p><strong>Post 3 (apps)</strong> quotes real numbers — hold it until the tiers in the app plan are approved. <strong>Post 4 (administrators)</strong> promises free ministry websites — confirm your monthly capacity first and add the limit line if there is one.</p>
-  </div>
-
-  <div class="note" style="margin-top:18px">
-    <h3>No code was changed</h3>
-    <p>This sheet lives in <code>docs/</code>, which is not part of the Vite build. No pricing, route, component or server file was touched — <code>git status</code> shows zero modified tracked files. This is assets and copy only, exactly as asked.</p>
-  </div>
-
-  <div style="margin-top:26px;font-family:ui-monospace,Menlo,monospace;font-size:10.5px;letter-spacing:.16em;color:#6f6b66;text-transform:uppercase">
-    Forge Mode Incorporated · Abbeville, Louisiana · (337) 296-4793
-  </div>
-</div>
+<main>
+  <div class="mark">Forge Mode Development · internal review</div>
+  <h1>Social assets <em>not cleared for publishing</em></h1>
+  <div class="warning">ARCHIVED CONTACT SHEET — DO NOT POST OR DISTRIBUTE AS AD COPY. The former sheet contained unverified 24-hour delivery, app-service, free-ministry-site, and membership claims. It has been retired and replaced by <code>docs/SOCIAL_MEDIA_PACK.md</code>.</div>
+  <p>This page intentionally does not preview or endorse the legacy graphics. A filename, generated image, prospect concept, or attractive mockup is not evidence that a product or service is available.</p>
+  <h2>Before using any legacy image</h2>
+  <ul>
+    <li>Inspect the image itself for embedded copy, logos, or implied availability; the visual may make a claim even when the caption does not.</li>
+    <li>Use only the current, reviewed captions in <code>docs/SOCIAL_MEDIA_PACK.md</code>, and verify current prices, contact details, domain, and service availability before publishing.</li>
+    <li>Do not imply guaranteed delivery timing, a live customer deployment, recurring membership benefits, app development, free ministry websites, scheduled monitoring, or customer permission unless each is confirmed and supported.</li>
+  </ul>
+  <p>Current service facts and limitations are recorded in <a href="SOCIAL_MEDIA_PACK.md">the approved social copy</a> and <a href="API_HOSTING.md">the API hosting notes</a>.</p>
+</main>
 </body>
 </html>

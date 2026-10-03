@@ -10,10 +10,10 @@ import {
 import { cn } from "../utils/cn";
 
 /* ── /build-request — the addition/upsell pipeline (dossier §6) ──────
- * Reuses the base-sale rules: page $75 / feature $150 auto-price from
- * the catalog (pricing.json), custom goes to `quoted` until D prices
- * it — no floor, no cap, same 25%. Payment collects before building
- * starts; shipping pays the commission out the same day.          */
+ * Catalog additions auto-price at the listed rates; custom additions
+ * require an owner-approved quote and are subject to the API's $1M
+ * sanity ceiling. The app records payment/build states but does not collect
+ * addition payments or issue rep payouts.                         */
 
 const money = (n: number | null | undefined) =>
   n == null ? "—" : `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -78,8 +78,7 @@ function RequestForm({ sales, onDone }: { sales: SaleRecord[]; onDone: () => voi
     <div className="fm-card p-6">
       <p className="mlabel">Request an addition</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        On a site you sold. Catalog items price themselves; custom work goes to D for a quote — same {pct} to you, no cap.
-        Payment collects <strong className="text-ink">before</strong> building starts, same as the base sale.
+        On a site you sold. Catalog items use listed prices; custom work needs an owner-approved quote, up to the API's $1,000,000 limit. The app blocks building until the owner records verified payment; it does not collect payment here.
       </p>
 
       {sales.length > 0 ? (
@@ -100,7 +99,7 @@ function RequestForm({ sales, onDone }: { sales: SaleRecord[]; onDone: () => voi
       <p className="mb-1.5 mt-4 font-display text-[11px] font-bold uppercase tracking-wider text-muted">What kind?</p>
       <div className="grid gap-2 sm:grid-cols-3">
         {([...ADDITION_CATALOG.map((c) => ({ id: c.id, label: c.label, sub: `${money(c.price)} · your cut ${money(c.price * COMMISSION_RATE)}`, blurb: c.blurb })),
-          { id: "custom" as const, label: "Custom work", sub: "D quotes it · no cap", blurb: "Past the catalog — priced like a new project, same 25% to you." },
+          { id: "custom" as const, label: "Custom work", sub: "Owner quote · $1M API limit", blurb: "Past the catalog — owner-approved pricing, with the same 25% base commission." },
         ]).map((opt) => (
           <button
             key={opt.id}
@@ -128,7 +127,7 @@ function RequestForm({ sales, onDone }: { sales: SaleRecord[]; onDone: () => voi
       {type === "custom" && (
         <label className="mt-3 block">
           <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your suggested quote (optional — D decides)</span>
-          <input type="number" min={25} step={25} className="fm-input" placeholder="What you think it's worth" value={suggested} onChange={(e) => setSuggested(e.target.value)} />
+          <input type="number" min={25} max={1000000} step={25} className="fm-input" placeholder="What you think it's worth" value={suggested} onChange={(e) => setSuggested(e.target.value)} />
         </label>
       )}
       <input className="fm-input mt-3 !py-2 text-sm" placeholder="Notes for D (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -204,7 +203,7 @@ function AdminAdditions() {
 
   async function patch(id: string, body: Parameters<typeof updateAddition>[1]) {
     const r = await updateAddition(id, body);
-    if (!r.ok) setErr(r.error === "collect-payment-first" ? "Collect payment before building — that's the rule for additions too." : r.error || "Couldn't update that.");
+    if (!r.ok) setErr(r.error === "collect-payment-first" ? "Verify funds and record payment before building; additions are not paid through this page." : r.error || "Couldn't update that.");
     else setErr("");
     await reload();
   }
@@ -214,8 +213,7 @@ function AdminAdditions() {
       <MLabel ember>Admin — additions pipeline</MLabel>
       <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">Quotes, payments, shipping.</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        Custom requests need your price. Payment gates the build. Shipping pays the rep the same day — same 25%,
-        computed from pricing.json, same as everything else.
+        Approve the quote and record confirmed payment before building. Shipping records the status and commission; the owner handles any rep payout separately. No payment or payout is issued automatically by this page.
       </p>
       {err && <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
 
@@ -241,6 +239,7 @@ function AdminAdditions() {
                   <input
                     type="number"
                     min={25}
+                    max={1000000}
                     step={25}
                     className="fm-input !w-32 !py-1.5 text-sm"
                     placeholder="your quote"
@@ -301,7 +300,7 @@ function RepBuildRequest() {
       <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight md:text-4xl">The second dollar.</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         The easiest sell is the customer who already said yes. Page {money(ADDITION_CATALOG[0].price)} · feature {money(ADDITION_CATALOG[1].price)} ·
-        custom quoted by D with no cap — your cut is {pct} of every one.
+        custom quoted by the owner, up to the API's $1,000,000 limit — your base cut is {pct}.
       </p>
       <div className="mt-8">
         <RequestForm key={tick} sales={sales} onDone={() => setTick((t) => t + 1)} />

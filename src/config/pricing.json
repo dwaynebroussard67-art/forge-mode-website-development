@@ -1,11 +1,35 @@
 {
-  "_note": "Single source of truth for rep pay + custom-build pricing. The site (src/config/site.ts) and the API server (server/index.mjs) both read this file, so a number changed here changes everywhere. Update the worked examples in docs/ASSISTANT_PLAYBOOK.md section 4 by hand.",
+  "_note": "Single source of truth for customer pricing, feature orderability, and base rep pay. monthlyPlanBonus and its tier thresholds are retained for future planning only: no tiered monthly customer product is offered, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value.",
   "customBuildMinimum": 500,
   "commissionRate": 0.25,
   "monthlyPlanBonus": 50,
   "monthlyPlanBonusMinTier": 3,
   "monthlyPlanBonusMaxTier": 4,
-  "traineeSiteValue": 250,
   "additionPagePrice": 75,
-  "additionFeaturePrice": 150
+  "additionFeaturePrice": 150,
+  "pagePricing": {
+    "1": 149,
+    "2": 149,
+    "3": 249,
+    "4": 329,
+    "5": 399,
+    "6": 469,
+    "7": 539,
+    "8": 609,
+    "9": 679,
+    "10": 749
+  },
+  "membershipPrice": 49,
+  "featureAddonPrice": 150,
+  "featureCustomFloor": 500,
+  "featurePrices": {
+    "social-share": 0,
+    "seo-basics": 0,
+    "lead-form": 0,
+    "mobile": 0,
+    "map": 0,
+    "testimonials": 0,
+    "gallery": 0,
+    "faq": 0
+  }
 }
