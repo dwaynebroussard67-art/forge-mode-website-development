@@ -1,6 +1,8 @@
 import type { Brief, IndustryCopy, ManualBrief, SiteContent, Theme } from "./types";
 import { VIBE_COPY } from "../data/vibeCopy";
 import { INDUSTRY_COPY_EXPANSION } from "../data/industryCopyExpansion";
+import { INDUSTRY_COPY_EXPANSION2 } from "../data/industryCopyExpansion2";
+import { INDUSTRY_COPY_EXPANSION3 } from "../data/industryCopyExpansion3";
 
 /* The population engine. In production the builder calls the local
  * model first (server /api/generate). If no model is reachable, this
@@ -700,14 +702,21 @@ const BASE_COPY: Record<string, IndustryCopy> = {
 };
 
 /* ── The working table ────────────────────────────────────────────────
- * Base industries plus the expansion categories (breeders, catteries,
+ * Base industries, the animal-category expansion (breeders, catteries,
  * poultry, rare/exotic stock, rescue and ranch) from
- * src/data/industryCopyExpansion.ts. A template whose industry is here
+ * src/data/industryCopyExpansion.ts, and the wave-3 expansion (real
+ * estate, photography, venues, trades, moving, food trucks, veterinary
+ * and breweries) from src/data/industryCopyExpansion2.ts, and the wave-4
+ * expansion (home inspection, insurance and financial, funeral and
+ * memorial, nonprofits, mobile services and distilleries) from
+ * src/data/industryCopyExpansion3.ts. A template whose industry is here
  * gets copy that sounds like that business; anything unknown falls to
  * GENERIC below.                                                      */
 const COPY: Record<string, IndustryCopy> = {
   ...BASE_COPY,
   ...INDUSTRY_COPY_EXPANSION,
+  ...INDUSTRY_COPY_EXPANSION2,
+  ...INDUSTRY_COPY_EXPANSION3,
 };
 
 /* Back-compat: the old combined label still resolves to Auto Detail. */

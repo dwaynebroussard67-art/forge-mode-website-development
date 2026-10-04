@@ -1,16 +1,24 @@
 # Forge Mode — Template Expansion Roadmap
 
-> **Status update (this release):** Release 2 shipped, and the catalog grew
-> again with **expansion wave 2** — 30 more templates including six
-> categories the catalog had never touched: **Dog Breeders & Kennels,
-> Cat Breeders & Catteries, Poultry & Chicken Breeders, Rare & Exotic
-> Animal Breeders, Animal Rescue & Shelter, and Livestock & Ranch.**
+> **Status update:** Release 2 shipped, the animal wave (30 templates)
+> followed, and **wave 3** has now landed — 24 more templates in eight
+> categories the catalog had never touched: **real estate, photography
+> and creative studios, event venues, plumbing/HVAC/electrical, moving
+> and storage, food trucks and pop-ups, veterinary clinics, and
+> breweries and taprooms.**
 >
-> The catalog is now **74 templates across 26 categories**, shelved as
+> The catalog is now **98 templates across 34 categories**, shelved as
 > departments → books → pages and browsed with a flip-through reader.
+> Wave-3 themes live in `src/data/templatesExpansion2.ts`, their copy in
+> `src/data/industryCopyExpansion2.ts` + `src/data/vibeCopyExpansion2.ts`.
+> **Wave 4 has since shipped as well** — 18 more templates in six more
+> categories (home inspection, insurance and financial, funeral and
+> memorial, nonprofits and charities, mobile services, distilleries),
+> taking the catalog to **116 templates across 40 categories**, with
+> wave-4 themes in `src/data/templatesExpansion3.ts`.
 > For the current shape, the rules for adding a template, and the plan to
 > 1,000, read **`docs/TEMPLATE_LIBRARY.md`** — this file remains the
-> release history for the first 74. The count tables below are the
+> release history for the first two waves. The count tables below are the
 > original 20-category plan and are kept for that record.
 
 The gallery keeps its 20 categories and gains depth inside them: three

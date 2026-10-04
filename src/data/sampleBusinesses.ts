@@ -106,6 +106,62 @@ export const SAMPLES: Record<string, string> = {
   "ranch-open-range": "Broussard Cattle Co.",
   "ranch-head-count": "Prairie Sale Barn",
   "ranch-sale-barn": "Vermilion Livestock Auction",
+  /* Real Estate */
+  "realestate-corner-office": "Hebert & Sons Realty",
+  "realestate-first-key": "First Key Home Advisors",
+  "realestate-main-street": "Main Street Realty",
+  /* Photography & Creative Studio */
+  "photography-golden-hour": "Amber Lane Photography",
+  "photography-the-studio": "Northline Studio",
+  "photography-silver-halide": "Silver & Halide",
+  /* Event Venues */
+  "venue-the-barn": "Cypress Bend Barn",
+  "venue-city-loft": "The Ledger Loft",
+  "venue-the-hall": "St. Anne's Hall",
+  /* Plumbing, HVAC & Electrical */
+  "hvac-service-call": "Delta Comfort Services",
+  "hvac-comfort-club": "Comfort Club Heating & Air",
+  "hvac-live-wire": "Live Wire Electric",
+  /* Moving & Storage */
+  "moving-load-out": "Broussard Moving Co.",
+  "moving-long-haul": "Long Haul Lines",
+  "moving-the-annex": "The Annex Storage",
+  /* Food Trucks & Pop-Ups */
+  "foodtruck-find-the-truck": "The Rollin' Kitchen",
+  "foodtruck-slow-line": "Slow Line Burgers",
+  "foodtruck-rolling-cart": "Rolling Cart Catering",
+  /* Veterinary Clinic */
+  "vet-good-visit": "Bayou Calm Veterinary Clinic",
+  "vet-barn-call": "Prairie Mobile Veterinary",
+  "vet-night-paws": "Night Paws Urgent Care",
+  /* Brewery & Taproom */
+  "brewery-brew-house": "Cypress Brewhouse",
+  "brewery-fermentation-row": "Fermentation Row Brewing",
+  "brewery-old-barrel": "Old Barrel Brewhouse",
+  /* Home Inspection */
+  "inspect-open-report": "Cornerstone Home Inspections",
+  "inspect-foundation-first": "Ground Truth Inspections",
+  "inspect-before-you-buy": "First Look Home Inspections",
+  /* Insurance & Financial */
+  "finance-hometown-agency": "Broussard Insurance Agency",
+  "finance-wealth-steward": "Steward & Co. Wealth Advisors",
+  "finance-ledger-and-tax": "Ledger & Tax Bookkeeping",
+  /* Funeral & Memorial */
+  "funeral-quiet-service": "Bellhaven Funeral Home",
+  "funeral-legacy-house": "Thibodeaux & Sons Funeral Home",
+  "funeral-simple-farewell": "Simple Farewell Cremation",
+  /* Nonprofits & Charities */
+  "nonprofit-open-hands": "Open Hands Food Bank",
+  "nonprofit-the-mission": "The Mission of Acadiana",
+  "nonprofit-hands-on": "Hands On Community Projects",
+  /* Mobile Services */
+  "mobile-at-your-door": "At Your Door Mobile Service",
+  "mobile-the-van": "The Van Mobile Detail",
+  "mobile-fleet-route": "Fleet Route Services",
+  /* Distillery & Spirits */
+  "spirits-still-house": "Cypress Still Distillery",
+  "spirits-barrel-proof": "Barrel Proof Distilling",
+  "spirits-cane-field": "Cane Field Rum Co.",
 };
 
 /** The name a preview uses for a template — always something readable. */

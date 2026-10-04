@@ -36,7 +36,11 @@ export const DEPARTMENTS = [
   "Care & Animals",
   "Food & Drink",
   "Home & Trade",
+  "Trades & Moving",
   "Style & Retail",
+  "Property & Land",
+  "Creative & Events",
+  "Community & Causes",
   "Professional & Community",
 ] as const;
 
@@ -104,6 +108,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     spine: "New patients and calm reassurance",
     blurb: "Practices that compete on trust, insurance clarity and how quickly a nervous person feels safe.",
   },
+  {
+    id: "Veterinary Clinic",
+    department: "Care & Animals",
+    spine: "Calm rooms and honest estimates",
+    blurb: "Small-animal clinics, farm-call practices and after-hours urgent care — where the visit shouldn't scare anybody.",
+    order: ["vet-good-visit", "vet-barn-call", "vet-night-paws"],
+    cover: "/images/ind-vet.jpg",
+  },
 
   /* ── Food & Drink ── */
   {
@@ -135,6 +147,30 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     department: "Food & Drink",
     spine: "Cuts, smoke and weekly specials",
     blurb: "Counters where the cut list, the smoke schedule and the pickup window do the selling.",
+  },
+  {
+    id: "Food Trucks & Pop-Ups",
+    department: "Food & Drink",
+    spine: "Where the truck is parked today",
+    blurb: "Weekly schedules, rotating specials and catering — built around the only question that matters: where are you today?",
+    order: ["foodtruck-find-the-truck", "foodtruck-slow-line", "foodtruck-rolling-cart"],
+    cover: "/images/ind-foodtruck.jpg",
+  },
+  {
+    id: "Brewery & Taproom",
+    department: "Food & Drink",
+    spine: "Taplists, can drops and the taproom",
+    blurb: "Working brewhouses selling pours, cans, tours and a room that fills up on Thursday nights.",
+    order: ["brewery-brew-house", "brewery-fermentation-row", "brewery-old-barrel"],
+    cover: "/images/ind-brewery.jpg",
+  },
+  {
+    id: "Distillery & Spirits",
+    department: "Food & Drink",
+    spine: "Tastings, barrels and bottles at the gate",
+    blurb: "Craft distilleries selling the flight, the tour, the barrel pick and the bottle in your hand.",
+    order: ["spirits-still-house", "spirits-barrel-proof", "spirits-cane-field"],
+    cover: "/images/ind-distillery.jpg",
   },
 
   /* ── Home & Trade ── */
@@ -169,6 +205,32 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     blurb: "Detailing, tint and ceramic coating — sold on before-and-after photos and package tiers.",
   },
 
+  /* ── Trades & Moving ── */
+  {
+    id: "Plumbing, HVAC & Electrical",
+    department: "Trades & Moving",
+    spine: "Service calls, panels and tune-ups",
+    blurb: "The trades the house actually needs at 9 PM: dispatch, flat rates, maintenance plans and permits pulled properly.",
+    order: ["hvac-service-call", "hvac-comfort-club", "hvac-live-wire"],
+    cover: "/images/ind-plumbing-hvac.jpg",
+  },
+  {
+    id: "Moving & Storage",
+    department: "Trades & Moving",
+    spine: "Crews, trucks and gated units",
+    blurb: "Local crews, one-truck long-distance moves and month-to-month storage with the rates posted up front.",
+    order: ["moving-load-out", "moving-long-haul", "moving-the-annex"],
+    cover: "/images/ind-moving.jpg",
+  },
+  {
+    id: "Mobile Services",
+    department: "Trades & Moving",
+    spine: "The shop, parked in your driveway",
+    blurb: "Mobile crews that bring water, power and equipment — route days, monthly plans and fleet contracts.",
+    order: ["mobile-at-your-door", "mobile-the-van", "mobile-fleet-route"],
+    cover: "/images/ind-mobile-service.jpg",
+  },
+
   /* ── Style & Retail ── */
   {
     id: "Barbershop",
@@ -195,7 +257,69 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     blurb: "Boutiques, resale and gifts — the site has to make somebody drive across town this weekend.",
   },
 
+  /* ── Property & Land ── */
+  {
+    id: "Home Inspection",
+    department: "Property & Land",
+    spine: "Findings first, in plain English",
+    blurb: "Inspectors and structural specialists — the report is the product, and the photos are the proof.",
+    order: ["inspect-open-report", "inspect-foundation-first", "inspect-before-you-buy"],
+    cover: "/images/ind-home-inspection.jpg",
+  },
+  {
+    id: "Real Estate",
+    department: "Property & Land",
+    spine: "Listings, land and closing tables",
+    blurb: "Brokerages selling houses, acreage and first keys — where the market analysis is the sales pitch.",
+    order: ["realestate-corner-office", "realestate-first-key", "realestate-main-street"],
+    cover: "/images/ind-realestate.jpg",
+  },
+
+  /* ── Creative & Events ── */
+  {
+    id: "Photography & Creative Studio",
+    department: "Creative & Events",
+    spine: "Galleries, dates and light",
+    blurb: "Wedding, portrait and commercial photographers — the work has to be seen big, and the dates have to be answerable.",
+    order: ["photography-golden-hour", "photography-the-studio", "photography-silver-halide"],
+    cover: "/images/ind-photostudio.jpg",
+  },
+  {
+    id: "Event Venues",
+    department: "Creative & Events",
+    spine: "One room, one night, yours",
+    blurb: "Barns, lofts and halls renting the room — capacity, dates and what's included are the entire sale.",
+    order: ["venue-the-barn", "venue-city-loft", "venue-the-hall"],
+    cover: "/images/ind-venue.jpg",
+  },
+
+  /* ── Community & Causes ── */
+  {
+    id: "Nonprofits & Charities",
+    department: "Community & Causes",
+    spine: "Give, volunteer, or get help",
+    blurb: "Food banks, missions and volunteer brigades — where the numbers, the stories and the signup sheet do the asking.",
+    order: ["nonprofit-open-hands", "nonprofit-the-mission", "nonprofit-hands-on"],
+    cover: "/images/ind-nonprofit.jpg",
+  },
+
   /* ── Professional & Community ── */
+  {
+    id: "Insurance & Financial",
+    department: "Professional & Community",
+    spine: "Quotes, claims and long horizons",
+    blurb: "Agencies, advisors and bookkeepers — where the sell is a straight answer and a fee written down.",
+    order: ["finance-hometown-agency", "finance-wealth-steward", "finance-ledger-and-tax"],
+    cover: "/images/ind-financial.jpg",
+  },
+  {
+    id: "Funeral & Memorial",
+    department: "Professional & Community",
+    spine: "Gentle help, prices in writing",
+    blurb: "Funeral homes, cremation providers and memorial chapels — dignity, transparency and someone answering at 2 AM.",
+    order: ["funeral-quiet-service", "funeral-legacy-house", "funeral-simple-farewell"],
+    cover: "/images/ind-funeral.jpg",
+  },
   {
     id: "Law Office",
     department: "Professional & Community",
