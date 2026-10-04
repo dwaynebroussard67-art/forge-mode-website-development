@@ -2,18 +2,29 @@
 
 This is the current shape of the catalog and the rules for growing it.
 It replaces the "flat gallery" mental model in
-`docs/TEMPLATE_EXPANSION.md`; that file is still the release history for
-the first 74.
+`docs/TEMPLATE_EXPANSION.md`; that file is the release history for the
+first 74, and this file carries the current counts.
 
 ## Where we are
 
 | | |
 | --- | --- |
-| Templates | **74** |
-| Industries (categories) | **26** |
-| Departments (shelves) | **5** |
+| Templates | **98** |
+| Industries (categories) | **34** |
+| Departments (shelves) | **8** |
 | Skeleton clones (same DOM, different name) | **0** |
 | Look / card / copy clones | **0 / 0 / 0** |
+
+Wave 3 (this release) added 24 templates in **eight new categories** —
+real estate, photography and creative studios, event venues,
+plumbing/HVAC/electrical, moving and storage, food trucks and pop-ups,
+veterinary clinics, and breweries and taprooms — plus three new
+departments (*Trades & Moving*, *Property & Land*, *Creative & Events*)
+and a veterinary book on the *Care & Animals* shelf. Every one declares
+its own layout axes, palette, type pairing, CTA language and trust
+markers; `npm run audit:variety --strict` reports **98 / 98** distinct
+page skeletons, looks, gallery cards and copy sets, with zero clones
+inside any category.
 
 Measured — not asserted — by `npm run audit:variety`, which renders
 every template from one identical brief and hashes the page skeleton,

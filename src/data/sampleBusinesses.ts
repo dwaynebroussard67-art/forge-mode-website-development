@@ -106,6 +106,38 @@ export const SAMPLES: Record<string, string> = {
   "ranch-open-range": "Broussard Cattle Co.",
   "ranch-head-count": "Prairie Sale Barn",
   "ranch-sale-barn": "Vermilion Livestock Auction",
+  /* Real Estate */
+  "realestate-corner-office": "Hebert & Sons Realty",
+  "realestate-first-key": "First Key Home Advisors",
+  "realestate-main-street": "Main Street Realty",
+  /* Photography & Creative Studio */
+  "photography-golden-hour": "Amber Lane Photography",
+  "photography-the-studio": "Northline Studio",
+  "photography-silver-halide": "Silver & Halide",
+  /* Event Venues */
+  "venue-the-barn": "Cypress Bend Barn",
+  "venue-city-loft": "The Ledger Loft",
+  "venue-the-hall": "St. Anne's Hall",
+  /* Plumbing, HVAC & Electrical */
+  "hvac-service-call": "Delta Comfort Services",
+  "hvac-comfort-club": "Comfort Club Heating & Air",
+  "hvac-live-wire": "Live Wire Electric",
+  /* Moving & Storage */
+  "moving-load-out": "Broussard Moving Co.",
+  "moving-long-haul": "Long Haul Lines",
+  "moving-the-annex": "The Annex Storage",
+  /* Food Trucks & Pop-Ups */
+  "foodtruck-find-the-truck": "The Rollin' Kitchen",
+  "foodtruck-slow-line": "Slow Line Burgers",
+  "foodtruck-rolling-cart": "Rolling Cart Catering",
+  /* Veterinary Clinic */
+  "vet-good-visit": "Bayou Calm Veterinary Clinic",
+  "vet-barn-call": "Prairie Mobile Veterinary",
+  "vet-night-paws": "Night Paws Urgent Care",
+  /* Brewery & Taproom */
+  "brewery-brew-house": "Cypress Brewhouse",
+  "brewery-fermentation-row": "Fermentation Row Brewing",
+  "brewery-old-barrel": "Old Barrel Brewhouse",
 };
 
 /** The name a preview uses for a template — always something readable. */

@@ -147,6 +147,47 @@ const INDUSTRIES = {
     palette: { bg: "#f8f4e9", surface: "#fffdf6", text: "#2e2a1c", muted: "#776f57", accent: "#8a6a1f", onAccent: "#fdf6e4", dark: "#222014", onDark: "#f2ecd8" },
     fonts: ["Anton", "Zilla Slab"],
   },
+  /* ── wave 3 categories (mirrors src/data/templatesExpansion2.ts) ── */
+  "realestate-corner-office": {
+    name: "Real Estate", image: "/images/ind-realestate.jpg",
+    palette: { bg: "#f6f3ee", surface: "#ffffff", text: "#1b2229", muted: "#5f6a73", accent: "#123a5e", onAccent: "#f2f7fb", dark: "#10171d", onDark: "#eceff1" },
+    fonts: ["Spectral", "Libre Franklin"],
+  },
+  "photography-golden-hour": {
+    name: "Photography & Creative Studio", image: "/images/ind-photostudio.jpg",
+    palette: { bg: "#fdf8f0", surface: "#fffdf9", text: "#2f2a22", muted: "#7d7364", accent: "#c98a2e", onAccent: "#2b1e07", dark: "#1d1a15", onDark: "#f7efe2" },
+    fonts: ["Cormorant Garamond", "Jost"],
+  },
+  "venue-the-barn": {
+    name: "Event Venues", image: "/images/ind-venue.jpg",
+    palette: { bg: "#f8f2e6", surface: "#fffdf7", text: "#33281c", muted: "#7f6f5b", accent: "#8c5a2b", onAccent: "#fdf5ea", dark: "#2a1e12", onDark: "#f6ecda" },
+    fonts: ["Marcellus", "Alegreya Sans"],
+  },
+  "hvac-service-call": {
+    name: "Plumbing, HVAC & Electrical", image: "/images/ind-plumbing-hvac.jpg",
+    palette: { bg: "#f4f6f8", surface: "#ffffff", text: "#1a2029", muted: "#5c6672", accent: "#e2621b", onAccent: "#fff6ef", dark: "#101a24", onDark: "#e9eff5" },
+    fonts: ["Barlow Condensed", "Barlow"],
+  },
+  "moving-load-out": {
+    name: "Moving & Storage", image: "/images/ind-moving.jpg",
+    palette: { bg: "#f6f5f2", surface: "#ffffff", text: "#22242a", muted: "#5f636b", accent: "#d2601a", onAccent: "#fff6ef", dark: "#191c22", onDark: "#eceef2" },
+    fonts: ["Rubik", "Public Sans"],
+  },
+  "foodtruck-find-the-truck": {
+    name: "Food Trucks & Pop-Ups", image: "/images/ind-foodtruck.jpg",
+    palette: { bg: "#fffdf5", surface: "#ffffff", text: "#22201c", muted: "#6b655c", accent: "#d13b26", onAccent: "#fff4f0", dark: "#20160f", onDark: "#fdf3e3" },
+    fonts: ["Rubik Mono One", "Inter"],
+  },
+  "vet-good-visit": {
+    name: "Veterinary Clinic", image: "/images/ind-vet.jpg",
+    palette: { bg: "#f4f8f7", surface: "#ffffff", text: "#1e2b2a", muted: "#5c6b69", accent: "#2a7d6f", onAccent: "#f0fbf8", dark: "#132220", onDark: "#e6f2ef" },
+    fonts: ["Figtree", "Source Sans 3"],
+  },
+  "brewery-brew-house": {
+    name: "Brewery & Taproom", image: "/images/ind-brewery.jpg",
+    palette: { bg: "#f7f4ed", surface: "#fffdf8", text: "#26211a", muted: "#6f6759", accent: "#a8621c", onAccent: "#fdf5ea", dark: "#1c1710", onDark: "#f2e9d8" },
+    fonts: ["Libre Franklin", "Work Sans"],
+  },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
     palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
@@ -163,6 +204,16 @@ const INDUSTRY_KEYWORDS = [
   ["rare-breeder-rare-air", ["exotic animal", "rare breed", "reptile", "amphibian", "venomous", "captive-bred", "terrarium", "exotic"]],
   ["rescue-second-chance", ["animal rescue", "rescue", "shelter", "animal adoption", "adopt a", "humane society", "spca", "rehom", "foster animal"]],
   ["ranch-open-range", ["ranch", "cattle", "livestock", "sale barn", "hay", "pasture", "grazing", "cow ", "calf", "herd"]],
+  /* wave 3 — each sits in front of the broad category it would otherwise
+   * be misfiled under (mirrors src/lib/intel.ts). */
+  ["vet-good-visit", ["veterinar", "animal hospital", "vet clinic", "pet clinic", "equine", "large animal", "spay", "neuter", "animal wellness"]],
+  ["realestate-corner-office", ["real estate", "realtor", "realty", "brokerage", " acreage", "for sale by owner", " mls ", "home listings", "land for sale", "escrow"]],
+  ["venue-the-barn", ["event venue", "wedding venue", "barn wedding", "banquet hall", "reception hall", "rental hall", "loft venue", "quinceanera", "quinceañera", "event space"]],
+  ["photography-golden-hour", ["photograph", "photo studio", "portrait studio", "wedding photos", "videograph", "photo booth", "headshots"]],
+  ["foodtruck-find-the-truck", ["food truck", "food cart", "taco truck", "bbq trailer", "mobile kitchen", "pop-up kitchen", "food trailer"]],
+  ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
+  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
+  ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

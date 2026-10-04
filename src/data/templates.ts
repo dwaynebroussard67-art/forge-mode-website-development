@@ -1,25 +1,33 @@
 import type { Theme } from "../lib/types";
 import { EXPANSION_TEMPLATES } from "./templatesExpansion";
+import { EXPANSION2_TEMPLATES } from "./templatesExpansion2";
 
 /* Forge Mode theme catalog — the base 44 templates across 20 industries.
  * Every theme renders at any page count from 1 to 10 — the page count
  * changes the site plan, the theme changes the look, the brief + AI
  * change the words.
  *
- * This file holds the BASE directions only. The expansion wave — six new
- * categories (dog breeders, cat breeders, poultry, rare/exotic, rescue
- * and ranch) plus extra depth in the thinner categories — lives in
- * src/data/templatesExpansion.ts and is appended below, for 74 templates
- * across 26 industries. Directions are real alternatives, not color
- * swaps: each has its own palette, type pairing, positioning, conversion
- * focus, layout axes and per-vibe copy.
+ * This file holds the BASE directions only. Three releases are appended
+ * below, in order:
+ *
+ *   templatesExpansion.ts   — the animal wave: dog and cat breeders,
+ *                             poultry, rare/exotic stock, rescue and
+ *                             ranch, plus depth in thin categories.
+ *   templatesExpansion2.ts  — the wave-3 categories: real estate,
+ *                             photography, venues, plumbing/HVAC/
+ *                             electrical, moving and storage, food
+ *                             trucks, veterinary clinics and breweries.
+ *
+ * Directions are real alternatives, not color swaps: each has its own
+ * palette, type pairing, positioning, conversion focus, layout axes and
+ * per-vibe copy.
  *
  * Where the catalog is shelved: src/data/templateGroups.ts maps every
  * industry string onto a department and a book cover, which is what the
  * gallery and the five-question intake browse.
  *
  * Keep in sync: the industry string here is the key into COPY in
- * src/lib/contentEngine.ts (base + src/data/industryCopyExpansion.ts),
+ * src/lib/contentEngine.ts (base + both industryCopyExpansion files),
  * the sample business names in src/data/sampleBusinesses.ts, and the
  * INDUSTRIES + INDUSTRY_KEYWORDS tables in server/specSite.mjs.        */
 
@@ -771,16 +779,22 @@ const BASE_TEMPLATES: Theme[] = [
 ];
 
 /* ── The catalog ──────────────────────────────────────────────────────
- * Base directions first (original 20 industries), then the expansion
- * wave: six brand-new categories — dog breeders and kennels, cat
- * breeders and catteries, poultry and chicken breeders, rare and exotic
- * animal breeders, animal rescue and shelter, livestock and ranch — plus
- * extra depth in the thinner existing categories.
+ * Base directions first (the original 20 industries), then the animal
+ * wave — dog breeders and kennels, cat breeders and catteries, poultry
+ * and chicken breeders, rare and exotic animal breeders, animal rescue
+ * and shelter, livestock and ranch — and then wave 3, eight more
+ * categories: real estate, photography and creative studios, event
+ * venues, plumbing/HVAC/electrical, moving and storage, food trucks and
+ * pop-ups, veterinary clinics, and breweries and taprooms.
  *
  * Order matters only for the raw catalog; the gallery groups by
  * industry (see src/data/templateGroups.ts) so a template's position
  * here never changes which group it lands in.                        */
-export const templates: Theme[] = [...BASE_TEMPLATES, ...EXPANSION_TEMPLATES];
+export const templates: Theme[] = [
+  ...BASE_TEMPLATES,
+  ...EXPANSION_TEMPLATES,
+  ...EXPANSION2_TEMPLATES,
+];
 
 export function getTemplate(id: string): Theme {
   return templates.find((t) => t.id === id) ?? templates[0];

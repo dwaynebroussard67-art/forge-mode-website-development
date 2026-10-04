@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import IntakeQuiz from "../components/IntakeQuiz";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
-import { templates } from "../data/templates";
+import { industryList, templates } from "../data/templates";
 import { shouldAutoOpenIntake } from "../lib/intake";
 
 const marquee = [
@@ -191,7 +191,7 @@ export default function Home() {
       {/* ── TEMPLATE STRIP ── */}
       <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead label="Template gallery" title={<>Twenty industries. <Italic>{templates.length} directions.</Italic> One to ten pages.</>}>
+          <SectionHead label="Template gallery" title={<>{industryList().length} industries. <Italic>{templates.length} directions.</Italic> One to ten pages.</>}>
             Every template renders as a real, finished website — populated with your name, your address, your words.
           </SectionHead>
           <Link to="/templates" className="btn-ghost mb-14 shrink-0">

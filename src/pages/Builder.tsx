@@ -1186,7 +1186,7 @@ export default function Builder() {
 }
 
 /* ── Step 1: the business type, chosen before anything is built ──────
- * The single highest-value question in the whole flow. Twenty industries,
+ * The single highest-value question in the whole flow. Every industry,
  * one tap each, plus a "we think you're X" match from the brief so the
  * right answer is already highlighted when the name is typed. */
 function IndustryPicker({

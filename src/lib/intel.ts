@@ -340,6 +340,17 @@ const INDUSTRY_KEYWORDS: [string, string[]][] = [
   ["rare-breeder-rare-air", ["exotic animal", "rare breed", "reptile", "amphibian", "venomous", "captive-bred", "terrarium", "exotic"]],
   ["rescue-second-chance", ["animal rescue", "rescue", "shelter", "animal adoption", "adopt a", "humane society", "spca", "rehom", "foster animal"]],
   ["ranch-open-range", ["ranch", "cattle", "livestock", "sale barn", "hay", "pasture", "grazing", "cow ", "calf", "herd"]],
+  /* wave 3 — each sits in front of the broad category it would otherwise
+   * be misfiled under: "veterinar" → pets, "brewery" → bar, "plumber" →
+   * trades, "taco truck" → diner, "photo" alone proves nothing. */
+  ["vet-good-visit", ["veterinar", "animal hospital", "vet clinic", "pet clinic", "equine", "large animal", "spay", "neuter", "animal wellness"]],
+  ["realestate-corner-office", ["real estate", "realtor", "realty", "brokerage", " acreage", "for sale by owner", " mls ", "home listings", "land for sale", "escrow"]],
+  ["venue-the-barn", ["event venue", "wedding venue", "barn wedding", "banquet hall", "reception hall", "rental hall", "loft venue", "quinceanera", "quinceañera", "event space"]],
+  ["photography-golden-hour", ["photograph", "photo studio", "portrait studio", "wedding photos", "videograph", "photo booth", "headshots"]],
+  ["foodtruck-find-the-truck", ["food truck", "food cart", "taco truck", "bbq trailer", "mobile kitchen", "pop-up kitchen", "food trailer"]],
+  ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
+  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
+  ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

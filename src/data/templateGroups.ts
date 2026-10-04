@@ -36,7 +36,10 @@ export const DEPARTMENTS = [
   "Care & Animals",
   "Food & Drink",
   "Home & Trade",
+  "Trades & Moving",
   "Style & Retail",
+  "Property & Land",
+  "Creative & Events",
   "Professional & Community",
 ] as const;
 
@@ -104,6 +107,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     spine: "New patients and calm reassurance",
     blurb: "Practices that compete on trust, insurance clarity and how quickly a nervous person feels safe.",
   },
+  {
+    id: "Veterinary Clinic",
+    department: "Care & Animals",
+    spine: "Calm rooms and honest estimates",
+    blurb: "Small-animal clinics, farm-call practices and after-hours urgent care — where the visit shouldn't scare anybody.",
+    order: ["vet-good-visit", "vet-barn-call", "vet-night-paws"],
+    cover: "/images/ind-vet.jpg",
+  },
 
   /* ── Food & Drink ── */
   {
@@ -135,6 +146,22 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     department: "Food & Drink",
     spine: "Cuts, smoke and weekly specials",
     blurb: "Counters where the cut list, the smoke schedule and the pickup window do the selling.",
+  },
+  {
+    id: "Food Trucks & Pop-Ups",
+    department: "Food & Drink",
+    spine: "Where the truck is parked today",
+    blurb: "Weekly schedules, rotating specials and catering — built around the only question that matters: where are you today?",
+    order: ["foodtruck-find-the-truck", "foodtruck-slow-line", "foodtruck-rolling-cart"],
+    cover: "/images/ind-foodtruck.jpg",
+  },
+  {
+    id: "Brewery & Taproom",
+    department: "Food & Drink",
+    spine: "Taplists, can drops and the taproom",
+    blurb: "Working brewhouses selling pours, cans, tours and a room that fills up on Thursday nights.",
+    order: ["brewery-brew-house", "brewery-fermentation-row", "brewery-old-barrel"],
+    cover: "/images/ind-brewery.jpg",
   },
 
   /* ── Home & Trade ── */
@@ -169,6 +196,24 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     blurb: "Detailing, tint and ceramic coating — sold on before-and-after photos and package tiers.",
   },
 
+  /* ── Trades & Moving ── */
+  {
+    id: "Plumbing, HVAC & Electrical",
+    department: "Trades & Moving",
+    spine: "Service calls, panels and tune-ups",
+    blurb: "The trades the house actually needs at 9 PM: dispatch, flat rates, maintenance plans and permits pulled properly.",
+    order: ["hvac-service-call", "hvac-comfort-club", "hvac-live-wire"],
+    cover: "/images/ind-plumbing-hvac.jpg",
+  },
+  {
+    id: "Moving & Storage",
+    department: "Trades & Moving",
+    spine: "Crews, trucks and gated units",
+    blurb: "Local crews, one-truck long-distance moves and month-to-month storage with the rates posted up front.",
+    order: ["moving-load-out", "moving-long-haul", "moving-the-annex"],
+    cover: "/images/ind-moving.jpg",
+  },
+
   /* ── Style & Retail ── */
   {
     id: "Barbershop",
@@ -193,6 +238,34 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     department: "Style & Retail",
     spine: "New arrivals and store hours",
     blurb: "Boutiques, resale and gifts — the site has to make somebody drive across town this weekend.",
+  },
+
+  /* ── Property & Land ── */
+  {
+    id: "Real Estate",
+    department: "Property & Land",
+    spine: "Listings, land and closing tables",
+    blurb: "Brokerages selling houses, acreage and first keys — where the market analysis is the sales pitch.",
+    order: ["realestate-corner-office", "realestate-first-key", "realestate-main-street"],
+    cover: "/images/ind-realestate.jpg",
+  },
+
+  /* ── Creative & Events ── */
+  {
+    id: "Photography & Creative Studio",
+    department: "Creative & Events",
+    spine: "Galleries, dates and light",
+    blurb: "Wedding, portrait and commercial photographers — the work has to be seen big, and the dates have to be answerable.",
+    order: ["photography-golden-hour", "photography-the-studio", "photography-silver-halide"],
+    cover: "/images/ind-photostudio.jpg",
+  },
+  {
+    id: "Event Venues",
+    department: "Creative & Events",
+    spine: "One room, one night, yours",
+    blurb: "Barns, lofts and halls renting the room — capacity, dates and what's included are the entire sale.",
+    order: ["venue-the-barn", "venue-city-loft", "venue-the-hall"],
+    cover: "/images/ind-venue.jpg",
   },
 
   /* ── Professional & Community ── */
