@@ -187,8 +187,12 @@ check("brand renders", text().includes("FORGE"));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
 check("no console errors on load", consoleErrors.length === 0, consoleErrors[0] || "");
 
+const hiddenRevealCount = () =>
+  all("#main [style]").filter((el) => el.style.opacity === "0").length;
+
 process.stdout.write("\nroutes\n");
 for (const [route, marker] of [
+  ["/start", "question"],
   ["/templates", "template"],
   ["/pricing", "pricing"],
   ["/about", "about"],
@@ -198,15 +202,31 @@ for (const [route, marker] of [
 ]) {
   await goto(route);
   check(`${route} renders "${marker}"`, text().toLowerCase().includes(marker), text().slice(0, 80));
+  check(
+    `${route} keeps reveal content visible before scroll callbacks`,
+    hiddenRevealCount() === 0,
+    `${hiddenRevealCount()} sections are still transparent`
+  );
 }
 
 process.stdout.write("\nnavigation by clicking\n");
-await goto("/");
-const templatesLink = byText('nav a, a[href="/templates"]', "templates");
-check("Templates link exists in nav", !!templatesLink);
-await click(templatesLink);
-check("clicking Templates changes the URL", window.location.pathname === "/templates", window.location.pathname);
-check("clicking Templates renders the templates page", text().toLowerCase().includes("template"));
+for (const [route, label] of [
+  ["/", "Home"],
+  ["/start", "Start here"],
+  ["/templates", "Templates"],
+  ["/sentinel", "Sentinel"],
+  ["/pricing", "Pricing"],
+  ["/about", "About"],
+  ["/playbook", "Playbook"],
+]) {
+  await goto(route === "/" ? "/templates" : "/");
+  const link = all(`nav a[href="${route}"]`)[0];
+  check(`${label} link exists in nav`, !!link);
+  if (!link) continue;
+  await click(link);
+  check(`clicking ${label} changes the URL`, window.location.pathname === route, window.location.pathname);
+  check(`clicking ${label} keeps the page visible`, !!find("#main")?.textContent?.trim() && hiddenRevealCount() === 0);
+}
 
 process.stdout.write("\nbuild studio\n");
 await goto("/builder");
