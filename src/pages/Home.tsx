@@ -1,11 +1,11 @@
 import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import IntakeQuiz from "../components/IntakeQuiz";
+import HeadlinerGrid from "../components/HeadlinerGrid";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { industryList, templates } from "../data/templates";
-import { shouldAutoOpenIntake } from "../lib/intake";
 
 const marquee = [
   "Project-specific timing", "Build manifest", "Manual site audit", "Exportable site files", "You choose hosting",
@@ -37,13 +37,9 @@ const steps = [
 ];
 
 export default function Home() {
-  /* The five questions are the front door, not a link buried in the nav.
-   * They open themselves once per visitor (remembered for 30 days, and
-   * skippable in one tap) and again from every "start here" button. */
+  // Keep the guided intake opt-in: visitors see the homepage first, and can
+  // start the five-question preview from the primary hero action.
   const [quizOpen, setQuizOpen] = useState(false);
-  useEffect(() => {
-    if (shouldAutoOpenIntake()) setQuizOpen(true);
-  }, []);
 
   return (
     <div>
@@ -185,6 +181,24 @@ export default function Home() {
               Try it live — no signup <ArrowRight size={16} />
             </Link>
           </Reveal>
+        </div>
+      </section>
+
+      {/* ── READY-TO-PERSONALIZE HEADLINERS ── */}
+      <section className="border-y border-line bg-paper-2/50">
+        <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <SectionHead label="Forge Mode Headliners" title={<>Original builds. <Italic>Pick your page size.</Italic></>}>
+              Four distinct South Louisiana starting points—not sister-site clones. Each opens in the Builder with its 3-, 4-, 7-, or 10-page package selected.
+            </SectionHead>
+            <Link to="/headliners" className="btn-ghost mb-14 shrink-0">
+              Explore all four <ArrowRight size={15} />
+            </Link>
+          </div>
+          <HeadlinerGrid />
+          <p className="mt-5 text-xs leading-relaxed text-muted">
+            Sample business details and reviews are illustrative. Replace and verify them before publishing; current prices are one-time build prices, with scope and delivery timing confirmed per project.
+          </p>
         </div>
       </section>
 

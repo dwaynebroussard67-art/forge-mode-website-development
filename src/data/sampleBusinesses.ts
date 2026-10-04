@@ -162,6 +162,11 @@ export const SAMPLES: Record<string, string> = {
   "spirits-still-house": "Cypress Still Distillery",
   "spirits-barrel-proof": "Barrel Proof Distilling",
   "spirits-cane-field": "Cane Field Rum Co.",
+  /* South Louisiana headliners */
+  "charter-tide-table": "Vermilion Line Guide Service",
+  "swamp-stillwater-passage": "Stillwater Basin Tours",
+  "music-saturday-set": "Saturday Set Dance Hall",
+  "storm-parish-ready": "Parish Ready Power",
 };
 
 /** The name a preview uses for a template — always something readable. */

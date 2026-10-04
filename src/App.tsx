@@ -7,6 +7,7 @@ import Admin from "./pages/Admin";
 import Builder from "./pages/Builder";
 import Contact from "./pages/Contact";
 import Home from "./pages/Home";
+import Headliners from "./pages/Headliners";
 import Playbook from "./pages/Playbook";
 
 const KeepTheLightsOn = lazy(() => import("./pages/KeepTheLightsOn"));
@@ -106,6 +107,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/start" element={<Start />} />
+            <Route path="/headliners" element={<Headliners />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/builder" element={<Builder />} />
             <Route path="/sentinel" element={<Sentinel />} />

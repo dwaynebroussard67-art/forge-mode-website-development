@@ -39,6 +39,7 @@ export const DEPARTMENTS = [
   "Trades & Moving",
   "Style & Retail",
   "Property & Land",
+  "Outdoor & Tourism",
   "Creative & Events",
   "Community & Causes",
   "Professional & Community",
@@ -204,6 +205,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     spine: "Paint correction and packages",
     blurb: "Detailing, tint and ceramic coating — sold on before-and-after photos and package tiers.",
   },
+  {
+    id: "Generator & Storm Preparedness",
+    department: "Home & Trade",
+    spine: "Plan power before the forecast",
+    blurb: "Standby power, site assessments, transfer equipment, and storm-season readiness explained before a quote.",
+    order: ["storm-parish-ready"],
+    cover: "/images/headliners/generator-service.jpg",
+  },
 
   /* ── Trades & Moving ── */
   {
@@ -275,7 +284,33 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     cover: "/images/ind-realestate.jpg",
   },
 
+  /* ── Outdoor & Tourism ── */
+  {
+    id: "Fishing Guides & Charters",
+    department: "Outdoor & Tourism",
+    spine: "Tides, launch points and trip plans",
+    blurb: "Charter guides making the route, equipment, weather terms, and meeting details clear before booking.",
+    order: ["charter-tide-table"],
+    cover: "/images/headliners/fishing-charters.jpg",
+  },
+  {
+    id: "Swamp Tours & Airboat Guides",
+    department: "Outdoor & Tourism",
+    spine: "Cypress water, local guides",
+    blurb: "Airboat and nature tours with the route, pace, group requirements, and habitat guidance up front.",
+    order: ["swamp-stillwater-passage"],
+    cover: "/images/headliners/swamp-tours.jpg",
+  },
+
   /* ── Creative & Events ── */
+  {
+    id: "Cajun Music & Dance Halls",
+    department: "Creative & Events",
+    spine: "Bands, dates and a dance floor",
+    blurb: "Local dance halls putting the next band, event details, lesson dates, and guest information in one place.",
+    order: ["music-saturday-set"],
+    cover: "/images/headliners/live-music-hall.jpg",
+  },
   {
     id: "Photography & Creative Studio",
     department: "Creative & Events",
