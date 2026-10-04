@@ -46,7 +46,7 @@ The offline content engine still works without a model; one-time live checkout a
 | Public site (home, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
-| Template themes — 98 templates across 34 categories (base 44 in `templates.ts`, the animal wave in `templatesExpansion.ts`, wave 3 — real estate, photography, venues, trades, moving, food trucks, veterinary, breweries — in `templatesExpansion2.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion.ts`, `src/data/templatesExpansion2.ts` |
+| Template themes — 116 templates across 40 categories (base 44 in `templates.ts`, the animal wave in `templatesExpansion.ts`, wave 3 in `templatesExpansion2.ts`, wave 4 — inspection, insurance & financial, funeral & memorial, nonprofits, mobile services, distilleries — in `templatesExpansion3.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion.ts`, `src/data/templatesExpansion2.ts`, `src/data/templatesExpansion3.ts` |
 | **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
 | **The book reader** — flip through a category with arrows, keys or a swipe; every page opens as the real, clickable site | `src/components/TemplateBook.tsx` |
 | **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |

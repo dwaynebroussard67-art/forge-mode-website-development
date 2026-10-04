@@ -9,22 +9,29 @@ first 74, and this file carries the current counts.
 
 | | |
 | --- | --- |
-| Templates | **98** |
-| Industries (categories) | **34** |
-| Departments (shelves) | **8** |
+| Templates | **116** |
+| Industries (categories) | **40** |
+| Departments (shelves) | **9** |
 | Skeleton clones (same DOM, different name) | **0** |
 | Look / card / copy clones | **0 / 0 / 0** |
 
-Wave 3 (this release) added 24 templates in **eight new categories** —
-real estate, photography and creative studios, event venues,
-plumbing/HVAC/electrical, moving and storage, food trucks and pop-ups,
-veterinary clinics, and breweries and taprooms — plus three new
-departments (*Trades & Moving*, *Property & Land*, *Creative & Events*)
-and a veterinary book on the *Care & Animals* shelf. Every one declares
-its own layout axes, palette, type pairing, CTA language and trust
-markers; `npm run audit:variety --strict` reports **98 / 98** distinct
-page skeletons, looks, gallery cards and copy sets, with zero clones
-inside any category.
+Wave 3 added 24 templates in **eight new categories** — real estate,
+photography and creative studios, event venues, plumbing/HVAC/
+electrical, moving and storage, food trucks and pop-ups, veterinary
+clinics, and breweries and taprooms — plus three new departments
+(*Trades & Moving*, *Property & Land*, *Creative & Events*) and a
+veterinary book on the *Care & Animals* shelf.
+
+Wave 4 (this release) added **18 more templates in six more new
+categories** — home inspection, insurance and financial, funeral and
+memorial, nonprofits and charities, mobile services, and distilleries
+and spirits — which finishes every category named on the roadmap below.
+It also adds the *Community & Causes* department and puts a distillery
+book on the *Food & Drink* shelf. Every one of the 116 declares its own
+layout axes, palette, type pairing, CTA language and trust markers;
+`npm run audit:variety --strict` reports **116 / 116** distinct part
+sets, page skeletons, looks, gallery cards and copy sets — zero clones
+library-wide, not just inside a category.
 
 Measured — not asserted — by `npm run audit:variety`, which renders
 every template from one identical brief and hashes the page skeleton,
@@ -129,13 +136,16 @@ a content problem, not a code problem. The plan:
   Three to four genuinely different directions each, which is what
   `--strict` enforces. Categories with 6–8 real sub-vibes (barbershop,
   salon, restaurant, trades) carry the bulk.
-- **The next categories, in the order customers ask for them.** From
-  the same pattern as the animal wave: real estate, photography and
-  creative studios, event venues, HVAC/plumbing/electrical as dedicated
-  trades, moving and storage, home inspection, insurance and financial,
-  funeral and memorial, dental specialties, veterinary clinics,
-  breweries and distilleries, food trucks, mobile services, and
-  nonprofits beyond animal rescue.
+- **The next categories, in the order customers ask for them.** The
+  waves so far have covered every category named in the original
+  roadmap: real estate, photography and creative studios, event venues,
+  HVAC/plumbing/electrical, moving and storage, home inspection,
+  insurance and financial, funeral and memorial, veterinary clinics,
+  breweries and distilleries, food trucks, mobile services and
+  nonprofits. What remains is depth, not gaps: dental specialties,
+  mortgage and title, wedding vendors (florists, DJs, caterers),
+  tutoring and music lessons, martial arts and dance studios, and
+  seasonal and mobile retail.
 - **Layout headroom is 300 combinations** (5 heroes × 4 navs × 5 card
   arrangements × 3 rhythms) before section order is even counted. Two
   templates can share a hero and still be different pages; they can't

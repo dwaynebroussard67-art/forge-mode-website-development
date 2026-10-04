@@ -40,6 +40,7 @@ export const DEPARTMENTS = [
   "Style & Retail",
   "Property & Land",
   "Creative & Events",
+  "Community & Causes",
   "Professional & Community",
 ] as const;
 
@@ -163,6 +164,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     order: ["brewery-brew-house", "brewery-fermentation-row", "brewery-old-barrel"],
     cover: "/images/ind-brewery.jpg",
   },
+  {
+    id: "Distillery & Spirits",
+    department: "Food & Drink",
+    spine: "Tastings, barrels and bottles at the gate",
+    blurb: "Craft distilleries selling the flight, the tour, the barrel pick and the bottle in your hand.",
+    order: ["spirits-still-house", "spirits-barrel-proof", "spirits-cane-field"],
+    cover: "/images/ind-distillery.jpg",
+  },
 
   /* ── Home & Trade ── */
   {
@@ -213,6 +222,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     order: ["moving-load-out", "moving-long-haul", "moving-the-annex"],
     cover: "/images/ind-moving.jpg",
   },
+  {
+    id: "Mobile Services",
+    department: "Trades & Moving",
+    spine: "The shop, parked in your driveway",
+    blurb: "Mobile crews that bring water, power and equipment — route days, monthly plans and fleet contracts.",
+    order: ["mobile-at-your-door", "mobile-the-van", "mobile-fleet-route"],
+    cover: "/images/ind-mobile-service.jpg",
+  },
 
   /* ── Style & Retail ── */
   {
@@ -242,6 +259,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
 
   /* ── Property & Land ── */
   {
+    id: "Home Inspection",
+    department: "Property & Land",
+    spine: "Findings first, in plain English",
+    blurb: "Inspectors and structural specialists — the report is the product, and the photos are the proof.",
+    order: ["inspect-open-report", "inspect-foundation-first", "inspect-before-you-buy"],
+    cover: "/images/ind-home-inspection.jpg",
+  },
+  {
     id: "Real Estate",
     department: "Property & Land",
     spine: "Listings, land and closing tables",
@@ -268,7 +293,33 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     cover: "/images/ind-venue.jpg",
   },
 
+  /* ── Community & Causes ── */
+  {
+    id: "Nonprofits & Charities",
+    department: "Community & Causes",
+    spine: "Give, volunteer, or get help",
+    blurb: "Food banks, missions and volunteer brigades — where the numbers, the stories and the signup sheet do the asking.",
+    order: ["nonprofit-open-hands", "nonprofit-the-mission", "nonprofit-hands-on"],
+    cover: "/images/ind-nonprofit.jpg",
+  },
+
   /* ── Professional & Community ── */
+  {
+    id: "Insurance & Financial",
+    department: "Professional & Community",
+    spine: "Quotes, claims and long horizons",
+    blurb: "Agencies, advisors and bookkeepers — where the sell is a straight answer and a fee written down.",
+    order: ["finance-hometown-agency", "finance-wealth-steward", "finance-ledger-and-tax"],
+    cover: "/images/ind-financial.jpg",
+  },
+  {
+    id: "Funeral & Memorial",
+    department: "Professional & Community",
+    spine: "Gentle help, prices in writing",
+    blurb: "Funeral homes, cremation providers and memorial chapels — dignity, transparency and someone answering at 2 AM.",
+    order: ["funeral-quiet-service", "funeral-legacy-house", "funeral-simple-farewell"],
+    cover: "/images/ind-funeral.jpg",
+  },
   {
     id: "Law Office",
     department: "Professional & Community",

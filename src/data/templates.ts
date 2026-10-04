@@ -1,6 +1,7 @@
 import type { Theme } from "../lib/types";
 import { EXPANSION_TEMPLATES } from "./templatesExpansion";
 import { EXPANSION2_TEMPLATES } from "./templatesExpansion2";
+import { EXPANSION3_TEMPLATES } from "./templatesExpansion3";
 
 /* Forge Mode theme catalog — the base 44 templates across 20 industries.
  * Every theme renders at any page count from 1 to 10 — the page count
@@ -17,6 +18,10 @@ import { EXPANSION2_TEMPLATES } from "./templatesExpansion2";
  *                             photography, venues, plumbing/HVAC/
  *                             electrical, moving and storage, food
  *                             trucks, veterinary clinics and breweries.
+ *   templatesExpansion3.ts  — the wave-4 categories: home inspection,
+ *                             insurance and financial, funeral and
+ *                             memorial, nonprofits, mobile services and
+ *                             distilleries.
  *
  * Directions are real alternatives, not color swaps: each has its own
  * palette, type pairing, positioning, conversion focus, layout axes and
@@ -27,7 +32,7 @@ import { EXPANSION2_TEMPLATES } from "./templatesExpansion2";
  * gallery and the five-question intake browse.
  *
  * Keep in sync: the industry string here is the key into COPY in
- * src/lib/contentEngine.ts (base + both industryCopyExpansion files),
+ * src/lib/contentEngine.ts (base + all three industryCopyExpansion files),
  * the sample business names in src/data/sampleBusinesses.ts, and the
  * INDUSTRIES + INDUSTRY_KEYWORDS tables in server/specSite.mjs.        */
 
@@ -787,6 +792,10 @@ const BASE_TEMPLATES: Theme[] = [
  * venues, plumbing/HVAC/electrical, moving and storage, food trucks and
  * pop-ups, veterinary clinics, and breweries and taprooms.
  *
+ * Wave 4 adds the last of the roadmap's named gaps: home inspection,
+ * insurance and financial, funeral and memorial, nonprofits and
+ * charities, mobile services, and distilleries and spirits.
+ *
  * Order matters only for the raw catalog; the gallery groups by
  * industry (see src/data/templateGroups.ts) so a template's position
  * here never changes which group it lands in.                        */
@@ -794,6 +803,7 @@ export const templates: Theme[] = [
   ...BASE_TEMPLATES,
   ...EXPANSION_TEMPLATES,
   ...EXPANSION2_TEMPLATES,
+  ...EXPANSION3_TEMPLATES,
 ];
 
 export function getTemplate(id: string): Theme {

@@ -11,6 +11,11 @@
 > departments → books → pages and browsed with a flip-through reader.
 > Wave-3 themes live in `src/data/templatesExpansion2.ts`, their copy in
 > `src/data/industryCopyExpansion2.ts` + `src/data/vibeCopyExpansion2.ts`.
+> **Wave 4 has since shipped as well** — 18 more templates in six more
+> categories (home inspection, insurance and financial, funeral and
+> memorial, nonprofits and charities, mobile services, distilleries),
+> taking the catalog to **116 templates across 40 categories**, with
+> wave-4 themes in `src/data/templatesExpansion3.ts`.
 > For the current shape, the rules for adding a template, and the plan to
 > 1,000, read **`docs/TEMPLATE_LIBRARY.md`** — this file remains the
 > release history for the first two waves. The count tables below are the

@@ -188,6 +188,37 @@ const INDUSTRIES = {
     palette: { bg: "#f7f4ed", surface: "#fffdf8", text: "#26211a", muted: "#6f6759", accent: "#a8621c", onAccent: "#fdf5ea", dark: "#1c1710", onDark: "#f2e9d8" },
     fonts: ["Libre Franklin", "Work Sans"],
   },
+  /* ── wave 4 categories (mirrors src/data/templatesExpansion3.ts) ── */
+  "inspect-open-report": {
+    name: "Home Inspection", image: "/images/ind-home-inspection.jpg",
+    palette: { bg: "#f5f7f9", surface: "#ffffff", text: "#19222b", muted: "#5d6a76", accent: "#1f5f8b", onAccent: "#f1f8fd", dark: "#101820", onDark: "#e8eff5" },
+    fonts: ["Archivo", "Inter"],
+  },
+  "finance-hometown-agency": {
+    name: "Insurance & Financial", image: "/images/ind-financial.jpg",
+    palette: { bg: "#f7f5f0", surface: "#fffdf9", text: "#1e2530", muted: "#5d6673", accent: "#9c7b1f", onAccent: "#fdf9ec", dark: "#141b26", onDark: "#eaecf1" },
+    fonts: ["Playfair Display", "Source Sans 3"],
+  },
+  "funeral-quiet-service": {
+    name: "Funeral & Memorial", image: "/images/ind-funeral.jpg",
+    palette: { bg: "#f8f7f4", surface: "#ffffff", text: "#26292e", muted: "#666b73", accent: "#5b6f8a", onAccent: "#f3f7fb", dark: "#1b1f25", onDark: "#eaedf1" },
+    fonts: ["Cormorant Garamond", "Alegreya Sans"],
+  },
+  "nonprofit-open-hands": {
+    name: "Nonprofits & Charities", image: "/images/ind-nonprofit.jpg",
+    palette: { bg: "#fdf6f2", surface: "#fffdfb", text: "#33241f", muted: "#7d675e", accent: "#b5342a", onAccent: "#fff3f1", dark: "#2a1512", onDark: "#f8e6e2" },
+    fonts: ["Archivo Black", "Inter"],
+  },
+  "mobile-at-your-door": {
+    name: "Mobile Services", image: "/images/ind-mobile-service.jpg",
+    palette: { bg: "#f5f8fa", surface: "#ffffff", text: "#1c2530", muted: "#5c6874", accent: "#1f6fd0", onAccent: "#f1f8ff", dark: "#131c27", onDark: "#e8eff7" },
+    fonts: ["Rubik", "Public Sans"],
+  },
+  "spirits-still-house": {
+    name: "Distillery & Spirits", image: "/images/ind-distillery.jpg",
+    palette: { bg: "#f7f2e8", surface: "#fffdf7", text: "#2b2018", muted: "#75675a", accent: "#a8621c", onAccent: "#fdf5ea", dark: "#1f160e", onDark: "#f2e8d8" },
+    fonts: ["Marcellus", "Alegreya Sans"],
+  },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
     palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
@@ -214,6 +245,13 @@ const INDUSTRY_KEYWORDS = [
   ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
   ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
   ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
+  /* wave 4 — same order as src/lib/intel.ts. */
+  ["inspect-open-report", ["home inspect", "inspection report", "pre-listing inspect", "thermal imaging", "sewer scope", "structural inspect", "radon test", "mold inspect"]],
+  ["finance-hometown-agency", ["insurance", " insurer", "policy quote", "annuity", "medicare", " tax prepar", "tax service", "bookkeep", "payroll", " cpa", "financial advisor", "wealth manage", "retirement plan"]],
+  ["funeral-quiet-service", ["funeral", "memorial service", "cremation", "mortuary", "obituar", "cemetery", "celebration of life", "pre-planning funeral"]],
+  ["nonprofit-open-hands", ["nonprofit", "non-profit", "charity", "501c3", "food bank", "food pantry", "volunteer", "donate", "ministry outreach", "homeless shelter"]],
+  ["mobile-at-your-door", ["mobile detail", "mobile mechanic", "mobile groom", "mobile wash", "mobile service", "we come to you", "mobile tire", "mobile notary", "come to your home"]],
+  ["spirits-still-house", ["distillery", "distilled", "bourbon", "whiskey", "whisky", "rum ", "moonshine", "tasting room", " spirits", "liquor"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

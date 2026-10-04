@@ -138,6 +138,30 @@ export const SAMPLES: Record<string, string> = {
   "brewery-brew-house": "Cypress Brewhouse",
   "brewery-fermentation-row": "Fermentation Row Brewing",
   "brewery-old-barrel": "Old Barrel Brewhouse",
+  /* Home Inspection */
+  "inspect-open-report": "Cornerstone Home Inspections",
+  "inspect-foundation-first": "Ground Truth Inspections",
+  "inspect-before-you-buy": "First Look Home Inspections",
+  /* Insurance & Financial */
+  "finance-hometown-agency": "Broussard Insurance Agency",
+  "finance-wealth-steward": "Steward & Co. Wealth Advisors",
+  "finance-ledger-and-tax": "Ledger & Tax Bookkeeping",
+  /* Funeral & Memorial */
+  "funeral-quiet-service": "Bellhaven Funeral Home",
+  "funeral-legacy-house": "Thibodeaux & Sons Funeral Home",
+  "funeral-simple-farewell": "Simple Farewell Cremation",
+  /* Nonprofits & Charities */
+  "nonprofit-open-hands": "Open Hands Food Bank",
+  "nonprofit-the-mission": "The Mission of Acadiana",
+  "nonprofit-hands-on": "Hands On Community Projects",
+  /* Mobile Services */
+  "mobile-at-your-door": "At Your Door Mobile Service",
+  "mobile-the-van": "The Van Mobile Detail",
+  "mobile-fleet-route": "Fleet Route Services",
+  /* Distillery & Spirits */
+  "spirits-still-house": "Cypress Still Distillery",
+  "spirits-barrel-proof": "Barrel Proof Distilling",
+  "spirits-cane-field": "Cane Field Rum Co.",
 };
 
 /** The name a preview uses for a template — always something readable. */

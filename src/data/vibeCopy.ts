@@ -1,6 +1,7 @@
 import type { IndustryCopy } from "../lib/types";
 import { VIBE_COPY_EXPANSION } from "./vibeCopyExpansion";
 import { VIBE_COPY_EXPANSION2 } from "./vibeCopyExpansion2";
+import { VIBE_COPY_EXPANSION3 } from "./vibeCopyExpansion3";
 import { VIBE_COPY_FILL } from "./vibeCopyFill";
 
 /* ── Per-vibe copy overrides ──────────────────────────────────────────
@@ -12,9 +13,11 @@ import { VIBE_COPY_FILL } from "./vibeCopyFill";
  *
  * The imported maps extend it: VIBE_COPY_FILL adds a third voice to
  * categories the base catalog already had, VIBE_COPY_EXPANSION writes
- * the animal-category voices, and VIBE_COPY_EXPANSION2 writes wave 3 —
- * real estate, photography, venues, trades, moving, food trucks,
- * veterinary and breweries. Imported entries win on conflict, so a
+ * the animal-category voices, VIBE_COPY_EXPANSION2 writes wave 3 (real
+ * estate, photography, venues, trades, moving, food trucks, veterinary
+ * and breweries) and VIBE_COPY_EXPANSION3 writes wave 4 (inspection,
+ * insurance and financial, funeral and memorial, nonprofits, mobile
+ * services and distilleries). Imported entries win on conflict, so a
  * template id is owned by exactly one file.                            */
 
 const VIBE_COPY_BASE: Record<string, Partial<IndustryCopy>> = {
@@ -765,4 +768,5 @@ export const VIBE_COPY: Record<string, Partial<IndustryCopy>> = {
   ...VIBE_COPY_FILL,
   ...VIBE_COPY_EXPANSION,
   ...VIBE_COPY_EXPANSION2,
+  ...VIBE_COPY_EXPANSION3,
 };
