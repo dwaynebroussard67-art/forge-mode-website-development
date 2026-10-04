@@ -331,6 +331,15 @@ function parseHours(val: string): IntelHours[] {
  * First match wins; specific industries come before broad ones.  */
 
 const INDUSTRY_KEYWORDS: [string, string[]][] = [
+  /* Breeders, poultry, rescue and ranch sit in front of "pets": a kennel
+   * is a breeding program, and "puppy"/"kitten" on their own would file a
+   * litter of Labradors under dog grooming. */
+  ["cat-breeder-quiet-house", ["cat breeder", "cattery", "kitten", "kittens", "ragdoll", "maine coon", "sphynx", "persian cat", "bengal cat"]],
+  ["dog-breeder-kennel-club", ["dog breeder", "breeder", "kennel", "litter", "puppies", "puppy", "stud service", "doodle", "poodle", "retriever", "bulldog", "shepherd"]],
+  ["poultry-hatch-day", ["poultry", "chicken", "chick", "hatchery", "incubator", "pullet", "rooster", " hen ", "laying", "hatching egg", "coop"]],
+  ["rare-breeder-rare-air", ["exotic animal", "rare breed", "reptile", "amphibian", "venomous", "captive-bred", "terrarium", "exotic"]],
+  ["rescue-second-chance", ["animal rescue", "rescue", "shelter", "animal adoption", "adopt a", "humane society", "spca", "rehom", "foster animal"]],
+  ["ranch-open-range", ["ranch", "cattle", "livestock", "sale barn", "hay", "pasture", "grazing", "cow ", "calf", "herd"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

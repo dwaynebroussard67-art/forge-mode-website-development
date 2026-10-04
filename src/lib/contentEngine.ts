@@ -1,5 +1,6 @@
 import type { Brief, IndustryCopy, ManualBrief, SiteContent, Theme } from "./types";
 import { VIBE_COPY } from "../data/vibeCopy";
+import { INDUSTRY_COPY_EXPANSION } from "../data/industryCopyExpansion";
 
 /* The population engine. In production the builder calls the local
  * model first (server /api/generate). If no model is reachable, this
@@ -17,7 +18,7 @@ function copyFor(theme: Theme): IndustryCopy {
   return override ? { ...base, ...override } : base;
 }
 
-const COPY: Record<string, IndustryCopy> = {
+const BASE_COPY: Record<string, IndustryCopy> = {
   Barbershop: {
     taglines: ["Walk in a stranger. Walk out family.", "Sharp lines. Clean fades. No appointments needed.", "The chair you can trust."],
     services: [
@@ -696,6 +697,17 @@ const COPY: Record<string, IndustryCopy> = {
     ],
     captions: ["Circle time, 9 AM", "Art wall, this week", "Playground, 10 AM", "Nap room, lights low", "Pre-K graduation", "Water day Fridays"],
   },
+};
+
+/* ── The working table ────────────────────────────────────────────────
+ * Base industries plus the expansion categories (breeders, catteries,
+ * poultry, rare/exotic stock, rescue and ranch) from
+ * src/data/industryCopyExpansion.ts. A template whose industry is here
+ * gets copy that sounds like that business; anything unknown falls to
+ * GENERIC below.                                                      */
+const COPY: Record<string, IndustryCopy> = {
+  ...BASE_COPY,
+  ...INDUSTRY_COPY_EXPANSION,
 };
 
 /* Back-compat: the old combined label still resolves to Auto Detail. */

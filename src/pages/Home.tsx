@@ -1,8 +1,11 @@
 import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import IntakeQuiz from "../components/IntakeQuiz";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { templates } from "../data/templates";
+import { shouldAutoOpenIntake } from "../lib/intake";
 
 const marquee = [
   "Project-specific timing", "Build manifest", "Manual site audit", "Exportable site files", "You choose hosting",
@@ -34,6 +37,14 @@ const steps = [
 ];
 
 export default function Home() {
+  /* The five questions are the front door, not a link buried in the nav.
+   * They open themselves once per visitor (remembered for 30 days, and
+   * skippable in one tap) and again from every "start here" button. */
+  const [quizOpen, setQuizOpen] = useState(false);
+  useEffect(() => {
+    if (shouldAutoOpenIntake()) setQuizOpen(true);
+  }, []);
+
   return (
     <div>
       {/* ── HERO ─ */}
@@ -52,9 +63,9 @@ export default function Home() {
             ongoing customer-site monitoring.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link to="/builder" className="btn-ember">
-              Build yours now <ArrowRight size={16} />
-            </Link>
+            <button type="button" onClick={() => setQuizOpen(true)} className="btn-ember">
+              Answer 5 questions, see your site <ArrowRight size={16} />
+            </button>
             <Link to="/sentinel" className="btn-ghost on-dark border-ember text-ember hover:bg-ember hover:text-white">
               <ShieldCheck size={16} /> Try Sentinel manual audit
             </Link>
@@ -282,6 +293,8 @@ export default function Home() {
           </Reveal>
         </div>
       </section>
+
+      <IntakeQuiz open={quizOpen} onClose={() => setQuizOpen(false)} />
     </div>
   );
 }
