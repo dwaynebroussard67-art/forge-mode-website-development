@@ -75,7 +75,7 @@ function NotFound() {
           Home
         </Link>
         <Link to="/start" className="btn-ghost">
-          Start here
+          Guided start
         </Link>
         <Link to="/templates" className="btn-ghost">
           Templates

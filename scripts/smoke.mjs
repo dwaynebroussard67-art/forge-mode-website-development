@@ -185,9 +185,11 @@ check(
 );
 check("brand renders", text().includes("FORGE"));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
-const intakeButton = byText("button", "Answer 5 questions, see your site");
-check("home presents the optional five-question preview in the hero", !!intakeButton);
-check("five-question flow stays closed on initial home load", !text().includes("Question 1 of 5"));
+const guidedPromptButton = byText("button", "Prefer a guided start?");
+const headlinerPrimary = byText("a", "Explore ready-to-personalize sites");
+check("home leads with ready-to-personalize sites", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/headliners");
+check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
+check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
 const headlinerPackages = [
   ["charter-tide-table", "10"],
   ["swamp-stillwater-passage", "7"],
@@ -198,14 +200,22 @@ for (const [templateId, pages] of headlinerPackages) {
   const link = all("a[href^='/builder?']").find((a) => (a.getAttribute("href") || "").includes(`template=${templateId}`));
   check(`Headliner ${templateId} opens its ${pages}-page package`, !!link && (link.getAttribute("href") || "").includes(`pages=${pages}`));
 }
-if (intakeButton) {
-  await click(intakeButton);
-  check("hero action opens the five-question flow on request", text().includes("Question 1 of 5"));
-  const laterButton = byText("button", "Later");
-  check("the optional flow can be dismissed", !!laterButton);
-  if (laterButton) {
-    await click(laterButton);
-    check("dismissing the flow returns to the homepage", !text().includes("Question 1 of 5"));
+if (guidedPromptButton) {
+  await click(guidedPromptButton);
+  const guidedPrompt = find('[role="dialog"][aria-labelledby="guided-start-title"]');
+  check("guided-start invitation opens only after the visitor asks", !!guidedPrompt);
+  check("invitation explains the five-question preview before starting it", text().toLowerCase().includes("answer five quick questions") && !text().includes("Question 1 of 5"));
+  const yesButton = byText("button", "Yes, guide me");
+  check("invitation offers a clear opt-in", !!yesButton);
+  if (yesButton) {
+    await click(yesButton);
+    check("accepting the invitation opens question one", text().includes("Question 1 of 5"));
+    const laterButton = byText("button", "Later");
+    check("the optional flow can be dismissed", !!laterButton);
+    if (laterButton) {
+      await click(laterButton);
+      check("dismissing the flow returns to the homepage", !text().includes("Question 1 of 5") && !find("#guided-start-prompt"));
+    }
   }
 }
 check("no console errors on load", consoleErrors.length === 0, consoleErrors[0] || "");
@@ -236,7 +246,7 @@ for (const [route, marker] of [
 process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
-  ["/start", "Start here"],
+  ["/start", "Guided start"],
   ["/headliners", "Headliners"],
   ["/templates", "Templates"],
   ["/sentinel", "Sentinel"],

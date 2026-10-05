@@ -91,8 +91,9 @@ IntakeAnswers ─┬─→ resolveIntake()  → Theme + pages + Brief
                └─→ copy override (vibeCopy) → the words that make it sound like them
 ```
 
-The home page never opens the quiz automatically: first-time visitors
-see the hero and its optional **Answer 5 questions, see your site** action.
-Choosing it opens the guided flow; `/start` is the direct, shareable entry
-point for ads, QR codes and referrals. Visitors can close the flow or
-browse templates instead.
+The homepage leads with ready-to-personalize sites and template browsing.
+A low-key **Prefer a guided start?** link opens an invitation that explains
+the optional five-question route; the quiz itself begins only after the
+visitor chooses **Yes, guide me**. `/start` remains the direct, shareable
+entry point for visitors who intentionally choose the guided flow. They can
+close the quiz at any time or browse sites instead.

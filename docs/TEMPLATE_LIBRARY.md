@@ -92,11 +92,12 @@ the state lives in the URL.
 
 ## The five questions
 
-`/start` and the optional hero action on the home page run the intake in
-`src/lib/intake.ts` + `src/components/IntakeQuiz.tsx`. The homepage does
-not auto-open the full-screen flow. See
-`docs/FIVE_QUESTIONS.md` for the question list, the scoring rules and
-the "does this need AI?" answer.
+`/start` and the optional homepage invitation run the intake in
+`src/lib/intake.ts` + `src/components/IntakeQuiz.tsx`. The homepage leads
+with sites to browse; its low-key guided-start link first explains the
+five-question option, and the full-screen flow opens only after the visitor
+opts in. See `docs/FIVE_QUESTIONS.md` for the question list, scoring rules,
+and the "does this need AI?" answer.
 
 ## Headliners and named site sizes
 
