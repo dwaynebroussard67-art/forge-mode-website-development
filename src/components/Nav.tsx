@@ -10,6 +10,7 @@ const links = [
   { to: "/start", label: "Guided start" },
   { to: "/headliners", label: "Headliners" },
   { to: "/templates", label: "Templates" },
+  { to: "/gallery", label: "Gallery" },
   { to: "/sentinel", label: "Sentinel" },
   { to: "/pricing", label: "Pricing" },
   { to: "/about", label: "About" },
