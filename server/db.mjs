@@ -7,7 +7,26 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const DATA_DIR = path.join(__dirname, "data");
+
+/* Where the JSON tables live.
+ *
+ * Defaults to server/data/ for a plain checkout. FM_DATA_DIR overrides it,
+ * which matters in two places:
+ *
+ *   - Tests and dry runs (`npm run stripe:check`) point it at a scratch
+ *     directory so verifying checkout never writes a fake order into the
+ *     real order table.
+ *   - A deployed host points it at a mounted volume, so the order and
+ *     application tables survive a redeploy. Without this the store has to
+ *     live inside the repo directory, which is exactly the thing a
+ *     container or serverless platform wipes.
+ *
+ * The store is still a single-writer JSON file store, not a database: see
+ * docs/API_HOSTING.md. Moving DATA_DIR does not change that.
+ */
+export const DATA_DIR = process.env.FM_DATA_DIR
+  ? path.resolve(process.env.FM_DATA_DIR)
+  : path.join(__dirname, "data");
 export const SPEC_SITES_DIR = path.join(DATA_DIR, "spec-sites");
 
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
