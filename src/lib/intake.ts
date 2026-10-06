@@ -239,7 +239,6 @@ export function resolveIntake(a: IntakeAnswers): IntakeResult {
  * template swap and a trip through the Builder.                    */
 
 export const INTAKE_KEY = "fm_intake";
-export const INTAKE_SEEN_KEY = "fm_intake_seen";
 
 export function saveIntake(a: IntakeAnswers): void {
   try {
@@ -272,29 +271,6 @@ export function clearIntake(): void {
     localStorage.removeItem(INTAKE_KEY);
   } catch {
     /* ignore */
-  }
-}
-
-export function markIntakeSeen(): void {
-  try {
-    sessionStorage.setItem(INTAKE_SEEN_KEY, "1");
-    localStorage.setItem(INTAKE_SEEN_KEY, new Date().toISOString().slice(0, 10));
-  } catch {
-    /* ignore */
-  }
-}
-
-/** Should the landing quiz open itself? Yes once per session, and only
- *  for a visitor who hasn't answered it in the last 30 days. */
-export function shouldAutoOpenIntake(): boolean {
-  try {
-    if (sessionStorage.getItem(INTAKE_SEEN_KEY)) return false;
-    const seen = localStorage.getItem(INTAKE_SEEN_KEY);
-    if (!seen) return true;
-    const days = (Date.now() - new Date(seen).getTime()) / 86_400_000;
-    return !Number.isFinite(days) ? true : days > 30;
-  } catch {
-    return false;
   }
 }
 

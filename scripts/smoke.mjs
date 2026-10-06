@@ -130,6 +130,19 @@ const settle = async (ms = 400) => {
 };
 const doc = () => window.document;
 const text = () => (doc().body.textContent || "").replace(/\s+/g, " ");
+/* The bundle is inlined in a <script> inside <body>, so body.textContent
+ * also contains the app's own source — every string in it. Any assertion
+ * about what a page actually SAYS has to read #main instead, or a check
+ * passes because the words exist in the code rather than on the screen. */
+const mainText = () => ((doc().querySelector("#main") || {}).textContent || "").replace(/\s+/g, " ");
+/** Wait for a selector to appear — lazy routes resolve on their own clock. */
+const waitFor = async (sel, ms = 3000) => {
+  for (let waited = 0; waited <= ms; waited += 50) {
+    if (doc().querySelector(sel)) return true;
+    await tick(50);
+  }
+  return false;
+};
 const find = (sel) => doc().querySelector(sel);
 const all = (sel) => Array.from(doc().querySelectorAll(sel));
 const byText = (sel, needle) =>
@@ -185,6 +198,39 @@ check(
 );
 check("brand renders", text().includes("FORGE"));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
+const guidedPromptButton = byText("button", "Prefer a guided start?");
+const headlinerPrimary = byText("a", "Explore ready-to-personalize sites");
+check("home leads with ready-to-personalize sites", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/headliners");
+check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
+check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
+const headlinerPackages = [
+  ["charter-tide-table", "10"],
+  ["swamp-stillwater-passage", "7"],
+  ["music-saturday-set", "4"],
+  ["storm-parish-ready", "3"],
+];
+for (const [templateId, pages] of headlinerPackages) {
+  const link = all("a[href^='/builder?']").find((a) => (a.getAttribute("href") || "").includes(`template=${templateId}`));
+  check(`Headliner ${templateId} opens its ${pages}-page package`, !!link && (link.getAttribute("href") || "").includes(`pages=${pages}`));
+}
+if (guidedPromptButton) {
+  await click(guidedPromptButton);
+  const guidedPrompt = find('[role="dialog"][aria-labelledby="guided-start-title"]');
+  check("guided-start invitation opens only after the visitor asks", !!guidedPrompt);
+  check("invitation explains the five-question preview before starting it", text().toLowerCase().includes("answer five quick questions") && !text().includes("Question 1 of 5"));
+  const yesButton = byText("button", "Yes, guide me");
+  check("invitation offers a clear opt-in", !!yesButton);
+  if (yesButton) {
+    await click(yesButton);
+    check("accepting the invitation opens question one", text().includes("Question 1 of 5"));
+    const laterButton = byText("button", "Later");
+    check("the optional flow can be dismissed", !!laterButton);
+    if (laterButton) {
+      await click(laterButton);
+      check("dismissing the flow returns to the homepage", !text().includes("Question 1 of 5") && !find("#guided-start-prompt"));
+    }
+  }
+}
 check("no console errors on load", consoleErrors.length === 0, consoleErrors[0] || "");
 
 const hiddenRevealCount = () =>
@@ -193,6 +239,7 @@ const hiddenRevealCount = () =>
 process.stdout.write("\nroutes\n");
 for (const [route, marker] of [
   ["/start", "question"],
+  ["/headliners", "ready for your name"],
   ["/templates", "template"],
   ["/pricing", "pricing"],
   ["/about", "about"],
@@ -209,10 +256,100 @@ for (const [route, marker] of [
   );
 }
 
+/* ── Keep the Lights On — the campaign page has its own contract ──────
+ * It tells a story in order, every photograph is described, and while
+ * the fundraiser is unconnected it must never render something that
+ * looks like a working donate button.
+ *
+ * These read #main, not body: the bundle is inlined into <body>, so
+ * body.textContent contains the source of the whole app and would make
+ * every one of these pass without a single word being on the screen. */
+process.stdout.write("\nthe Keep the Lights On campaign\n");
+await goto("/keep-the-lights-on");
+await waitFor(".klo-plate");
+{
+  const body = mainText();
+  const lower = body.toLowerCase();
+  for (const [beat, phrase] of [
+    ["the masthead presents the campaign", "keep the lights on"],
+    ["the opening image is the mother and boy walking to the store", "everything else is what happens at the doors"],
+    ["the opening frames the uncertainty", "strange time to be raising a kid"],
+    ["the two points of agreement are stated", "children should be protected from it"],
+    ["the mother and child at the store appear", "she is doing everything right"],
+    ["SNAP is described without attacking it", "not the villain of this story"],
+    ["the list change is named", "candy came off the list"],
+    ["the empty-porch street beat lands", "the porch lights stay off"],
+    ["the kitchen-table origin is told", "one notebook"],
+    ["the plan is stated in one breath", "the neighbors hand it out from their own front doors"],
+    ["the host says it takes nothing", "no portion"],
+    ["the closing line is present", "make sure no kid has to go through this again"],
+  ]) {
+    check(beat, lower.includes(phrase), body.slice(0, 80));
+  }
+
+  const plates = all(".klo-plate img, .klo-closer-plate img");
+  check("every campaign photograph is described or deliberately silent", plates.every((img) => img.hasAttribute("alt")), `${plates.length} images`);
+  check("the campaign ships a real photograph set", plates.length >= 8, `${plates.length} images`);
+  check("every campaign image is served from the campaign folder", plates.every((img) => (img.getAttribute("src") || "").startsWith("/images/keep-the-lights-on/")), `${plates.length} images`);
+
+  check("the Louisiana rule is scoped and linked to the state", lower.includes("february 18, 2026") && !!find("a[href*='ldh.la.gov']"));
+  check("the page refuses to claim a nationwide ban", lower.includes("louisiana only"));
+
+  const ctas = all(".klo-cta");
+  check("no donate button renders while the fundraiser is unconnected", ctas.length === 0, `${ctas.length} live CTAs`);
+  check("the unconnected state is stated, not hidden", all(".klo-cta-pending").length >= 1);
+  check("the working-draft banner is visible", !!find(".klo-draftbar"));
+  check("the page still says it collects nothing", lower.includes("does not accept donations"));
+
+  const videos = all(".klo-vempty");
+  check("video slots are shown as empty rather than as fake players", videos.length === 3 && all(".klo-vframe").length === 0, `${videos.length} slots`);
+
+  check("the campaign page logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
+/* ── The open letter to the candy industry ───────────────────────────
+ * Public page, and its whole credibility rests on naming nobody. */
+process.stdout.write("\nthe sponsor letter\n");
+await goto("/sponsors");
+await waitFor(".spo-seat");
+{
+  const lower = mainText().toLowerCase();
+  check("the letter page renders", lower.includes("an open invitation to everyone who makes candy"));
+  check("the ask is stated plainly", lower.includes("wholesale price"));
+  check("the four ways to say yes are listed", lower.includes("put your name on it"));
+  check("the seats are blank, not mocked up", all(".spo-seat").length === 4, `${all(".spo-seat").length} seats`);
+  check("the partner count is honest", lower.includes("industry partners so far"));
+  check("the never-name-anyone promise is on the page", lower.includes("without your written permission") && lower.includes("never publish that you were asked"));
+  check("the page explains why it carries no logos", lower.includes("why there are no logos on this page"));
+  check("no live donate link renders here either", all(".klo-cta[href^='http']").length === 0, `${all(".klo-cta[href^='http']").length} external CTAs`);
+  check("the letter can be copied for outreach", !!byText("button", "copy letter text"));
+  check("the staff roster is linked, not published", !!find("a[href='/outreach']"));
+  check("the sponsor letter logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
+/* ── Sponsor outreach is staff-only ────────────────────────────────
+ * The roster records who was asked and who declined. If this page ever
+ * renders its rules or its table to a signed-out visitor, the promise
+ * the letter makes is broken. Asserted against the DOM, not the text,
+ * because the bundle's own strings live in the body. */
+process.stdout.write("\nthe staff outreach roster\n");
+await goto("/outreach");
+await waitFor(".fm-card");
+{
+  const main = (find("#main") || {}).textContent || "";
+  check("the roster sits behind the staff gate", main.toLowerCase().includes("your key, please"));
+  check("the gate names the area", main.toLowerCase().includes("sponsor outreach"));
+  check("the roster page itself does not render", !find(".out-page"));
+  check("no roster table leaks to signed-out visitors", !find(".out-table"));
+  check("the internal rules do not leak either", !find(".out-rules"));
+  check("the outreach page logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
 process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
-  ["/start", "Start here"],
+  ["/start", "Guided start"],
+  ["/headliners", "Headliners"],
   ["/templates", "Templates"],
   ["/sentinel", "Sentinel"],
   ["/pricing", "Pricing"],
@@ -281,6 +418,10 @@ async function runGeneratedSite(url, wantMulti) {
 const multi = await runGeneratedSite("/builder?pages=5&sample=Smoke%20Test%20Barber%20Co", true);
 check("5-page site renders in the preview", multi.ok && multi.html.length > 2000, `${multi.html.length} chars`);
 check("5-page site has one nav link per page", /data-nav="services"/.test(multi.html) && /data-nav="contact"/.test(multi.html));
+const tenPage = await runGeneratedSite("/builder?pages=10&sample=Smoke%20Test%20Barber%20Co", true);
+check("10-page site contains ten distinct pages", tenPage.ok && tenPage.before.length === 10, JSON.stringify(tenPage.before));
+check("10-page site exposes every section in its navigation", (tenPage.html.match(/<a[^>]*data-nav=/g) || []).length >= 10);
+check("10-page mobile navigation stays available as a horizontal scroller", tenPage.html.includes("overflow-x:auto") && !tenPage.html.includes(".links{display:none}"));
 const visibleAfterServicesClick = multi.after.filter(([, hidden]) => !hidden);
 check(
   "5-page nav click switches to the selected page",

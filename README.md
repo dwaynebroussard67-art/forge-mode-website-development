@@ -43,18 +43,22 @@ The offline content engine still works without a model; one-time live checkout a
 
 | Piece | Where |
 | ----- | ----- |
-| Public site (home, templates, pricing, about, contact) | `src/pages/*` |
+| Public site (home, Headliners, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
-| Template themes — 116 templates across 40 categories (base 44 in `templates.ts`, the animal wave in `templatesExpansion.ts`, wave 3 in `templatesExpansion2.ts`, wave 4 — inspection, insurance & financial, funeral & memorial, nonprofits, mobile services, distilleries — in `templatesExpansion3.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion.ts`, `src/data/templatesExpansion2.ts`, `src/data/templatesExpansion3.ts` |
+| Template themes — 132 original templates across 50 categories (base 44, five catalog waves, plus four South Louisiana headliners in `templatesExpansion4.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion*.ts` |
+| **Headliners** — four featured, ready-to-personalize starting points; Big Dog (10), Big (7), Stout (4), and Stocky (3) page presets link directly to the Builder | `src/data/headliners.ts`, `src/components/HeadlinerGrid.tsx`, `src/pages/Headliners.tsx` |
 | **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
 | **The book reader** — flip through a category with arrows, keys or a swipe; every page opens as the real, clickable site | `src/components/TemplateBook.tsx` |
 | **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |
 | Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
-| **Library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
+| **The library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
+| **Keep the Lights On** — public campaign page (Halloween candy fund); not launched, no fundraiser connected | `src/pages/KeepTheLightsOn.tsx`, `src/data/keepTheLightsOn.ts`, `docs/KEEP_THE_LIGHTS_ON.md` |
 | **Layout system** — every theme declares a hero, nav, card arrangement, section rhythm and section order; the renderer branches on it, so two templates in one industry are different websites, not one website in two colours | `src/lib/types.ts` (`ThemeLayout`), `src/lib/renderSite.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Variety guard — renders every template and fails if two in the same industry share a DOM shape | `scripts/auditVariety.mjs` (`npm run audit:variety`) |
+| Industry detection guard — both engines must classify the same business the same way | `scripts/audit-industries.mjs` (`npm run audit:industries`) |
+| The Stack template-contract audit — block coverage, `data-fm-id` coverage, missing contract fields | `scripts/stack-audit.mjs` (`npm run audit:stack`), `docs/STACK_AUDIT.md` |
 | Side-by-side preview of every rendered template | `scripts/previewVariety.mjs` (`npm run preview:variety`) |
 | One way to build a preview, so the book, the quiz and the Builder can't disagree | `src/lib/preview.ts` |
 | Headless click-through of the real bundle in jsdom | `scripts/smoke.mjs` (`npm run smoke`) |
@@ -73,7 +77,8 @@ The offline content engine still works without a model; one-time live checkout a
 ## The business model, in code
 
 - **Templates, 1–10 pages.** Every theme supports the configured 1–10 page range; pricing
-  scales with size (`src/config/pricing.json`).
+  scales with size (`src/config/pricing.json`). The featured Headliners preselect four named
+  packages: Stocky (3), Stout (4), Big (7), and Big Dog (10) pages.
 - **Population.** Name + address + the owner's own words + vibe go in; a full
   site comes out — via your local model when configured, offline engine otherwise.
 - **Forge Mode.** One-time builds include supported local text/style editing and an export

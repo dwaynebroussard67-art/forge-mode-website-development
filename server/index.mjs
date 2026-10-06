@@ -1099,7 +1099,13 @@ async function stripeCheckout(order, publicOrigin) {
   if (order.form?.customerEmail) params.set("customer_email", order.form.customerEmail);
   params.set("client_reference_id", order.orderId);
   params.set("metadata[order_id]", order.orderId);
-  const r = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+  /* Server-side env only, never client input. Defaults to the real Stripe.
+   * The override exists so the checkout path can be exercised end-to-end
+   * against a local mock (scripts/stripe-e2e.mjs) — proving the request we
+   * build is correct without needing live credentials or a network route
+   * to Stripe. Only ever set this on a machine you already control. */
+  const apiBase = process.env.FM_STRIPE_API_BASE || "https://api.stripe.com";
+  const r = await fetch(`${apiBase.replace(/\/+$/, "")}/v1/checkout/sessions`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${key}`,

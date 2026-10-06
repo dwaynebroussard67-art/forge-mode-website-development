@@ -7,9 +7,12 @@ import Admin from "./pages/Admin";
 import Builder from "./pages/Builder";
 import Contact from "./pages/Contact";
 import Home from "./pages/Home";
+import Headliners from "./pages/Headliners";
 import Playbook from "./pages/Playbook";
 
 const KeepTheLightsOn = lazy(() => import("./pages/KeepTheLightsOn"));
+const Sponsors = lazy(() => import("./pages/Sponsors"));
+const Outreach = lazy(() => import("./pages/Outreach"));
 import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
@@ -74,7 +77,7 @@ function NotFound() {
           Home
         </Link>
         <Link to="/start" className="btn-ghost">
-          Start here
+          Guided start
         </Link>
         <Link to="/templates" className="btn-ghost">
           Templates
@@ -106,6 +109,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/start" element={<Start />} />
+            <Route path="/headliners" element={<Headliners />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/builder" element={<Builder />} />
             <Route path="/sentinel" element={<Sentinel />} />
@@ -120,6 +124,22 @@ export default function App() {
               element={
                 <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading campaign preview…</p>}>
                   <KeepTheLightsOn />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/sponsors"
+              element={
+                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading the letter…</p>}>
+                  <Sponsors />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/outreach"
+              element={
+                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading outreach…</p>}>
+                  <Outreach />
                 </Suspense>
               }
             />

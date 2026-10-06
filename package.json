@@ -21,7 +21,11 @@
     "test:api-stripe-webhook": "node scripts/api-stripe-webhook.mjs",
     "test:api-production": "node scripts/api-production-guards.mjs",
     "test:api-host": "node scripts/api-host-security.mjs",
-    "account:owner": "node scripts/owner-account.mjs"
+    "account:owner": "node scripts/owner-account.mjs",
+    "audit:stack": "node scripts/stack-audit.mjs",
+    "audit:industries": "node scripts/audit-industries.mjs --strict",
+    "stripe:check": "node scripts/stripe-check.mjs",
+    "test:stripe-e2e": "node scripts/stripe-e2e.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

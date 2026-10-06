@@ -344,12 +344,19 @@ const INDUSTRY_KEYWORDS: [string, string[]][] = [
    * be misfiled under: "veterinar" → pets, "brewery" → bar, "plumber" →
    * trades, "taco truck" → diner, "photo" alone proves nothing. */
   ["vet-good-visit", ["veterinar", "animal hospital", "vet clinic", "pet clinic", "equine", "large animal", "spay", "neuter", "animal wellness"]],
+  /* A title company is more specific than the real-estate agency that
+   * also says "escrow" — the narrow match has to come first. */
+  ["mortgage-signature-page", ["title company", "title search", "escrow company", "escrow officer", "closing agent", "title insurance", "abstractor", "settlement service"]],
   ["realestate-corner-office", ["real estate", "realtor", "realty", "brokerage", " acreage", "for sale by owner", " mls ", "home listings", "land for sale", "escrow"]],
+  /* Same rule for weddings: a reception hall is a wedding vendor, and
+   * the broad event-venue match keeps banquet halls and lofts. */
+  ["wedding-the-reception", ["wedding venue", "wedding reception", "reception venue", "reception hall", "catering hall", "barn wedding", "wedding barn"]],
   ["venue-the-barn", ["event venue", "wedding venue", "barn wedding", "banquet hall", "reception hall", "rental hall", "loft venue", "quinceanera", "quinceañera", "event space"]],
   ["photography-golden-hour", ["photograph", "photo studio", "portrait studio", "wedding photos", "videograph", "photo booth", "headshots"]],
   ["foodtruck-find-the-truck", ["food truck", "food cart", "taco truck", "bbq trailer", "mobile kitchen", "pop-up kitchen", "food trailer"]],
   ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
-  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
+  ["storm-parish-ready", ["standby generator", "generator service", "generator install", "transfer switch", "storm preparedness", "whole home generator", "home generator"]],
+  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "ac repair", " ac service"]],
   ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
   /* wave 4 — inspection before real estate ("home inspect" contains
    * "real estate"-adjacent words), finance before law ("tax"), funeral,
@@ -361,7 +368,24 @@ const INDUSTRY_KEYWORDS: [string, string[]][] = [
   ["nonprofit-open-hands", ["nonprofit", "non-profit", "charity", "501c3", "food bank", "food pantry", "volunteer", "donate", "ministry outreach", "homeless shelter"]],
   ["mobile-at-your-door", ["mobile detail", "mobile mechanic", "mobile groom", "mobile wash", "mobile service", "we come to you", "mobile tire", "mobile notary", "come to your home"]],
   ["spirits-still-house", ["distillery", "distilled", "bourbon", "whiskey", "whisky", "rum ", "moonshine", "tasting room", " spirits", "liquor"]],
-  ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
+  /* wave 5 — specific Louisiana tourism and live-event businesses before broad food / venue matches. */
+  ["charter-tide-table", ["fishing guide", "fishing charter", "charter fishing", "charter captain", "inshore charter", "redfish charter", "bayou charter"]],
+  ["swamp-stillwater-passage", ["airboat", "swamp tour", "swamp tours", "swamp guide", "cypress tour", "swamp excursion"]],
+  ["music-saturday-set", ["dance hall", "dancehall", "cajun music", "zydeco", "fais do do", "fais-do-do", "live music hall"]],
+  /* wave 6 — the six new categories. Order matters: title and lending sit
+   * ahead of law and the general "clinic" match, ortho ahead of general
+   * dentistry, and venue/floral ahead of the broad event keywords. */
+  ["mortgage-clear-to-close", ["mortgage", "loan officer", "pre-approv", "preapprov", "refinanc", "home loan", "fha loan", "va loan", "lender", "underwrit"]],
+  ["dental-ortho-line", ["orthodont", "braces", "aligner", "invisalign", "retainer", "teeth straight"]],
+  ["dental-gentle-room", ["dental", "dentist", "endodont", "periodont", "oral surgeon", "hygienist", "tooth", "teeth", "pediatric dentist"]],
+  ["wedding-petal-and-stem", ["florist", "floral", "flowers", "bouquet", "wedding flower", "flower shop", "bloom"]],
+  ["studio-marley-floor", ["dance studio", "dance academy", "ballet", "tap class", "jazz dance", "recital", "dance class"]],
+  ["studio-open-mat", ["karate", "taekwondo", "tkd", "jiu jitsu", "jiu-jitsu", "bjj", "judo", "martial art", "dojo", "self defense", "self-defense", "kung fu"]],
+  ["tutoring-first-position", ["music lesson", "piano lesson", "guitar lesson", "voice lesson", "music school", "violin lesson", "drum lesson"]],
+  ["tutoring-the-study", ["tutor", "tutoring", "test prep", "sat prep", "act prep", "learning center", "homework help", "reading intervention", "math help"]],
+  ["seasonal-rolling-store", ["mobile boutique", "pop-up shop", "pop up shop", "rolling store", "route sales"]],
+  ["seasonal-the-stand", ["farm stand", "produce stand", "pumpkin patch", "christmas tree farm", "farmers market", "u-pick", "u pick", "roadside stand", "sweet corn"]],
+  ["pets", [" pet ", " pets ", " dog ", " dogs ", " cat ", " cats ", "puppy", "kitten", "kennel", "boarding", "veterinar", " paw ", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],
   ["seafood", ["seafood", "crawfish", "crab", "shrimp", "oyster", "gumbo", "etouffee", "étouffée", "cajun", "creole", "boil", "po boy", "poboy", "fish market", "alligator"]],

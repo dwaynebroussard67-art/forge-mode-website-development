@@ -7,7 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { priceFor } from "../config/site";
 import { groupList, type ResolvedGroup } from "../data/templateGroups";
 import {
-  EMPTY_ANSWERS, GOALS, QUESTIONS, VIBES, loadIntake, markIntakeSeen, previewNameFor,
+  EMPTY_ANSWERS, GOALS, QUESTIONS, VIBES, loadIntake, previewNameFor,
   resolveIntake, saveIntake, type GoalId, type IntakeAnswers, type VibeId,
 } from "../lib/intake";
 import { buildPreviewHtml } from "../lib/preview";
@@ -15,10 +15,9 @@ import type { Theme } from "../lib/types";
 import { cn } from "../utils/cn";
 
 /* ── Five questions, then a website ───────────────────────────────────
- * This is the first thing a visitor meets: five questions with sensible
- * defaults, so a customer can answer by tapping, and by the end they are
- * looking at their own site — rendered live, in this panel, before they
- * have talked to anybody.
+ * This is an optional guided path for visitors who want a tailored preview.
+ * The homepage stays visible until they choose it; /start also opens this
+ * flow directly for people arriving from a shared link.
  *
  * No AI runs here. The questions are the model: business type picks the
  * book, the goal picks the conversion pattern, the vibe picks the
@@ -60,7 +59,6 @@ export default function IntakeQuiz({ open, onClose, standalone = false }: Props)
 
   useEffect(() => {
     if (!open) return;
-    markIntakeSeen();
     if (step === 1) window.setTimeout(() => nameRef.current?.focus(), 120);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, step]);
@@ -96,7 +94,6 @@ export default function IntakeQuiz({ open, onClose, standalone = false }: Props)
   }
   function finish() {
     saveIntake(a);
-    markIntakeSeen();
     setBusy(true);
     window.setTimeout(() => {
       setBusy(false);

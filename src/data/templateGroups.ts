@@ -39,6 +39,7 @@ export const DEPARTMENTS = [
   "Trades & Moving",
   "Style & Retail",
   "Property & Land",
+  "Outdoor & Tourism",
   "Creative & Events",
   "Community & Causes",
   "Professional & Community",
@@ -204,6 +205,14 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     spine: "Paint correction and packages",
     blurb: "Detailing, tint and ceramic coating — sold on before-and-after photos and package tiers.",
   },
+  {
+    id: "Generator & Storm Preparedness",
+    department: "Home & Trade",
+    spine: "Plan power before the forecast",
+    blurb: "Standby power, site assessments, transfer equipment, and storm-season readiness explained before a quote.",
+    order: ["storm-parish-ready"],
+    cover: "/images/headliners/generator-service.jpg",
+  },
 
   /* ── Trades & Moving ── */
   {
@@ -275,7 +284,33 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     cover: "/images/ind-realestate.jpg",
   },
 
+  /* ── Outdoor & Tourism ── */
+  {
+    id: "Fishing Guides & Charters",
+    department: "Outdoor & Tourism",
+    spine: "Tides, launch points and trip plans",
+    blurb: "Charter guides making the route, equipment, weather terms, and meeting details clear before booking.",
+    order: ["charter-tide-table"],
+    cover: "/images/headliners/fishing-charters.jpg",
+  },
+  {
+    id: "Swamp Tours & Airboat Guides",
+    department: "Outdoor & Tourism",
+    spine: "Cypress water, local guides",
+    blurb: "Airboat and nature tours with the route, pace, group requirements, and habitat guidance up front.",
+    order: ["swamp-stillwater-passage"],
+    cover: "/images/headliners/swamp-tours.jpg",
+  },
+
   /* ── Creative & Events ── */
+  {
+    id: "Cajun Music & Dance Halls",
+    department: "Creative & Events",
+    spine: "Bands, dates and a dance floor",
+    blurb: "Local dance halls putting the next band, event details, lesson dates, and guest information in one place.",
+    order: ["music-saturday-set"],
+    cover: "/images/headliners/live-music-hall.jpg",
+  },
   {
     id: "Photography & Creative Studio",
     department: "Creative & Events",
@@ -337,6 +372,55 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     department: "Professional & Community",
     spine: "Trials, classes and memberships",
     blurb: "Gyms and studios selling a free week, a class schedule and a room you'd actually walk into.",
+  },
+  /* ── Wave 5 ── */
+  {
+    id: "Dental Specialties",
+    department: "Professional & Community",
+    spine: "Chair-side manner, timelines and treatment plans",
+    blurb: "Practices that win on explanation and calm instead of on being the cheapest chair in town.",
+    cover: "/images/ind-dental-gentle.jpg",
+    order: ["dental-gentle-room", "dental-ortho-line"],
+  },
+  {
+    id: "Mortgage & Title",
+    department: "Professional & Community",
+    spine: "The paperwork part, explained early",
+    blurb: "Lenders, brokers, title companies and closers — built for borrowers who want to know what happens next.",
+    cover: "/images/ind-mortgage-office.jpg",
+    order: ["mortgage-clear-to-close", "mortgage-signature-page"],
+  },
+  {
+    id: "Wedding Vendors",
+    department: "Creative & Events",
+    spine: "Dates, palettes and floor plans",
+    blurb: "Florists, venues and caterers answering the three questions every couple compares: availability, inclusions, cost.",
+    cover: "/images/ind-wedding-reception.jpg",
+    order: ["wedding-petal-and-stem", "wedding-the-reception"],
+  },
+  {
+    id: "Tutoring & Music Lessons",
+    department: "Professional & Community",
+    spine: "A plan for the term, not just a weekly hour",
+    blurb: "Tutors and teachers who assess first, report progress, and state the practice expectations up front.",
+    cover: "/images/ind-tutoring.jpg",
+    order: ["tutoring-the-study", "tutoring-first-position"],
+  },
+  {
+    id: "Martial Arts & Dance Studios",
+    department: "Style & Retail",
+    spine: "Belts, levels and recital dates",
+    blurb: "Schools that run on a schedule — class times, level paths and fees published instead of discovered.",
+    cover: "/images/ind-martial-arts.jpg",
+    order: ["studio-open-mat", "studio-marley-floor"],
+  },
+  {
+    id: "Seasonal & Mobile Retail",
+    department: "Style & Retail",
+    spine: "What is ready now, and where we are today",
+    blurb: "Stands and trucks whose whole job is two live answers: this week's stock and this week's location.",
+    cover: "/images/ind-seasonal-stand.jpg",
+    order: ["seasonal-the-stand", "seasonal-rolling-store"],
   },
 ];
 

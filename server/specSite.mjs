@@ -219,10 +219,92 @@ const INDUSTRIES = {
     palette: { bg: "#f7f2e8", surface: "#fffdf7", text: "#2b2018", muted: "#75675a", accent: "#a8621c", onAccent: "#fdf5ea", dark: "#1f160e", onDark: "#f2e8d8" },
     fonts: ["Marcellus", "Alegreya Sans"],
   },
+  /* ── wave 5 South Louisiana headliners (mirrors templatesExpansion4.ts) ── */
+  "charter-tide-table": {
+    name: "Fishing Guides & Charters", image: "/images/headliners/fishing-charters.jpg",
+    palette: { bg: "#f2f6f7", surface: "#ffffff", text: "#16303b", muted: "#617780", accent: "#bd6938", onAccent: "#fff8f1", dark: "#102631", onDark: "#edf3f2" },
+    fonts: ["Barlow Condensed", "Manrope"],
+  },
+  "swamp-stillwater-passage": {
+    name: "Swamp Tours & Airboat Guides", image: "/images/headliners/swamp-tours.jpg",
+    palette: { bg: "#f3f3e9", surface: "#fcfcf5", text: "#263126", muted: "#6e7867", accent: "#ba6d36", onAccent: "#fff8ef", dark: "#202a20", onDark: "#f1f1e5" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "music-saturday-set": {
+    name: "Cajun Music & Dance Halls", image: "/images/headliners/live-music-hall.jpg",
+    palette: { bg: "#f7f0e4", surface: "#fffaf0", text: "#29221b", muted: "#756758", accent: "#a7462a", onAccent: "#fff5eb", dark: "#211912", onDark: "#f7ebd8" },
+    fonts: ["Rye", "Source Sans 3"],
+  },
+  "storm-parish-ready": {
+    name: "Generator & Storm Preparedness", image: "/images/headliners/generator-service.jpg",
+    palette: { bg: "#f4f6f5", surface: "#ffffff", text: "#1d2b31", muted: "#5d6d71", accent: "#b57818", onAccent: "#fffaf0", dark: "#18272c", onDark: "#eef3ef" },
+    fonts: ["Space Grotesk", "Inter"],
+  },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
     palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
     fonts: ["Sora", "Inter"],
+  },
+  /* ── Wave 5 ── */
+  "dental-gentle-room": {
+    name: "Dental Specialties", image: "/images/ind-dental-gentle.jpg",
+    palette: { bg: "#f4f7f8", surface: "#ffffff", text: "#17292f", muted: "#5f7480", accent: "#2f7d92", onAccent: "#f2fbfd", dark: "#12242c", onDark: "#e8f2f4" },
+    fonts: ["Sora", "Inter"],
+  },
+  "dental-ortho-line": {
+    name: "Dental Specialties", image: "/images/real/dentist-clinic.jpg",
+    palette: { bg: "#fdf7f2", surface: "#ffffff", text: "#2b2028", muted: "#7a6a72", accent: "#c2417a", onAccent: "#fff6fa", dark: "#2a1b24", onDark: "#f7ecf1" },
+    fonts: ["Fraunces", "Manrope"],
+  },
+  "mortgage-clear-to-close": {
+    name: "Mortgage & Title", image: "/images/ind-mortgage-office.jpg",
+    palette: { bg: "#f3f5f2", surface: "#ffffff", text: "#1b2620", muted: "#5f6d63", accent: "#2f6b4f", onAccent: "#f1f8f3", dark: "#16211b", onDark: "#e9f1eb" },
+    fonts: ["Barlow Condensed", "Inter"],
+  },
+  "mortgage-signature-page": {
+    name: "Mortgage & Title", image: "/images/ind-title-desk.jpg",
+    palette: { bg: "#f6f4f0", surface: "#fffdfa", text: "#26221c", muted: "#6d675d", accent: "#8a5a2b", onAccent: "#fdf6ee", dark: "#1f1b16", onDark: "#f2ece2" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "wedding-petal-and-stem": {
+    name: "Wedding Vendors", image: "/images/ind-wedding-florals.jpg",
+    palette: { bg: "#faf5f3", surface: "#fffdfc", text: "#2c2226", muted: "#7b6b70", accent: "#a4536a", onAccent: "#fdf3f6", dark: "#26191e", onDark: "#f6eaee" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "wedding-the-reception": {
+    name: "Wedding Vendors", image: "/images/ind-wedding-reception.jpg",
+    palette: { bg: "#f5f3ee", surface: "#fffdf8", text: "#242118", muted: "#6b6656", accent: "#6b6a2f", onAccent: "#f8f8ec", dark: "#1c1a12", onDark: "#f1efe2" },
+    fonts: ["Sora", "Inter"],
+  },
+  "tutoring-the-study": {
+    name: "Tutoring & Music Lessons", image: "/images/ind-tutoring.jpg",
+    palette: { bg: "#f4f6f9", surface: "#ffffff", text: "#1c2432", muted: "#5c677a", accent: "#3457a0", onAccent: "#f2f6ff", dark: "#161d2a", onDark: "#e9eef8" },
+    fonts: ["Manrope", "Inter"],
+  },
+  "tutoring-first-position": {
+    name: "Tutoring & Music Lessons", image: "/images/ind-music-lesson.jpg",
+    palette: { bg: "#f7f3f0", surface: "#fffdfb", text: "#2a2220", muted: "#756862", accent: "#9a5a2e", onAccent: "#fdf5ef", dark: "#221a16", onDark: "#f4ebe4" },
+    fonts: ["Fraunces", "Manrope"],
+  },
+  "studio-open-mat": {
+    name: "Martial Arts & Dance Studios", image: "/images/ind-martial-arts.jpg",
+    palette: { bg: "#f2f2f0", surface: "#ffffff", text: "#20201d", muted: "#61615a", accent: "#8c2f2f", onAccent: "#fdf2f2", dark: "#171715", onDark: "#ecece6" },
+    fonts: ["Barlow Condensed", "Inter"],
+  },
+  "studio-marley-floor": {
+    name: "Martial Arts & Dance Studios", image: "/images/ind-dance-studio.jpg",
+    palette: { bg: "#fbf4f6", surface: "#fffbfd", text: "#2b1f26", muted: "#7b6771", accent: "#b0347a", onAccent: "#fdf1f8", dark: "#241620", onDark: "#f7eaf2" },
+    fonts: ["Sora", "Karla"],
+  },
+  "seasonal-the-stand": {
+    name: "Seasonal & Mobile Retail", image: "/images/ind-seasonal-stand.jpg",
+    palette: { bg: "#f8f5ec", surface: "#fffdf6", text: "#26221a", muted: "#6d6753", accent: "#7a7a1f", onAccent: "#fbfbe9", dark: "#1d1b12", onDark: "#f3f1e3" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "seasonal-rolling-store": {
+    name: "Seasonal & Mobile Retail", image: "/images/ind-mobile-retail.jpg",
+    palette: { bg: "#f3f5f6", surface: "#ffffff", text: "#1c2427", muted: "#5e6c72", accent: "#c1621f", onAccent: "#fdf5ef", dark: "#141d21", onDark: "#e9f0f2" },
+    fonts: ["Barlow Condensed", "Manrope"],
   },
 };
 
@@ -238,12 +320,19 @@ const INDUSTRY_KEYWORDS = [
   /* wave 3 — each sits in front of the broad category it would otherwise
    * be misfiled under (mirrors src/lib/intel.ts). */
   ["vet-good-visit", ["veterinar", "animal hospital", "vet clinic", "pet clinic", "equine", "large animal", "spay", "neuter", "animal wellness"]],
+  /* A title company is more specific than the real-estate agency that
+   * also says "escrow" — the narrow match has to come first. */
+  ["mortgage-signature-page", ["title company", "title search", "escrow company", "escrow officer", "closing agent", "title insurance", "abstractor", "settlement service"]],
   ["realestate-corner-office", ["real estate", "realtor", "realty", "brokerage", " acreage", "for sale by owner", " mls ", "home listings", "land for sale", "escrow"]],
+  /* Same rule for weddings: a reception hall is a wedding vendor, and
+   * the broad event-venue match keeps banquet halls and lofts. */
+  ["wedding-the-reception", ["wedding venue", "wedding reception", "reception venue", "reception hall", "catering hall", "barn wedding", "wedding barn"]],
   ["venue-the-barn", ["event venue", "wedding venue", "barn wedding", "banquet hall", "reception hall", "rental hall", "loft venue", "quinceanera", "quinceañera", "event space"]],
   ["photography-golden-hour", ["photograph", "photo studio", "portrait studio", "wedding photos", "videograph", "photo booth", "headshots"]],
   ["foodtruck-find-the-truck", ["food truck", "food cart", "taco truck", "bbq trailer", "mobile kitchen", "pop-up kitchen", "food trailer"]],
   ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
-  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
+  ["storm-parish-ready", ["standby generator", "generator service", "generator install", "transfer switch", "storm preparedness", "whole home generator", "home generator"]],
+  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "ac repair", " ac service"]],
   ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
   /* wave 4 — same order as src/lib/intel.ts. */
   ["inspect-open-report", ["home inspect", "inspection report", "pre-listing inspect", "thermal imaging", "sewer scope", "structural inspect", "radon test", "mold inspect"]],
@@ -252,7 +341,24 @@ const INDUSTRY_KEYWORDS = [
   ["nonprofit-open-hands", ["nonprofit", "non-profit", "charity", "501c3", "food bank", "food pantry", "volunteer", "donate", "ministry outreach", "homeless shelter"]],
   ["mobile-at-your-door", ["mobile detail", "mobile mechanic", "mobile groom", "mobile wash", "mobile service", "we come to you", "mobile tire", "mobile notary", "come to your home"]],
   ["spirits-still-house", ["distillery", "distilled", "bourbon", "whiskey", "whisky", "rum ", "moonshine", "tasting room", " spirits", "liquor"]],
-  ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
+  /* wave 5 — local outdoor tourism and event concepts before broad categories. */
+  ["charter-tide-table", ["fishing guide", "fishing charter", "charter fishing", "charter captain", "inshore charter", "redfish charter", "bayou charter"]],
+  ["swamp-stillwater-passage", ["airboat", "swamp tour", "swamp tours", "swamp guide", "cypress tour", "swamp excursion"]],
+  ["music-saturday-set", ["dance hall", "dancehall", "cajun music", "zydeco", "fais do do", "fais-do-do", "live music hall"]],
+  /* wave 6 — the six new categories. Title and lending before law and
+   * "clinic", ortho and dental specialties before the general dental
+   * bucket, memorial/venue keywords before the broad event matches. */
+  ["mortgage-clear-to-close", ["mortgage", "loan officer", "pre-approv", "preapprov", "refinanc", "home loan", "fha loan", "va loan", "lender", "underwrit"]],
+  ["dental-ortho-line", ["orthodont", "braces", "aligner", "invisalign", "retainer", "teeth straight"]],
+  ["dental-gentle-room", ["dental", "dentist", "endodont", "periodont", "oral surgeon", "hygienist", "tooth", "teeth", "pediatric dentist"]],
+  ["wedding-petal-and-stem", ["florist", "floral", "flowers", "bouquet", "wedding flower", "flower shop", "bloom"]],
+  ["studio-marley-floor", ["dance studio", "dance academy", "ballet", "tap class", "jazz dance", "recital", "dance class"]],
+  ["studio-open-mat", ["karate", "taekwondo", "tkd", "jiu jitsu", "jiu-jitsu", "bjj", "judo", "martial art", "dojo", "self defense", "self-defense", "kung fu"]],
+  ["tutoring-first-position", ["music lesson", "piano lesson", "guitar lesson", "voice lesson", "music school", "violin lesson", "drum lesson"]],
+  ["tutoring-the-study", ["tutor", "tutoring", "test prep", "sat prep", "act prep", "learning center", "homework help", "reading intervention", "math help"]],
+  ["seasonal-rolling-store", ["food truck", "coffee truck", "mobile boutique", "pop-up shop", "pop up shop", "taco truck", "rolling store", "route sales"]],
+  ["seasonal-the-stand", ["farm stand", "produce stand", "pumpkin patch", "christmas tree farm", "farmers market", "u-pick", "u pick", "roadside stand", "sweet corn"]],
+  ["pets", [" pet ", " pets ", " dog ", " dogs ", " cat ", " cats ", "puppy", "kitten", "kennel", "boarding", "veterinar", " paw ", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],
   ["seafood", ["seafood", "crawfish", "crab", "shrimp", "oyster", "gumbo", "etouffee", "étouffée", "cajun", "creole", "boil", "po boy", "poboy", "fish market", "alligator"]],

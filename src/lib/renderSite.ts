@@ -81,12 +81,14 @@ function orderedSections(order: readonly string[]): PageId[] {
   return [...wanted, ...rest];
 }
 
+/** One-page builds are a long scroll. Multi-page builds reserve a Home
+ *  and Contact page, then fill the requested count with ordered sections. */
 export function planPages(pageCount: number, order?: readonly string[]): PageId[] {
-  const n = Math.min(Math.max(pageCount, 1), 10);
+  const n = Math.min(Math.max(Math.round(pageCount), 1), PAGE_ORDER.length);
   if (n === 1) return ["home"];
   const seq = order?.length ? orderedSections(order) : SECTION_ORDER;
-  const head = seq.filter((p) => p !== "contact").slice(0, n - 1);
-  return [...head, "contact"];
+  const contentPages = seq.filter((p) => p !== "contact").slice(0, n - 2);
+  return ["home", ...contentPages, "contact"];
 }
 
 const esc = (s: unknown) =>
@@ -588,11 +590,9 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
   const canonicalUrl = opts.social?.canonicalUrl?.trim() || "";
   const campaign = opts.social?.campaign?.trim() || "website-share";
 
-  const navIds = (
-    single
-      ? (["services", "gallery", "about", "contact"] as PageId[])
-      : plan.filter((p) => p !== "home")
-  ).slice(0, 6);
+  const navIds = single
+    ? (["services", "gallery", "about", "contact"] as PageId[])
+    : plan.filter((p) => p !== "home");
 
   const navLinks = navIds.map((p) => `<a href="${hrefFor(p)}" data-nav="${p}">${LABEL[p]}</a>`).join("");
 
@@ -605,7 +605,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
     const p = opts.onlyPage!;
     bodyPages =
       p === "home"
-        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${single ? scrollSections.map((id) => sectionFor(id, t, c)).join("") : sectionFor("services", t, c) + sectionFor("reviews", t, c)}`
+        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${single ? scrollSections.map((id) => sectionFor(id, t, c)).join("") : ""}`
         : `${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}`;
   } else if (single) {
     bodyPages =
@@ -616,7 +616,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
     bodyPages = plan
       .map((p) =>
         p === "home"
-          ? `<div data-page="home">${heroHtml(t, c, contactHref)}${introHtml(t, c)}${sectionFor("services", t, c)}${sectionFor("reviews", t, c)}</div>`
+          ? `<div data-page="home">${heroHtml(t, c, contactHref)}${introHtml(t, c)}</div>`
           : `<div data-page="${p}" hidden>${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}</div>`
       )
       .join("\n");
@@ -840,7 +840,6 @@ h3{font-size:1.15rem;margin-bottom:.4em}
 .hero-cta{display:flex;gap:12px;flex-wrap:wrap}
 .sec{padding:72px 0}
 .split{display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:start}
-@media(max-width:820px){.split{grid-template-columns:1fr}.links{display:none}}
 .grid{display:grid;gap:20px}
 .g3{grid-template-columns:repeat(3,1fr)}
 .g2{grid-template-columns:repeat(2,1fr)}
@@ -884,6 +883,14 @@ form input,form textarea{width:100%;margin-top:.3em;padding:.65em .8em;border-ra
 .fm-share-drawer h2{margin:.15em 0 .35em}.fm-share-drawer>p{color:var(--muted)}.fm-share-kicker{font-size:.72rem;text-transform:uppercase;letter-spacing:.16em;color:var(--accent)!important;font-weight:700}.fm-share-close{position:absolute;right:18px;top:14px;border:0;background:transparent;color:var(--text);font-size:1.8rem;cursor:pointer}
 .fm-share-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.fm-share-grid a,.fm-share-grid button{border:1px solid color-mix(in srgb,var(--text) 15%,transparent);border-radius:10px;padding:11px;background:var(--surface);color:var(--text);font:600 .9rem var(--body);text-align:center;text-decoration:none;cursor:pointer}.fm-share-grid a:hover,.fm-share-grid button:hover{border-color:var(--accent);color:var(--accent)}.fm-share-status{min-height:1.5em;margin-top:14px;font-size:.82rem}
 ${layoutCss(layout)}
+@media(max-width:820px){
+  .split{grid-template-columns:1fr}
+  .nav{flex-wrap:wrap;gap:10px}
+  .links{display:flex;flex-wrap:nowrap;gap:12px;width:100%;overflow-x:auto;white-space:nowrap;padding:0 0 8px;scrollbar-width:thin}
+  .links a{flex:0 0 auto;font-size:.82rem}
+  .nav-pill .nav{border-radius:18px}
+  .nav-rule .links{justify-content:flex-start}
+}
 [data-fm-sel]{outline:2px solid #ff4d12!important;outline-offset:2px}
 [data-fm-hov]{outline:1px dashed color-mix(in srgb,#ff4d12 70%,transparent);outline-offset:2px}
 html.fm-edit [data-fm-hov]{cursor:crosshair}

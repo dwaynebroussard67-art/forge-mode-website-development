@@ -27,7 +27,8 @@ export default function Footer() {
               ["/pricing", "Pricing"],
               ["/portal", "Customer portal"],
               ["/about", "Our story"],
-              ["/keep-the-lights-on", "Campaign concept preview"],
+              ["/keep-the-lights-on", "Keep the Lights On"],
+              ["/sponsors", "Open letter to the candy industry"],
               ["/playbook", "Staff playbook"],
               ["/admin", "Staff portal"],
             ].map(([to, label]) => (
