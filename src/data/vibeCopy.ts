@@ -3,6 +3,7 @@ import { VIBE_COPY_EXPANSION } from "./vibeCopyExpansion";
 import { VIBE_COPY_EXPANSION2 } from "./vibeCopyExpansion2";
 import { VIBE_COPY_EXPANSION3 } from "./vibeCopyExpansion3";
 import { VIBE_COPY_EXPANSION4 } from "./vibeCopyExpansion4";
+import { VIBE_COPY_EXPANSION5 } from "./vibeCopyExpansion5";
 import { VIBE_COPY_FILL } from "./vibeCopyFill";
 
 /* ── Per-vibe copy overrides ──────────────────────────────────────────
@@ -772,4 +773,5 @@ export const VIBE_COPY: Record<string, Partial<IndustryCopy>> = {
   ...VIBE_COPY_EXPANSION2,
   ...VIBE_COPY_EXPANSION3,
   ...VIBE_COPY_EXPANSION4,
+  ...VIBE_COPY_EXPANSION5,
 };

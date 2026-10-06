@@ -130,6 +130,19 @@ const settle = async (ms = 400) => {
 };
 const doc = () => window.document;
 const text = () => (doc().body.textContent || "").replace(/\s+/g, " ");
+/* The bundle is inlined in a <script> inside <body>, so body.textContent
+ * also contains the app's own source — every string in it. Any assertion
+ * about what a page actually SAYS has to read #main instead, or a check
+ * passes because the words exist in the code rather than on the screen. */
+const mainText = () => ((doc().querySelector("#main") || {}).textContent || "").replace(/\s+/g, " ");
+/** Wait for a selector to appear — lazy routes resolve on their own clock. */
+const waitFor = async (sel, ms = 3000) => {
+  for (let waited = 0; waited <= ms; waited += 50) {
+    if (doc().querySelector(sel)) return true;
+    await tick(50);
+  }
+  return false;
+};
 const find = (sel) => doc().querySelector(sel);
 const all = (sel) => Array.from(doc().querySelectorAll(sel));
 const byText = (sel, needle) =>
@@ -246,11 +259,16 @@ for (const [route, marker] of [
 /* ── Keep the Lights On — the campaign page has its own contract ──────
  * It tells a story in order, every photograph is described, and while
  * the fundraiser is unconnected it must never render something that
- * looks like a working donate button. */
+ * looks like a working donate button.
+ *
+ * These read #main, not body: the bundle is inlined into <body>, so
+ * body.textContent contains the source of the whole app and would make
+ * every one of these pass without a single word being on the screen. */
 process.stdout.write("\nthe Keep the Lights On campaign\n");
 await goto("/keep-the-lights-on");
+await waitFor(".klo-plate");
 {
-  const body = text();
+  const body = mainText();
   const lower = body.toLowerCase();
   for (const [beat, phrase] of [
     ["the masthead presents the campaign", "keep the lights on"],
@@ -287,6 +305,44 @@ await goto("/keep-the-lights-on");
   check("video slots are shown as empty rather than as fake players", videos.length === 3 && all(".klo-vframe").length === 0, `${videos.length} slots`);
 
   check("the campaign page logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
+/* ── The open letter to the candy industry ───────────────────────────
+ * Public page, and its whole credibility rests on naming nobody. */
+process.stdout.write("\nthe sponsor letter\n");
+await goto("/sponsors");
+await waitFor(".spo-seat");
+{
+  const lower = mainText().toLowerCase();
+  check("the letter page renders", lower.includes("an open invitation to everyone who makes candy"));
+  check("the ask is stated plainly", lower.includes("wholesale price"));
+  check("the four ways to say yes are listed", lower.includes("put your name on it"));
+  check("the seats are blank, not mocked up", all(".spo-seat").length === 4, `${all(".spo-seat").length} seats`);
+  check("the partner count is honest", lower.includes("industry partners so far"));
+  check("the never-name-anyone promise is on the page", lower.includes("without your written permission") && lower.includes("never publish that you were asked"));
+  check("the page explains why it carries no logos", lower.includes("why there are no logos on this page"));
+  check("no live donate link renders here either", all(".klo-cta[href^='http']").length === 0, `${all(".klo-cta[href^='http']").length} external CTAs`);
+  check("the letter can be copied for outreach", !!byText("button", "copy letter text"));
+  check("the staff roster is linked, not published", !!find("a[href='/outreach']"));
+  check("the sponsor letter logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
+/* ── Sponsor outreach is staff-only ────────────────────────────────
+ * The roster records who was asked and who declined. If this page ever
+ * renders its rules or its table to a signed-out visitor, the promise
+ * the letter makes is broken. Asserted against the DOM, not the text,
+ * because the bundle's own strings live in the body. */
+process.stdout.write("\nthe staff outreach roster\n");
+await goto("/outreach");
+await waitFor(".fm-card");
+{
+  const main = (find("#main") || {}).textContent || "";
+  check("the roster sits behind the staff gate", main.toLowerCase().includes("your key, please"));
+  check("the gate names the area", main.toLowerCase().includes("sponsor outreach"));
+  check("the roster page itself does not render", !find(".out-page"));
+  check("no roster table leaks to signed-out visitors", !find(".out-table"));
+  check("the internal rules do not leak either", !find(".out-rules"));
+  check("the outreach page logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
 }
 
 process.stdout.write("\nnavigation by clicking\n");

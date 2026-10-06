@@ -4,6 +4,7 @@ import { INDUSTRY_COPY_EXPANSION } from "../data/industryCopyExpansion";
 import { INDUSTRY_COPY_EXPANSION2 } from "../data/industryCopyExpansion2";
 import { INDUSTRY_COPY_EXPANSION3 } from "../data/industryCopyExpansion3";
 import { INDUSTRY_COPY_EXPANSION4 } from "../data/industryCopyExpansion4";
+import { INDUSTRY_COPY_EXPANSION5 } from "../data/industryCopyExpansion5";
 
 /* The population engine. In production the builder calls the local
  * model first (server /api/generate). If no model is reachable, this
@@ -720,6 +721,7 @@ const COPY: Record<string, IndustryCopy> = {
   ...INDUSTRY_COPY_EXPANSION2,
   ...INDUSTRY_COPY_EXPANSION3,
   ...INDUSTRY_COPY_EXPANSION4,
+  ...INDUSTRY_COPY_EXPANSION5,
 };
 
 /* Back-compat: the old combined label still resolves to Auto Detail. */

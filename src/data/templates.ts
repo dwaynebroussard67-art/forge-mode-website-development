@@ -3,6 +3,7 @@ import { EXPANSION_TEMPLATES } from "./templatesExpansion";
 import { EXPANSION2_TEMPLATES } from "./templatesExpansion2";
 import { EXPANSION3_TEMPLATES } from "./templatesExpansion3";
 import { EXPANSION4_TEMPLATES } from "./templatesExpansion4";
+import { EXPANSION5_TEMPLATES } from "./templatesExpansion5";
 
 /* Forge Mode theme catalog — the base 44 templates across 20 industries.
  * Every theme renders at any page count from 1 to 10 — the page count
@@ -811,6 +812,7 @@ export const templates: Theme[] = [
   ...EXPANSION2_TEMPLATES,
   ...EXPANSION3_TEMPLATES,
   ...EXPANSION4_TEMPLATES,
+  ...EXPANSION5_TEMPLATES,
 ];
 
 export function getTemplate(id: string): Theme {

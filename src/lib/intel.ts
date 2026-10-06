@@ -366,6 +366,14 @@ const INDUSTRY_KEYWORDS: [string, string[]][] = [
   ["charter-tide-table", ["fishing guide", "fishing charter", "charter fishing", "charter captain", "inshore charter", "redfish charter", "bayou charter"]],
   ["swamp-stillwater-passage", ["airboat", "swamp tour", "swamp tours", "swamp guide", "cypress tour", "swamp excursion"]],
   ["music-saturday-set", ["dance hall", "dancehall", "cajun music", "zydeco", "fais do do", "fais-do-do", "live music hall"]],
+  /* wave 5 — specific professional and craft categories before any broad
+   * food / venue / pets match that would otherwise swallow them. */
+  ["dental-gentle-room", ["dentist", "dental", "orthodont", "endodont", "periodont", "oral surgery", "teeth", "aligners", "invisalign"]],
+  ["mortgage-clear-to-close", ["mortgage", "loan officer", "pre-approval", "pre approval", "refinance", "home loan", "lender", "title company", "title search", "escrow", "closing attorney", "abstract"]],
+  ["wedding-petal-and-stem", ["florist", "floral", "bouquet", "flower shop", "wedding flowers", "event flowers"]],
+  ["tutoring-the-study", ["tutor", "tutoring", "learning center", "test prep", "sat prep", "act prep", "reading intervention", "homework help"]],
+  ["studio-open-mat", ["karate", "taekwondo", "tai kwon do", "jiu jitsu", "jiu-jitsu", "bjj", "judo", "martial arts", "self defense", "self-defense", "dojo", "dance studio", "ballet", "tap class", "dance academy", "recital"]],
+  ["seasonal-the-stand", ["farm stand", "produce stand", "pumpkin patch", "christmas tree farm", "farmers market", "roadside stand", "u-pick", "you pick", "mobile boutique", "food truck", "coffee truck", "pop-up shop"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

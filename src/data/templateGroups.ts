@@ -373,6 +373,55 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
     spine: "Trials, classes and memberships",
     blurb: "Gyms and studios selling a free week, a class schedule and a room you'd actually walk into.",
   },
+  /* ── Wave 5 ── */
+  {
+    id: "Dental Specialties",
+    department: "Professional & Community",
+    spine: "Chair-side manner, timelines and treatment plans",
+    blurb: "Practices that win on explanation and calm instead of on being the cheapest chair in town.",
+    cover: "/images/ind-dental-gentle.jpg",
+    order: ["dental-gentle-room", "dental-ortho-line"],
+  },
+  {
+    id: "Mortgage & Title",
+    department: "Professional & Community",
+    spine: "The paperwork part, explained early",
+    blurb: "Lenders, brokers, title companies and closers — built for borrowers who want to know what happens next.",
+    cover: "/images/ind-mortgage-office.jpg",
+    order: ["mortgage-clear-to-close", "mortgage-signature-page"],
+  },
+  {
+    id: "Wedding Vendors",
+    department: "Creative & Events",
+    spine: "Dates, palettes and floor plans",
+    blurb: "Florists, venues and caterers answering the three questions every couple compares: availability, inclusions, cost.",
+    cover: "/images/ind-wedding-reception.jpg",
+    order: ["wedding-petal-and-stem", "wedding-the-reception"],
+  },
+  {
+    id: "Tutoring & Music Lessons",
+    department: "Professional & Community",
+    spine: "A plan for the term, not just a weekly hour",
+    blurb: "Tutors and teachers who assess first, report progress, and state the practice expectations up front.",
+    cover: "/images/ind-tutoring.jpg",
+    order: ["tutoring-the-study", "tutoring-first-position"],
+  },
+  {
+    id: "Martial Arts & Dance Studios",
+    department: "Style & Retail",
+    spine: "Belts, levels and recital dates",
+    blurb: "Schools that run on a schedule — class times, level paths and fees published instead of discovered.",
+    cover: "/images/ind-martial-arts.jpg",
+    order: ["studio-open-mat", "studio-marley-floor"],
+  },
+  {
+    id: "Seasonal & Mobile Retail",
+    department: "Style & Retail",
+    spine: "What is ready now, and where we are today",
+    blurb: "Stands and trucks whose whole job is two live answers: this week's stock and this week's location.",
+    cover: "/images/ind-seasonal-stand.jpg",
+    order: ["seasonal-the-stand", "seasonal-rolling-store"],
+  },
 ];
 
 const BY_ID = new Map(TEMPLATE_GROUPS.map((g) => [g.id, g]));

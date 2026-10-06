@@ -167,6 +167,19 @@ export const SAMPLES: Record<string, string> = {
   "swamp-stillwater-passage": "Stillwater Basin Tours",
   "music-saturday-set": "Saturday Set Dance Hall",
   "storm-parish-ready": "Parish Ready Power",
+  /* Wave 5 — dental, mortgage & title, weddings, lessons, studios, seasonal retail */
+  "dental-gentle-room": "Bayou Teche Family Dental",
+  "dental-ortho-line": "Pelican Orthodontics",
+  "mortgage-clear-to-close": "Cajun Country Mortgage",
+  "mortgage-signature-page": "Acadiana Title & Closing",
+  "wedding-petal-and-stem": "Magnolia & Moss Floral",
+  "wedding-the-reception": "The Cypress Barn",
+  "tutoring-the-study": "Bayou Learning Studio",
+  "tutoring-first-position": "Second Line Music School",
+  "studio-open-mat": "Vermilion Shotokan",
+  "studio-marley-floor": "Riverside Dance Academy",
+  "seasonal-the-stand": "Thibodeaux Family Farm Stand",
+  "seasonal-rolling-store": "The Rolling Pantry",
 };
 
 /** The name a preview uses for a template — always something readable. */

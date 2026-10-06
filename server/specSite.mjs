@@ -178,6 +178,37 @@ const INDUSTRIES = {
     palette: { bg: "#fffdf5", surface: "#ffffff", text: "#22201c", muted: "#6b655c", accent: "#d13b26", onAccent: "#fff4f0", dark: "#20160f", onDark: "#fdf3e3" },
     fonts: ["Rubik Mono One", "Inter"],
   },
+  /* ── wave 5 categories (mirrors src/data/templatesExpansion5.ts) ── */
+  "dental-gentle-room": {
+    name: "Dental Specialties", image: "/images/ind-dental-gentle.jpg",
+    palette: { bg: "#f4f7f8", surface: "#ffffff", text: "#17292f", muted: "#5f7480", accent: "#2f7d92", onAccent: "#f2fbfd", dark: "#12242c", onDark: "#e8f2f4" },
+    fonts: ["Sora", "Inter"],
+  },
+  "mortgage-clear-to-close": {
+    name: "Mortgage & Title", image: "/images/ind-mortgage-office.jpg",
+    palette: { bg: "#f3f5f2", surface: "#ffffff", text: "#1b2620", muted: "#5f6d63", accent: "#2f6b4f", onAccent: "#f1f8f3", dark: "#16211b", onDark: "#e9f1eb" },
+    fonts: ["Barlow Condensed", "Inter"],
+  },
+  "wedding-petal-and-stem": {
+    name: "Wedding Vendors", image: "/images/ind-wedding-florals.jpg",
+    palette: { bg: "#faf5f3", surface: "#fffdfc", text: "#2c2226", muted: "#7b6b70", accent: "#a4536a", onAccent: "#fdf3f6", dark: "#26191e", onDark: "#f6eaee" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "tutoring-the-study": {
+    name: "Tutoring & Music Lessons", image: "/images/ind-tutoring.jpg",
+    palette: { bg: "#f4f6f9", surface: "#ffffff", text: "#1c2432", muted: "#5c677a", accent: "#3457a0", onAccent: "#f2f6ff", dark: "#161d2a", onDark: "#e9eef8" },
+    fonts: ["Manrope", "Inter"],
+  },
+  "studio-open-mat": {
+    name: "Martial Arts & Dance Studios", image: "/images/ind-martial-arts.jpg",
+    palette: { bg: "#f2f2f0", surface: "#ffffff", text: "#20201d", muted: "#61615a", accent: "#8c2f2f", onAccent: "#fdf2f2", dark: "#171715", onDark: "#ecece6" },
+    fonts: ["Barlow Condensed", "Inter"],
+  },
+  "seasonal-the-stand": {
+    name: "Seasonal & Mobile Retail", image: "/images/ind-seasonal-stand.jpg",
+    palette: { bg: "#f8f5ec", surface: "#fffdf6", text: "#26221a", muted: "#6d6753", accent: "#7a7a1f", onAccent: "#fbfbe9", dark: "#1d1b12", onDark: "#f3f1e3" },
+    fonts: ["Fraunces", "Karla"],
+  },
   "vet-good-visit": {
     name: "Veterinary Clinic", image: "/images/ind-vet.jpg",
     palette: { bg: "#f4f8f7", surface: "#ffffff", text: "#1e2b2a", muted: "#5c6b69", accent: "#2a7d6f", onAccent: "#f0fbf8", dark: "#132220", onDark: "#e6f2ef" },
@@ -278,6 +309,14 @@ const INDUSTRY_KEYWORDS = [
   ["charter-tide-table", ["fishing guide", "fishing charter", "charter fishing", "charter captain", "inshore charter", "redfish charter", "bayou charter"]],
   ["swamp-stillwater-passage", ["airboat", "swamp tour", "swamp tours", "swamp guide", "cypress tour", "swamp excursion"]],
   ["music-saturday-set", ["dance hall", "dancehall", "cajun music", "zydeco", "fais do do", "fais-do-do", "live music hall"]],
+  /* wave 5 — specific professional and craft categories before any broad
+   * food / venue / pets match that would otherwise swallow them. */
+  ["dental-gentle-room", ["dentist", "dental", "orthodont", "endodont", "periodont", "oral surgery", "teeth", "aligners", "invisalign"]],
+  ["mortgage-clear-to-close", ["mortgage", "loan officer", "pre-approval", "pre approval", "refinance", "home loan", "lender", "title company", "title search", "escrow", "closing attorney", "abstract"]],
+  ["wedding-petal-and-stem", ["florist", "floral", "bouquet", "flower shop", "wedding flowers", "event flowers"]],
+  ["tutoring-the-study", ["tutor", "tutoring", "learning center", "test prep", "sat prep", "act prep", "reading intervention", "homework help"]],
+  ["studio-open-mat", ["karate", "taekwondo", "tai kwon do", "jiu jitsu", "jiu-jitsu", "bjj", "judo", "martial arts", "self defense", "self-defense", "dojo", "dance studio", "ballet", "tap class", "dance academy", "recital"]],
+  ["seasonal-the-stand", ["farm stand", "produce stand", "pumpkin patch", "christmas tree farm", "farmers market", "roadside stand", "u-pick", "you pick", "mobile boutique", "food truck", "coffee truck", "pop-up shop"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

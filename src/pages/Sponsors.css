@@ -1,0 +1,280 @@
+/* ── The open letter — page styles ────────────────────────────────────
+ * Layers on top of KeepTheLightsOn.css, which supplies the palette,
+ * type scale and the .klo-page scope. Only what the letter needs.
+ */
+
+.spo-page { background: var(--klo-paper); }
+
+/* hero sits on a photograph with a dark scrim, like the campaign masthead */
+.spo-hero {
+  position: relative;
+  padding: clamp(80px, 18vw, 150px) 0 clamp(70px, 16vw, 130px);
+  background-color: var(--klo-night);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: #fff;
+  overflow: hidden;
+}
+.spo-hero::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 8, 16, .82), rgba(12, 8, 16, .93));
+  content: "";
+}
+.spo-hero .klo-wrap { position: relative; z-index: 2; }
+.spo-bar {
+  margin: 0 0 clamp(38px, 8vw, 64px);
+  color: #9b8d7f;
+  font-family: var(--font-mono, monospace);
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.spo-bar b { color: #e8dbcd; }
+.spo-bar a { color: var(--klo-amber); }
+.spo-eyebrow { margin-bottom: 1.2rem; }
+.spo-headline {
+  max-width: 30rem;
+  margin: 0 0 1.6rem;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(2.2rem, 8vw, 4rem);
+  font-weight: 400;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+}
+.spo-lede {
+  max-width: 34rem;
+  margin: 0;
+  color: #c7b8a8;
+  font-size: clamp(1rem, 2.6vw, 1.12rem);
+  line-height: 1.85;
+}
+.spo-ctarow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .7rem;
+  margin-top: 2.2rem;
+}
+.spo-center-row { justify-content: center; }
+.spo-ghost {
+  background: transparent;
+  border: 2px solid currentColor;
+  box-shadow: none;
+  color: #f0dcc0;
+}
+.spo-hero .spo-ctarow .spo-ghost { color: #f0dcc0; }
+
+/* ── sections ─────────────────────────────────────────────────────── */
+.spo-section { padding: clamp(64px, 12vw, 118px) 0; }
+.spo-alt { background: var(--klo-paper2); }
+.spo-dark { background: var(--klo-night); color: #e9ddd0; }
+.spo-narrow { max-width: 46rem; margin-inline: auto; }
+.spo-center { text-align: center; }
+
+.spo-h2 {
+  margin: 0 0 1.2rem;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  font-weight: 400;
+  letter-spacing: -.02em;
+  line-height: 1.3;
+}
+.spo-h3 {
+  margin: 0 0 1rem;
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: clamp(1.2rem, 3.2vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+.spo-p { margin: 0; color: var(--klo-soft); font-size: 1rem; line-height: 1.85; }
+.spo-dark .spo-p { color: #b4a698; }
+
+.spo-counter {
+  margin: 0 0 1.6rem;
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: .82rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.spo-counter b {
+  display: inline-grid;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  margin-right: .5rem;
+  border-radius: 999px;
+  background: var(--klo-ember);
+  color: #fff;
+  font-size: 1rem;
+}
+.spo-counter span { color: var(--klo-soft); }
+
+/* ── the blank seats ──────────────────────────────────────────────── */
+.spo-seats {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2.6rem;
+}
+@media (min-width: 720px) { .spo-seats { grid-template-columns: 1fr 1fr; } }
+.spo-seat {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-height: 190px;
+  padding: 1.4rem;
+  border: 1px dashed rgba(20, 14, 11, .3);
+  border-radius: 16px;
+  background: rgba(255, 253, 248, .7);
+}
+.spo-seat-open {
+  border-style: solid;
+  border-color: var(--klo-ember);
+  background: rgba(245, 166, 35, .1);
+}
+.spo-seat-status {
+  margin: 0;
+  color: var(--klo-ember-d);
+  font-family: var(--font-mono, monospace);
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.spo-seat-mark {
+  margin: 0;
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+.spo-seat-ask { margin: 0; color: var(--klo-soft); font-size: .92rem; line-height: 1.7; }
+.spo-seat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: auto;
+  padding-top: .6rem;
+  color: var(--klo-ember-d);
+  font-size: .9rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.spo-seat-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── the honesty flag ─────────────────────────────────────────────── */
+.spo-flag {
+  margin-top: 2.4rem;
+  padding: 1.3rem 1.4rem;
+  border-left: 4px solid var(--klo-amber);
+  border-radius: 0 14px 14px 0;
+  background: rgba(245, 166, 35, .12);
+}
+.spo-flag strong { display: block; margin-bottom: .5rem; font-family: var(--font-display, Sora, sans-serif); }
+.spo-flag p { margin: 0 0 .8rem; font-size: .95rem; line-height: 1.8; }
+.spo-flag p:last-child { margin-bottom: 0; }
+.spo-flag-plain {
+  border-left-color: var(--klo-ember);
+  background: rgba(255, 253, 248, .8);
+  border: 1px solid var(--klo-line);
+  border-left: 4px solid var(--klo-ember);
+}
+.spo-dark .spo-flag { background: rgba(245, 166, 35, .1); color: #e9ddd0; }
+
+/* ── the letter itself ────────────────────────────────────────────── */
+.spo-letter {
+  margin-top: 1.8rem;
+  padding: clamp(1.4rem, 5vw, 3rem);
+  border: 1px solid var(--klo-line);
+  border-radius: 18px;
+  background: var(--klo-paper);
+  box-shadow: 0 20px 60px -50px rgba(43, 36, 24, .4);
+}
+.spo-letter > p {
+  margin: 0 0 1.4em;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1.02rem, 2.5vw, 1.12rem);
+  line-height: 1.85;
+}
+.spo-meta {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--klo-line);
+  color: var(--klo-soft);
+  font-family: var(--font-mono, monospace) !important;
+  font-size: .68rem !important;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.spo-pull {
+  padding-left: 1.2rem;
+  border-left: 3px solid var(--klo-ember);
+  color: #3d332c;
+  font-size: clamp(1.1rem, 3vw, 1.3rem) !important;
+}
+.spo-sig {
+  display: grid;
+  gap: .3rem;
+  margin-top: 2rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--klo-line);
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: 1rem;
+}
+.spo-sig span { color: var(--klo-soft); font-family: var(--font-body, Inter, sans-serif); font-size: .88rem; line-height: 1.7; }
+.spo-sig a { color: var(--klo-ember-d); }
+.spo-copynote {
+  margin: 1.4rem auto 0;
+  max-width: 34rem;
+  color: var(--klo-soft);
+  font-size: .84rem;
+  line-height: 1.75;
+  text-align: center;
+}
+.spo-copynote a { color: var(--klo-ember-d); }
+
+/* ── ask / offer columns ──────────────────────────────────────────── */
+.spo-split { display: grid; gap: clamp(2rem, 6vw, 4rem); }
+@media (min-width: 860px) { .spo-split { grid-template-columns: 1fr 1fr; } }
+.spo-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; }
+.spo-list li {
+  padding-left: 1.2rem;
+  border-left: 3px solid var(--klo-amber);
+  color: var(--klo-soft);
+  font-size: .98rem;
+  line-height: 1.8;
+}
+.spo-list b { color: var(--klo-ink); }
+
+/* ── the six reasons ──────────────────────────────────────────────── */
+.spo-reasons {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2.6rem;
+}
+@media (min-width: 700px) { .spo-reasons { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1040px) { .spo-reasons { grid-template-columns: repeat(3, 1fr); } }
+.spo-reason {
+  padding: 1.3rem;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .04);
+}
+.spo-reason-n {
+  margin: 0 0 .6rem;
+  color: var(--klo-amber);
+  font-family: var(--font-mono, monospace);
+  font-size: .8rem;
+}
+.spo-reason h3 {
+  margin: 0 0 .5rem;
+  color: #fff;
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: 1.05rem;
+  letter-spacing: -.03em;
+}
+.spo-reason p:last-child { margin: 0; color: #b4a698; font-size: .92rem; line-height: 1.75; }
+
+@media (max-width: 460px) {
+  .spo-ctarow { justify-content: stretch; }
+  .spo-ctarow .klo-cta { width: 100%; }
+}

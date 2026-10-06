@@ -46,7 +46,7 @@ The offline content engine still works without a model; one-time live checkout a
 | Public site (home, Headliners, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
-| Template themes — 120 original templates across 44 categories (base 44, three catalog waves, plus four South Louisiana headliners in `templatesExpansion4.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion*.ts` |
+| Template themes — 132 original templates across 50 categories (base 44, five catalog waves, plus four South Louisiana headliners in `templatesExpansion4.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion*.ts` |
 | **Headliners** — four featured, ready-to-personalize starting points; Big Dog (10), Big (7), Stout (4), and Stocky (3) page presets link directly to the Builder | `src/data/headliners.ts`, `src/components/HeadlinerGrid.tsx`, `src/pages/Headliners.tsx` |
 | **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
 | **The book reader** — flip through a category with arrows, keys or a swipe; every page opens as the real, clickable site | `src/components/TemplateBook.tsx` |
@@ -54,6 +54,8 @@ The offline content engine still works without a model; one-time live checkout a
 | Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
 | **The library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
 | **Keep the Lights On** — public campaign page (Halloween candy fund); not launched, no fundraiser connected | `src/pages/KeepTheLightsOn.tsx`, `src/data/keepTheLightsOn.ts`, `docs/KEEP_THE_LIGHTS_ON.md` |
+| **Sponsor letter** — public open letter to the candy industry, no company named, with a staff-gated outreach roster | `src/pages/Sponsors.tsx`, `src/pages/Outreach.tsx`, `src/data/sponsorLetter.ts` |
+| **The Stack — handoff + contract audit** — preserved spec plus a measured audit of what its contract would need | `docs/STACK_HANDOFF.md`, `docs/STACK_AUDIT.md` (`npm run audit:stack`) |
 | **Layout system** — every theme declares a hero, nav, card arrangement, section rhythm and section order; the renderer branches on it, so two templates in one industry are different websites, not one website in two colours | `src/lib/types.ts` (`ThemeLayout`), `src/lib/renderSite.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Variety guard — renders every template and fails if two in the same industry share a DOM shape | `scripts/auditVariety.mjs` (`npm run audit:variety`) |

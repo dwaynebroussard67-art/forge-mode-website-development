@@ -11,6 +11,8 @@ import Headliners from "./pages/Headliners";
 import Playbook from "./pages/Playbook";
 
 const KeepTheLightsOn = lazy(() => import("./pages/KeepTheLightsOn"));
+const Sponsors = lazy(() => import("./pages/Sponsors"));
+const Outreach = lazy(() => import("./pages/Outreach"));
 import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
@@ -122,6 +124,22 @@ export default function App() {
               element={
                 <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading campaign preview…</p>}>
                   <KeepTheLightsOn />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/sponsors"
+              element={
+                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading the letter…</p>}>
+                  <Sponsors />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/outreach"
+              element={
+                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading outreach…</p>}>
+                  <Outreach />
                 </Suspense>
               }
             />
