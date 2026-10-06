@@ -349,7 +349,8 @@ const INDUSTRY_KEYWORDS: [string, string[]][] = [
   ["photography-golden-hour", ["photograph", "photo studio", "portrait studio", "wedding photos", "videograph", "photo booth", "headshots"]],
   ["foodtruck-find-the-truck", ["food truck", "food cart", "taco truck", "bbq trailer", "mobile kitchen", "pop-up kitchen", "food trailer"]],
   ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
-  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
+  ["storm-parish-ready", ["standby generator", "generator service", "generator install", "transfer switch", "storm preparedness", "whole home generator", "home generator"]],
+  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "ac repair", " ac service"]],
   ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
   /* wave 4 — inspection before real estate ("home inspect" contains
    * "real estate"-adjacent words), finance before law ("tax"), funeral,
@@ -361,6 +362,10 @@ const INDUSTRY_KEYWORDS: [string, string[]][] = [
   ["nonprofit-open-hands", ["nonprofit", "non-profit", "charity", "501c3", "food bank", "food pantry", "volunteer", "donate", "ministry outreach", "homeless shelter"]],
   ["mobile-at-your-door", ["mobile detail", "mobile mechanic", "mobile groom", "mobile wash", "mobile service", "we come to you", "mobile tire", "mobile notary", "come to your home"]],
   ["spirits-still-house", ["distillery", "distilled", "bourbon", "whiskey", "whisky", "rum ", "moonshine", "tasting room", " spirits", "liquor"]],
+  /* wave 5 — specific Louisiana tourism and live-event businesses before broad food / venue matches. */
+  ["charter-tide-table", ["fishing guide", "fishing charter", "charter fishing", "charter captain", "inshore charter", "redfish charter", "bayou charter"]],
+  ["swamp-stillwater-passage", ["airboat", "swamp tour", "swamp tours", "swamp guide", "cypress tour", "swamp excursion"]],
+  ["music-saturday-set", ["dance hall", "dancehall", "cajun music", "zydeco", "fais do do", "fais-do-do", "live music hall"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

@@ -1,11 +1,11 @@
-import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import IntakeQuiz from "../components/IntakeQuiz";
+import HeadlinerGrid from "../components/HeadlinerGrid";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { industryList, templates } from "../data/templates";
-import { shouldAutoOpenIntake } from "../lib/intake";
 
 const marquee = [
   "Project-specific timing", "Build manifest", "Manual site audit", "Exportable site files", "You choose hosting",
@@ -37,13 +37,54 @@ const steps = [
 ];
 
 export default function Home() {
-  /* The five questions are the front door, not a link buried in the nav.
-   * They open themselves once per visitor (remembered for 30 days, and
-   * skippable in one tap) and again from every "start here" button. */
+  // Lead with the sites customers can browse. The optional guided path only
+  // opens when a visitor asks what the five-question route is.
+  const [guidedPromptOpen, setGuidedPromptOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
+  const guidedPromptRef = useRef<HTMLDivElement>(null);
+  const guidedPromptTriggerRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
-    if (shouldAutoOpenIntake()) setQuizOpen(true);
-  }, []);
+    if (!guidedPromptOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    guidedPromptRef.current?.querySelector<HTMLElement>("button, a[href]")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setGuidedPromptOpen(false);
+        guidedPromptTriggerRef.current?.focus();
+        return;
+      }
+      if (event.key === "Tab") {
+        const controls = guidedPromptRef.current?.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]");
+        if (!controls?.length) return;
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [guidedPromptOpen]);
+
+  function closeGuidedPrompt() {
+    setGuidedPromptOpen(false);
+    guidedPromptTriggerRef.current?.focus();
+  }
+
+  function startGuidedQuiz() {
+    setGuidedPromptOpen(false);
+    setQuizOpen(true);
+  }
 
   return (
     <div>
@@ -63,16 +104,27 @@ export default function Home() {
             ongoing customer-site monitoring.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <button type="button" onClick={() => setQuizOpen(true)} className="btn-ember">
-              Answer 5 questions, see your site <ArrowRight size={16} />
-            </button>
-            <Link to="/sentinel" className="btn-ghost on-dark border-ember text-ember hover:bg-ember hover:text-white">
-              <ShieldCheck size={16} /> Try Sentinel manual audit
+            <Link to="/headliners" className="btn-ember">
+              Explore ready-to-personalize sites <ArrowRight size={16} />
+            </Link>
+            <Link to="/templates" className="btn-ghost on-dark border-white/35 text-white hover:border-ember hover:bg-ember hover:text-white">
+              Browse all templates
             </Link>
             <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
               <Phone size={14} /> {SITE.phone}
             </a>
           </div>
+          <button
+            ref={guidedPromptTriggerRef}
+            type="button"
+            onClick={() => setGuidedPromptOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={guidedPromptOpen}
+            aria-controls="guided-start-prompt"
+            className="mt-5 inline-flex items-center gap-2 font-mono text-xs text-white/65 underline decoration-white/30 underline-offset-4 transition-colors hover:text-white"
+          >
+            <Sparkles size={13} className="text-ember" /> Prefer a guided start? See the optional 5-question path.
+          </button>
           <div className="mt-14 grid max-w-3xl grid-cols-4 gap-6 border-t border-white/15 pt-6">
             {[
               ["Per brief", "delivery timing"],
@@ -188,6 +240,24 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── READY-TO-PERSONALIZE HEADLINERS ── */}
+      <section className="border-y border-line bg-paper-2/50">
+        <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <SectionHead label="Forge Mode Headliners" title={<>Original builds. <Italic>Pick your page size.</Italic></>}>
+              Four distinct South Louisiana starting points—not sister-site clones. Each opens in the Builder with its 3-, 4-, 7-, or 10-page package selected.
+            </SectionHead>
+            <Link to="/headliners" className="btn-ghost mb-14 shrink-0">
+              Explore all four <ArrowRight size={15} />
+            </Link>
+          </div>
+          <HeadlinerGrid />
+          <p className="mt-5 text-xs leading-relaxed text-muted">
+            Sample business details and reviews are illustrative. Replace and verify them before publishing; current prices are one-time build prices, with scope and delivery timing confirmed per project.
+          </p>
+        </div>
+      </section>
+
       {/* ── TEMPLATE STRIP ── */}
       <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <div className="flex flex-wrap items-end justify-between gap-6">
@@ -294,6 +364,52 @@ export default function Home() {
         </div>
       </section>
 
+      {guidedPromptOpen && (
+        <div
+          className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-ink/70 px-4 py-8 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeGuidedPrompt();
+          }}
+        >
+          <div
+            ref={guidedPromptRef}
+            id="guided-start-prompt"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guided-start-title"
+            aria-describedby="guided-start-description"
+            tabIndex={-1}
+            className="relative w-full max-w-xl rounded-[20px] border border-line bg-paper p-6 text-ink shadow-2xl outline-none sm:p-8"
+          >
+            <button
+              type="button"
+              onClick={closeGuidedPrompt}
+              aria-label="Close guided-start invitation"
+              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-line text-muted transition-colors hover:border-ember hover:text-ember"
+            >
+              <X size={16} />
+            </button>
+            <p className="mlabel ember">Optional guided start</p>
+            <h2 id="guided-start-title" className="font-display mt-4 max-w-md text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Want a simpler way to get started?
+            </h2>
+            <p id="guided-start-description" className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:text-base">
+              Answer five quick questions about your business and the look you want. We’ll suggest a starting design and page count, then create a personalized site preview for you. It’s completely optional—you can browse first or build on your own.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <button type="button" onClick={startGuidedQuiz} className="btn-ember">
+                Yes, guide me <ArrowRight size={16} />
+              </button>
+              <Link to="/headliners" onClick={() => setGuidedPromptOpen(false)} className="btn-ghost">
+                I’ll browse sites first
+              </Link>
+            </div>
+            <p className="mt-5 font-mono text-[10px] uppercase tracking-widest text-muted">
+              Five questions · no signup · review your preview before you decide
+            </p>
+          </div>
+        </div>
+      )}
       <IntakeQuiz open={quizOpen} onClose={() => setQuizOpen(false)} />
     </div>
   );

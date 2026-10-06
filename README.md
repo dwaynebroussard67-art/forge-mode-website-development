@@ -43,10 +43,11 @@ The offline content engine still works without a model; one-time live checkout a
 
 | Piece | Where |
 | ----- | ----- |
-| Public site (home, templates, pricing, about, contact) | `src/pages/*` |
+| Public site (home, Headliners, templates, pricing, about, contact) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
-| Template themes — 116 templates across 40 categories (base 44 in `templates.ts`, the animal wave in `templatesExpansion.ts`, wave 3 in `templatesExpansion2.ts`, wave 4 — inspection, insurance & financial, funeral & memorial, nonprofits, mobile services, distilleries — in `templatesExpansion3.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion.ts`, `src/data/templatesExpansion2.ts`, `src/data/templatesExpansion3.ts` |
+| Template themes — 120 original templates across 44 categories (base 44, three catalog waves, plus four South Louisiana headliners in `templatesExpansion4.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion*.ts` |
+| **Headliners** — four featured, ready-to-personalize starting points; Big Dog (10), Big (7), Stout (4), and Stocky (3) page presets link directly to the Builder | `src/data/headliners.ts`, `src/components/HeadlinerGrid.tsx`, `src/pages/Headliners.tsx` |
 | **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
 | **The book reader** — flip through a category with arrows, keys or a swipe; every page opens as the real, clickable site | `src/components/TemplateBook.tsx` |
 | **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |
@@ -73,7 +74,8 @@ The offline content engine still works without a model; one-time live checkout a
 ## The business model, in code
 
 - **Templates, 1–10 pages.** Every theme supports the configured 1–10 page range; pricing
-  scales with size (`src/config/pricing.json`).
+  scales with size (`src/config/pricing.json`). The featured Headliners preselect four named
+  packages: Stocky (3), Stout (4), Big (7), and Big Dog (10) pages.
 - **Population.** Name + address + the owner's own words + vibe go in; a full
   site comes out — via your local model when configured, offline engine otherwise.
 - **Forge Mode.** One-time builds include supported local text/style editing and an export

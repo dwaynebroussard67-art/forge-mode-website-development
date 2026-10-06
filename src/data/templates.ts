@@ -2,13 +2,14 @@ import type { Theme } from "../lib/types";
 import { EXPANSION_TEMPLATES } from "./templatesExpansion";
 import { EXPANSION2_TEMPLATES } from "./templatesExpansion2";
 import { EXPANSION3_TEMPLATES } from "./templatesExpansion3";
+import { EXPANSION4_TEMPLATES } from "./templatesExpansion4";
 
 /* Forge Mode theme catalog — the base 44 templates across 20 industries.
  * Every theme renders at any page count from 1 to 10 — the page count
  * changes the site plan, the theme changes the look, the brief + AI
  * change the words.
  *
- * This file holds the BASE directions only. Three releases are appended
+ * This file holds the BASE directions only. Four releases are appended
  * below, in order:
  *
  *   templatesExpansion.ts   — the animal wave: dog and cat breeders,
@@ -22,6 +23,9 @@ import { EXPANSION3_TEMPLATES } from "./templatesExpansion3";
  *                             insurance and financial, funeral and
  *                             memorial, nonprofits, mobile services and
  *                             distilleries.
+ *   templatesExpansion4.ts  — four original South Louisiana headliners:
+ *                             fishing charters, swamp tours, dance halls,
+ *                             and generator / storm-preparedness services.
  *
  * Directions are real alternatives, not color swaps: each has its own
  * palette, type pairing, positioning, conversion focus, layout axes and
@@ -32,7 +36,7 @@ import { EXPANSION3_TEMPLATES } from "./templatesExpansion3";
  * gallery and the five-question intake browse.
  *
  * Keep in sync: the industry string here is the key into COPY in
- * src/lib/contentEngine.ts (base + all three industryCopyExpansion files),
+ * src/lib/contentEngine.ts (base + all four industryCopyExpansion files),
  * the sample business names in src/data/sampleBusinesses.ts, and the
  * INDUSTRIES + INDUSTRY_KEYWORDS tables in server/specSite.mjs.        */
 
@@ -794,7 +798,9 @@ const BASE_TEMPLATES: Theme[] = [
  *
  * Wave 4 adds the last of the roadmap's named gaps: home inspection,
  * insurance and financial, funeral and memorial, nonprofits and
- * charities, mobile services, and distilleries and spirits.
+ * charities, mobile services, and distilleries and spirits. Wave 5 adds
+ * four South Louisiana headliners for charters, swamp tours, dance halls,
+ * and generator readiness.
  *
  * Order matters only for the raw catalog; the gallery groups by
  * industry (see src/data/templateGroups.ts) so a template's position
@@ -804,6 +810,7 @@ export const templates: Theme[] = [
   ...EXPANSION_TEMPLATES,
   ...EXPANSION2_TEMPLATES,
   ...EXPANSION3_TEMPLATES,
+  ...EXPANSION4_TEMPLATES,
 ];
 
 export function getTemplate(id: string): Theme {

@@ -1,9 +1,8 @@
 import IntakeQuiz from "../components/IntakeQuiz";
 
-/* /start — the five questions as a whole page, shareable as one link.
- * The same component opens over the home page for first-time visitors;
- * this route is for ads, QR codes, text messages and reps who want to
- * send somebody straight to the first question.                     */
+/* /start — the optional five-question intake as a shareable, full-page
+ * route. Homepage visitors see the hero first and choose the guided flow
+ * from its CTA; this route is useful for ads, QR codes and direct links. */
 
 export default function Start() {
   return <IntakeQuiz open standalone onClose={() => undefined} />;

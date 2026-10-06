@@ -91,7 +91,9 @@ IntakeAnswers ─┬─→ resolveIntake()  → Theme + pages + Brief
                └─→ copy override (vibeCopy) → the words that make it sound like them
 ```
 
-`markIntakeSeen()` records the visit so the quiz opens **once** per
-visitor (and re-arms after 30 days) instead of nagging on every
-navigation. `/start` always opens it; every "start here" button and the
-home-page hero open it on demand.
+The homepage leads with ready-to-personalize sites and template browsing.
+A low-key **Prefer a guided start?** link opens an invitation that explains
+the optional five-question route; the quiz itself begins only after the
+visitor chooses **Yes, guide me**. `/start` remains the direct, shareable
+entry point for visitors who intentionally choose the guided flow. They can
+close the quiz at any time or browse sites instead.

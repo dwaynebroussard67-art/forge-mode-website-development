@@ -219,6 +219,27 @@ const INDUSTRIES = {
     palette: { bg: "#f7f2e8", surface: "#fffdf7", text: "#2b2018", muted: "#75675a", accent: "#a8621c", onAccent: "#fdf5ea", dark: "#1f160e", onDark: "#f2e8d8" },
     fonts: ["Marcellus", "Alegreya Sans"],
   },
+  /* ── wave 5 South Louisiana headliners (mirrors templatesExpansion4.ts) ── */
+  "charter-tide-table": {
+    name: "Fishing Guides & Charters", image: "/images/headliners/fishing-charters.jpg",
+    palette: { bg: "#f2f6f7", surface: "#ffffff", text: "#16303b", muted: "#617780", accent: "#bd6938", onAccent: "#fff8f1", dark: "#102631", onDark: "#edf3f2" },
+    fonts: ["Barlow Condensed", "Manrope"],
+  },
+  "swamp-stillwater-passage": {
+    name: "Swamp Tours & Airboat Guides", image: "/images/headliners/swamp-tours.jpg",
+    palette: { bg: "#f3f3e9", surface: "#fcfcf5", text: "#263126", muted: "#6e7867", accent: "#ba6d36", onAccent: "#fff8ef", dark: "#202a20", onDark: "#f1f1e5" },
+    fonts: ["Fraunces", "Karla"],
+  },
+  "music-saturday-set": {
+    name: "Cajun Music & Dance Halls", image: "/images/headliners/live-music-hall.jpg",
+    palette: { bg: "#f7f0e4", surface: "#fffaf0", text: "#29221b", muted: "#756758", accent: "#a7462a", onAccent: "#fff5eb", dark: "#211912", onDark: "#f7ebd8" },
+    fonts: ["Rye", "Source Sans 3"],
+  },
+  "storm-parish-ready": {
+    name: "Generator & Storm Preparedness", image: "/images/headliners/generator-service.jpg",
+    palette: { bg: "#f4f6f5", surface: "#ffffff", text: "#1d2b31", muted: "#5d6d71", accent: "#b57818", onAccent: "#fffaf0", dark: "#18272c", onDark: "#eef3ef" },
+    fonts: ["Space Grotesk", "Inter"],
+  },
   generic: {
     name: "Local Business", image: "/images/brand-craft.jpg",
     palette: { bg: "#f7f5f1", surface: "#ffffff", text: "#0b0b0d", muted: "#4f4c47", accent: "#c2410c", onAccent: "#fff8f0", dark: "#0b0b0d", onDark: "#f7f5f1" },
@@ -243,7 +264,8 @@ const INDUSTRY_KEYWORDS = [
   ["photography-golden-hour", ["photograph", "photo studio", "portrait studio", "wedding photos", "videograph", "photo booth", "headshots"]],
   ["foodtruck-find-the-truck", ["food truck", "food cart", "taco truck", "bbq trailer", "mobile kitchen", "pop-up kitchen", "food trailer"]],
   ["brewery-brew-house", ["brewery", "brewhouse", "brew pub", "brewpup", "taproom", "craft beer", "brewing company", "growler"]],
-  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "generator install", "ac repair", " ac service"]],
+  ["storm-parish-ready", ["standby generator", "generator service", "generator install", "transfer switch", "storm preparedness", "whole home generator", "home generator"]],
+  ["hvac-service-call", ["hvac", "air conditioning", " heating and air", "furnace", "plumb", "electrician", "electrical", "ac repair", " ac service"]],
   ["moving-load-out", ["moving compan", "movers", "moving and storage", "self storage", "storage units", "piano mov", "relocation"]],
   /* wave 4 — same order as src/lib/intel.ts. */
   ["inspect-open-report", ["home inspect", "inspection report", "pre-listing inspect", "thermal imaging", "sewer scope", "structural inspect", "radon test", "mold inspect"]],
@@ -252,6 +274,10 @@ const INDUSTRY_KEYWORDS = [
   ["nonprofit-open-hands", ["nonprofit", "non-profit", "charity", "501c3", "food bank", "food pantry", "volunteer", "donate", "ministry outreach", "homeless shelter"]],
   ["mobile-at-your-door", ["mobile detail", "mobile mechanic", "mobile groom", "mobile wash", "mobile service", "we come to you", "mobile tire", "mobile notary", "come to your home"]],
   ["spirits-still-house", ["distillery", "distilled", "bourbon", "whiskey", "whisky", "rum ", "moonshine", "tasting room", " spirits", "liquor"]],
+  /* wave 5 — local outdoor tourism and event concepts before broad categories. */
+  ["charter-tide-table", ["fishing guide", "fishing charter", "charter fishing", "charter captain", "inshore charter", "redfish charter", "bayou charter"]],
+  ["swamp-stillwater-passage", ["airboat", "swamp tour", "swamp tours", "swamp guide", "cypress tour", "swamp excursion"]],
+  ["music-saturday-set", ["dance hall", "dancehall", "cajun music", "zydeco", "fais do do", "fais-do-do", "live music hall"]],
   ["pets", ["pet", "dog", "cat", "puppy", "kitten", "kennel", "boarding", "veterinar", "paw", "poodle", "doodle", "pet groom", "dog groom", "cat groom", "aquarium"]],
   ["childcare", ["childcare", "child care", "daycare", "day care", "preschool", "pre-k", "prek", "head start", "after-school", "after school", "montessori", "learning center"]],
   ["butcher", ["butcher", "meat market", "meat", "boudin", "sausage", "cracklin", "jerky", "carniceria"]],

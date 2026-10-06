@@ -185,6 +185,39 @@ check(
 );
 check("brand renders", text().includes("FORGE"));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
+const guidedPromptButton = byText("button", "Prefer a guided start?");
+const headlinerPrimary = byText("a", "Explore ready-to-personalize sites");
+check("home leads with ready-to-personalize sites", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/headliners");
+check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
+check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
+const headlinerPackages = [
+  ["charter-tide-table", "10"],
+  ["swamp-stillwater-passage", "7"],
+  ["music-saturday-set", "4"],
+  ["storm-parish-ready", "3"],
+];
+for (const [templateId, pages] of headlinerPackages) {
+  const link = all("a[href^='/builder?']").find((a) => (a.getAttribute("href") || "").includes(`template=${templateId}`));
+  check(`Headliner ${templateId} opens its ${pages}-page package`, !!link && (link.getAttribute("href") || "").includes(`pages=${pages}`));
+}
+if (guidedPromptButton) {
+  await click(guidedPromptButton);
+  const guidedPrompt = find('[role="dialog"][aria-labelledby="guided-start-title"]');
+  check("guided-start invitation opens only after the visitor asks", !!guidedPrompt);
+  check("invitation explains the five-question preview before starting it", text().toLowerCase().includes("answer five quick questions") && !text().includes("Question 1 of 5"));
+  const yesButton = byText("button", "Yes, guide me");
+  check("invitation offers a clear opt-in", !!yesButton);
+  if (yesButton) {
+    await click(yesButton);
+    check("accepting the invitation opens question one", text().includes("Question 1 of 5"));
+    const laterButton = byText("button", "Later");
+    check("the optional flow can be dismissed", !!laterButton);
+    if (laterButton) {
+      await click(laterButton);
+      check("dismissing the flow returns to the homepage", !text().includes("Question 1 of 5") && !find("#guided-start-prompt"));
+    }
+  }
+}
 check("no console errors on load", consoleErrors.length === 0, consoleErrors[0] || "");
 
 const hiddenRevealCount = () =>
@@ -193,6 +226,7 @@ const hiddenRevealCount = () =>
 process.stdout.write("\nroutes\n");
 for (const [route, marker] of [
   ["/start", "question"],
+  ["/headliners", "ready for your name"],
   ["/templates", "template"],
   ["/pricing", "pricing"],
   ["/about", "about"],
@@ -212,7 +246,8 @@ for (const [route, marker] of [
 process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
-  ["/start", "Start here"],
+  ["/start", "Guided start"],
+  ["/headliners", "Headliners"],
   ["/templates", "Templates"],
   ["/sentinel", "Sentinel"],
   ["/pricing", "Pricing"],
@@ -281,6 +316,10 @@ async function runGeneratedSite(url, wantMulti) {
 const multi = await runGeneratedSite("/builder?pages=5&sample=Smoke%20Test%20Barber%20Co", true);
 check("5-page site renders in the preview", multi.ok && multi.html.length > 2000, `${multi.html.length} chars`);
 check("5-page site has one nav link per page", /data-nav="services"/.test(multi.html) && /data-nav="contact"/.test(multi.html));
+const tenPage = await runGeneratedSite("/builder?pages=10&sample=Smoke%20Test%20Barber%20Co", true);
+check("10-page site contains ten distinct pages", tenPage.ok && tenPage.before.length === 10, JSON.stringify(tenPage.before));
+check("10-page site exposes every section in its navigation", (tenPage.html.match(/<a[^>]*data-nav=/g) || []).length >= 10);
+check("10-page mobile navigation stays available as a horizontal scroller", tenPage.html.includes("overflow-x:auto") && !tenPage.html.includes(".links{display:none}"));
 const visibleAfterServicesClick = multi.after.filter(([, hidden]) => !hidden);
 check(
   "5-page nav click switches to the selected page",
