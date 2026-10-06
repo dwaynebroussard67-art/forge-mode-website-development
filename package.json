@@ -25,7 +25,8 @@
     "audit:stack": "node scripts/stack-audit.mjs",
     "audit:industries": "node scripts/audit-industries.mjs --strict",
     "stripe:check": "node scripts/stripe-check.mjs",
-    "test:stripe-e2e": "node scripts/stripe-e2e.mjs"
+    "test:stripe-e2e": "node scripts/stripe-e2e.mjs",
+    "test:research-bridge": "node scripts/test-research-bridge.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
