@@ -13,6 +13,7 @@ import Playbook from "./pages/Playbook";
 const KeepTheLightsOn = lazy(() => import("./pages/KeepTheLightsOn"));
 const Sponsors = lazy(() => import("./pages/Sponsors"));
 const Outreach = lazy(() => import("./pages/Outreach"));
+const Gallery = lazy(() => import("./pages/Gallery"));
 import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
 import Templates from "./pages/Templates";
@@ -132,6 +133,14 @@ export default function App() {
               element={
                 <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading the letter…</p>}>
                   <Sponsors />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/gallery"
+              element={
+                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading the picture library…</p>}>
+                  <Gallery />
                 </Suspense>
               }
             />

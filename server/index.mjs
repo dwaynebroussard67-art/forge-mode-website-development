@@ -27,6 +27,10 @@ import {
 } from "./training.mjs";
 import { buildSpecSite } from "./specSite.mjs";
 import {
+  getFeed, getIntel, fileResearchRequest, researchStatus, clearResearchCache,
+  researchConfigured, requestsConfigured,
+} from "./research.mjs";
+import {
   runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView,
 } from "./pipeline.mjs";
 
@@ -1914,6 +1918,68 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         email: who.account?.email || "",
         mustChangePassword: who.account?.mustChangePassword === true,
       });
+    }
+
+    /* ── research bridge — Forge Mode Research → Build Studio ───────
+     * Socket 1 of INTEGRATION_HANDOFF.md. The portal is fetched
+     * server-side only; a token never reaches the browser. Every route
+     * here is staff-or-above, because the envelopes contain a business's
+     * contact details and an unreleased pitch.
+     *
+     * When the portal is not configured these answer with a named
+     * reason ("research-not-configured") rather than an empty list, so
+     * the console can say what is wrong instead of showing a rep a
+     * blank screen that looks like "no candidates exist".           */
+    if (p.startsWith("/api/research/")) {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (tierOf(who.role) < 2) return send(res, 403, { error: "rep-or-above" });
+
+      if (p === "/api/research/status" && req.method === "GET") {
+        return send(res, 200, researchStatus());
+      }
+
+      if (p === "/api/research/feed" && req.method === "GET") {
+        if (enforceRateLimit(req, res, "research-feed", 60, 60 * 1000)) return;
+        const force = url.searchParams.get("refresh") === "1";
+        const result = await getFeed({ force });
+        return send(res, result.ok ? 200 : 502, result);
+      }
+
+      if (p.startsWith("/api/research/intel/") && req.method === "GET") {
+        if (enforceRateLimit(req, res, "research-intel", 120, 60 * 1000)) return;
+        const slug = decodeURIComponent(p.slice("/api/research/intel/".length)).replace(/\.json$/, "");
+        const result = await getIntel(slug, { force: url.searchParams.get("refresh") === "1" });
+        return send(res, result.ok ? 200 : result.reason === "invalid-slug" ? 400 : 502, result);
+      }
+
+      if (p === "/api/research/requests" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "research-request", 20, 15 * 60 * 1000)) return;
+        const input = await body(req);
+        const result = await fileResearchRequest({ ...input, requested_by: input.requested_by || who.user });
+        /* Recorded either way: a rep's request must not evaporate because
+         * the server lacks a token. The console reads `filed` to know
+         * whether the factory will actually see it. */
+        const list = readJson("research-requests.json", []);
+        const rows = Array.isArray(list) ? list : [];
+        rows.unshift({
+          id: uid(),
+          business: str(input.business, 120),
+          city: str(input.city, 80),
+          trade: str(input.trade, 80),
+          notes: String(input.notes ?? "").slice(0, 2000),
+          requestedBy: who.user,
+          requestedAt: new Date().toISOString(),
+          filed: result.ok === true,
+          issue: result.url || null,
+          issueNumber: result.number ?? null,
+          failure: result.ok ? null : result.reason,
+        });
+        writeJson("research-requests.json", rows.slice(0, 500));
+        return send(res, result.ok ? 200 : 502, result);
+      }
+
+      return send(res, 404, { error: "not-found" });
     }
 
     /* ── targets — the rep queue (dossier §4) ─────────────────────

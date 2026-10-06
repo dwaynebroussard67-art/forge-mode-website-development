@@ -327,6 +327,54 @@ await waitFor(".spo-seat");
   check("the sponsor letter logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
 }
 
+/* ── The picture library ───────────────────────────────────────────
+ * The gallery publishes every photograph with no business name on it,
+ * and the whole point is the split between pictures that belong to one
+ * trade and pictures that travel. Those are the assertions that matter:
+ * both shelves exist, the travelling ones are labelled as such, and a
+ * search actually filters rather than merely re-rendering.            */
+process.stdout.write("\nthe picture library\n");
+await goto("/gallery");
+await waitFor(".gal-shot");
+{
+  const shots = all(".gal-shot");
+  check("every photograph renders", shots.length >= 80, `${shots.length} photographs`);
+  check("no photograph carries a business name", !mainText().includes("Your Business Name"));
+  check("the page states nothing is named", mainText().toLowerCase().includes("no names on them"));
+
+  const badges = all(".gal-badge");
+  check("photographs that travel are marked", badges.length >= 10, `${badges.length} marked any-trade`);
+  check("the travelling count is stated in copy", /\d+ of them fit any trade at all/i.test(mainText()));
+
+  const before = all(".gal-shot").length;
+  const anywhereBtn = byText("button", "works anywhere");
+  check("there is a shelf for pictures that work anywhere", !!anywhereBtn);
+  anywhereBtn?.click();
+  await settle(150);
+  const after = all(".gal-shot").length;
+  check("the shelf actually filters", after > 0 && after < before, `${before} -> ${after}`);
+  const unmarked = all(".gal-shot").filter((el) => !el.querySelector(".gal-badge"));
+  check("everything on that shelf is marked as any-trade", unmarked.length === 0, `${unmarked.length} unmarked`);
+
+  const belongsBtn = byText("button", "belongs to a trade");
+  belongsBtn?.click();
+  await settle(150);
+  check("the other shelf filters too", all(".gal-shot").length > 0 && all(".gal-shot").length < before);
+
+  /* search has to run over tags and trades, not just the caption */
+  const input = find(".gal-search input");
+  check("there is a search box", !!input);
+  if (input) {
+    input.value = "counter";
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    await settle(200);
+    const hits = all(".gal-shot");
+    check("searching a plain subject word returns pictures", hits.length > 0 && hits.length < before, `${hits.length} for "counter"`);
+  }
+
+  check("the gallery logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
 /* ── Sponsor outreach is staff-only ────────────────────────────────
  * The roster records who was asked and who declined. If this page ever
  * renders its rules or its table to a signed-out visitor, the promise
