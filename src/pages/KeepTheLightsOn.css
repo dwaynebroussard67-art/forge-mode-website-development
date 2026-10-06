@@ -1,233 +1,315 @@
+/* ── Keep the Lights On — campaign stylesheet ─────────────────────────
+ * Long-form scroll. Two rules drive every choice here:
+ *   1. No text sits on top of a photograph.
+ *   2. Pacing beats density — the page is meant to be walked.
+ * Everything is scoped under .klo-page so it cannot leak into the app.
+ */
+
 .klo-page {
-  --klo-ink: #161817;
-  --klo-night: #10151b;
-  --klo-night-soft: #192129;
-  --klo-paper: #f4f1e9;
-  --klo-paper-light: #fffdf8;
-  --klo-muted: #555c60;
-  --klo-line: #d9d4c8;
-  --klo-amber: #e8aa55;
-  --klo-ember: #c45127;
+  --klo-ink: #140e0b;
+  --klo-soft: #5f514a;
+  --klo-paper: #fdf9f3;
+  --klo-paper2: #f8f0e4;
+  --klo-night: #0c0810;
+  --klo-deeper: #070510;
+  --klo-line: rgba(20, 14, 11, .12);
+  --klo-ember: #e85d10;
+  --klo-ember-d: #c04a06;
+  --klo-amber: #f5a623;
   color: var(--klo-ink);
   background: var(--klo-paper);
-  font-family: var(--font-body, Inter, sans-serif);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
-
 .klo-page * { box-sizing: border-box; }
-.klo-shell { width: min(1160px, calc(100% - 44px)); margin-inline: auto; }
+.klo-wrap { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: 24px; }
+.klo-col { width: 100%; max-width: 33rem; margin-inline: auto; }
+.klo-center { text-align: center; }
+.klo-col.klo-center { max-width: 44rem; }
 
-.klo-hero {
-  position: relative;
-  overflow: hidden;
-  color: var(--klo-paper-light);
-  background:
-    radial-gradient(ellipse at 75% 15%, rgba(232, 170, 85, .13), transparent 35%),
-    linear-gradient(135deg, #10151b 0%, #181e25 100%);
-}
-.klo-hero::after {
-  position: absolute;
-  right: -130px;
-  bottom: -235px;
-  width: 470px;
-  height: 470px;
-  border: 1px solid rgba(232, 170, 85, .14);
-  border-radius: 50%;
-  content: "";
-  pointer-events: none;
-}
-.klo-topline {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 1.35rem;
-  border-bottom: 1px solid rgba(255, 255, 255, .13);
-}
-.klo-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .7rem;
-  color: inherit;
-  font-family: var(--font-display, Sora, sans-serif);
-  font-size: .91rem;
-  font-weight: 750;
-  letter-spacing: -.02em;
-  text-decoration: none;
-}
-.klo-brand small {
-  display: block;
-  margin-top: .12rem;
-  color: #b6b8b6;
-  font-family: var(--font-mono, monospace);
-  font-size: .55rem;
-  font-weight: 500;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-}
-.klo-brand-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 1px solid rgba(232, 170, 85, .65);
-  border-radius: 11px;
-  color: var(--klo-amber);
-  font-family: var(--font-mono, monospace);
-  font-size: .76rem;
-  font-weight: 800;
-  letter-spacing: -.04em;
-}
-.klo-status {
-  display: inline-flex;
-  align-items: center;
-  gap: .55rem;
-  padding: .55rem .8rem;
-  border: 1px solid rgba(255, 255, 255, .18);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .04);
-  color: #f4ede1;
-  font-family: var(--font-mono, monospace);
-  font-size: .62rem;
-  letter-spacing: .045em;
-}
-.klo-status i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--klo-amber);
-}
-.klo-hero-grid {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr);
-  align-items: center;
-  gap: clamp(2.5rem, 6vw, 5.5rem);
-  padding-block: clamp(3.6rem, 8vw, 7rem);
-}
-.klo-eyebrow {
+/* ── draft banner ─────────────────────────────────────────────────── */
+.klo-draftbar {
+  max-width: none;
   margin: 0;
-  color: var(--klo-ember);
+  padding: .85rem 24px;
+  background: #2a1a0c;
+  color: #f6e3c8;
   font-family: var(--font-mono, monospace);
-  font-size: .69rem;
-  font-weight: 750;
-  letter-spacing: .16em;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-.klo-hero .klo-eyebrow { color: #f0bc72; }
-.klo-intro h1 {
-  max-width: 760px;
-  margin: .75rem 0 1.2rem;
-  font-family: var(--font-display, Sora, sans-serif);
-  font-size: clamp(3.4rem, 8.2vw, 7.1rem);
-  font-weight: 850;
-  letter-spacing: -.085em;
-  line-height: .89;
-}
-.klo-intro h1 em {
-  color: var(--klo-amber);
-  font-family: var(--font-serifit, Georgia, serif);
-  font-weight: 500;
-  letter-spacing: -.08em;
-}
-.klo-lede {
-  max-width: 600px;
-  margin: 1.6rem 0 0;
-  color: #d3d4d2;
-  font-size: clamp(1.03rem, 1.7vw, 1.26rem);
-  line-height: 1.75;
-}
-.klo-notice {
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  align-items: start;
-  gap: .85rem;
-  max-width: 580px;
-  margin-top: 2rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid rgba(232, 170, 85, .44);
-  border-radius: 13px;
-  background: rgba(232, 170, 85, .08);
-}
-.klo-notice-icon {
-  display: grid;
-  width: 25px;
-  height: 25px;
-  place-items: center;
-  border: 1px solid var(--klo-amber);
-  border-radius: 50%;
-  color: #f2c27f;
-  font-family: Georgia, serif;
-  font-size: .88rem;
-  font-style: italic;
-}
-.klo-notice p { margin: 0; color: #e7e4dc; font-size: .91rem; line-height: 1.65; }
-.klo-notice strong { display: block; margin-bottom: .12rem; color: #fff; }
-
-.klo-art {
-  margin: 0;
-  padding: .72rem;
-  border: 1px solid rgba(255, 255, 255, .16);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, .045);
-  box-shadow: 0 30px 70px -50px rgba(0, 0, 0, .8);
-}
-.klo-art svg { display: block; width: 100%; height: auto; border-radius: 16px; }
-.klo-art figcaption {
-  padding: .75rem .25rem .1rem;
-  color: #c7c7c3;
   font-size: .72rem;
+  line-height: 1.65;
+  text-align: center;
+}
+.klo-draftbar span {
+  display: inline-block;
+  margin-right: .35rem;
+  padding: .16rem .5rem;
+  border-radius: 999px;
+  background: var(--klo-amber);
+  color: #2a1a0c;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+/* ── type ─────────────────────────────────────────────────────────── */
+.klo-label {
+  margin: 0 0 1.9rem;
+  color: var(--klo-ember-d);
+  font-family: var(--font-mono, monospace);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .26em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+.klo-dark .klo-label, .klo-darker .klo-label { color: var(--klo-amber); }
+
+.klo-verse {
+  margin: 0 0 1.35em;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1.3rem, 4.6vw, 1.95rem);
+  letter-spacing: -.012em;
   line-height: 1.55;
 }
+.klo-verse.klo-lead { margin-bottom: 1.6rem; font-size: clamp(1.5rem, 5.4vw, 2.3rem); line-height: 1.42; }
+.klo-verse b { font-weight: 700; }
+.klo-verse em { color: var(--klo-ember-d); font-style: italic; }
+.klo-dark .klo-verse em, .klo-darker .klo-verse em { color: var(--klo-amber); }
+.klo-verse.klo-beat { margin-bottom: 0; }
+.klo-plain {
+  margin: 1.6rem 0 0;
+  color: var(--klo-soft);
+  font-size: clamp(1rem, 2.6vw, 1.1rem);
+  line-height: 1.8;
+}
+.klo-beatline {
+  margin: 0;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1.6rem, 6vw, 2.7rem);
+  letter-spacing: -.02em;
+  line-height: 1.35;
+}
+.klo-rule {
+  max-width: 5rem;
+  height: 1px;
+  margin: 3.2rem auto;
+  border: 0;
+  background: var(--klo-line);
+}
+.klo-dark .klo-rule, .klo-darker .klo-rule { background: rgba(255, 255, 255, .18); }
 
-.klo-content { padding-block: clamp(3rem, 7vw, 6rem); }
-.klo-fact {
+/* ── chapters ─────────────────────────────────────────────────────── */
+.klo-chapter { padding: clamp(76px, 15vw, 150px) 0; }
+.klo-chapter.klo-tight { padding: clamp(52px, 10vw, 96px) 0; }
+.klo-alt { background: var(--klo-paper2); }
+.klo-dark { background: var(--klo-night); color: #e9ddd0; }
+.klo-darker { background: var(--klo-deeper); color: #e9ddd0; }
+
+/* ── the "two things we agree on" block ───────────────────────────── */
+.klo-agree {
   display: grid;
-  grid-template-columns: 190px 1fr;
-  gap: clamp(1.5rem, 5vw, 4.5rem);
-  padding: clamp(1.35rem, 4vw, 2.8rem);
+  gap: .9rem;
+  margin: 2.2rem 0 2rem;
+}
+.klo-agree-item {
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  border-left: 3px solid var(--klo-amber);
+  border-radius: 0 12px 12px 0;
+  background: rgba(255, 255, 255, .05);
+  font-family: var(--font-body, Inter, sans-serif);
+  font-size: clamp(.98rem, 2.5vw, 1.08rem);
+  line-height: 1.7;
+}
+.klo-agree-item b { color: var(--klo-amber); }
+
+/* ── plates: a photograph with nothing written on it ──────────────── */
+.klo-plate { margin: 0; width: 100%; }
+.klo-plate img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #1b1712;
+}
+.klo-plate figcaption { padding: clamp(26px, 7vw, 40px) 24px clamp(4px, 2vw, 8px); }
+.klo-plate-inner { max-width: 33rem; margin-inline: auto; }
+.klo-cap-k {
+  margin: 0 0 .8rem;
+  color: var(--klo-ember-d);
+  font-family: var(--font-mono, monospace);
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.klo-dark .klo-cap-k, .klo-darker .klo-cap-k { color: var(--klo-amber); }
+.klo-cap-t {
+  margin: 0 0 .7rem;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1.3rem, 4.4vw, 1.8rem);
+  letter-spacing: -.015em;
+  line-height: 1.4;
+}
+.klo-cap-p {
+  margin: 0;
+  color: var(--klo-soft);
+  font-size: clamp(.97rem, 2.5vw, 1.05rem);
+  line-height: 1.75;
+}
+.klo-dark .klo-cap-p, .klo-darker .klo-cap-p { color: #b4a698; }
+
+/* two plates side by side on wide screens */
+.klo-duo { display: grid; gap: 0; }
+.klo-plate-half { display: flex; flex-direction: column; }
+.klo-plate-half img { aspect-ratio: 4 / 3; }
+.klo-plate-half figcaption { flex: 1 1 auto; }
+@media (min-width: 900px) {
+  .klo-duo { grid-template-columns: 1fr 1fr; }
+  .klo-duo .klo-plate { height: 100%; border-top: 1px solid var(--klo-line); }
+}
+
+/* ── masthead ─────────────────────────────────────────────────────── */
+.klo-masthead {
+  position: relative;
+  padding: clamp(88px, 22vw, 170px) 0 clamp(80px, 20vw, 150px);
+  background-color: var(--klo-night);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: #fff;
+  text-align: center;
+  overflow: hidden;
+}
+.klo-masthead::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 50% 18%, rgba(12, 8, 16, .52), rgba(12, 8, 16, .88) 62%),
+    linear-gradient(180deg, rgba(12, 8, 16, .55), rgba(12, 8, 16, .8) 55%, rgba(12, 8, 16, .97));
+  content: "";
+}
+.klo-masthead .klo-wrap { position: relative; z-index: 2; }
+.klo-fm {
+  margin: 0 0 0 .42em;
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: clamp(1.05rem, 4.6vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: .42em;
+  line-height: 1;
+  opacity: .95;
+}
+.klo-fmsub {
+  margin: 1.15rem 0 0 .34em;
+  color: #9a8b7c;
+  font-family: var(--font-body, Inter, sans-serif);
+  font-size: clamp(.5rem, 1.9vw, .64rem);
+  font-weight: 600;
+  letter-spacing: .34em;
+  line-height: 1.7;
+  text-transform: uppercase;
+}
+.klo-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  max-width: 19rem;
+  margin: clamp(46px, 11vw, 78px) auto clamp(38px, 9vw, 62px);
+}
+.klo-divider span {
+  color: #8a7d70;
+  font-family: var(--font-body, Inter, sans-serif);
+  font-size: .58rem;
+  font-weight: 600;
+  letter-spacing: .42em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.klo-divider i { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(245, 166, 35, .45)); }
+.klo-divider i:last-child { background: linear-gradient(90deg, rgba(245, 166, 35, .45), transparent); }
+
+.klo-title {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(2.6rem, 13vw, 5.4rem);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.02;
+  text-shadow: 0 6px 48px rgba(0, 0, 0, .55);
+}
+.klo-title em { color: var(--klo-amber); font-style: italic; }
+.klo-subtitle {
+  max-width: 24rem;
+  margin: clamp(22px, 5.5vw, 32px) auto 0;
+  color: #c7b8a8;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1rem, 3.6vw, 1.3rem);
+  font-style: italic;
+  line-height: 1.6;
+}
+.klo-credit {
+  max-width: 27rem;
+  margin: clamp(52px, 12vw, 82px) auto 0;
+  color: #9b8d7f;
+  font-size: .82rem;
+  letter-spacing: .015em;
+  line-height: 2.1;
+}
+.klo-credit b { color: #e8dbcd; font-weight: 600; }
+.klo-hair { display: block; width: 2.5rem; height: 1px; margin: 0 auto 1.6rem; background: rgba(255, 255, 255, .18); }
+.klo-scroll {
+  display: block;
+  width: 1px;
+  height: clamp(34px, 8vw, 52px);
+  margin: clamp(54px, 12vw, 76px) auto 0;
+  background: linear-gradient(180deg, rgba(245, 166, 35, .65), transparent);
+}
+
+/* ── the policy fact box ──────────────────────────────────────────── */
+.klo-factbox { padding: clamp(40px, 8vw, 76px) 0; background: var(--klo-paper2); }
+.klo-factgrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(1.4rem, 5vw, 3.4rem);
+  padding: clamp(1.4rem, 4.5vw, 2.8rem);
   border: 1px solid var(--klo-line);
   border-radius: 20px;
-  background: var(--klo-paper-light);
-  box-shadow: 0 18px 55px -45px rgba(43, 36, 24, .35);
+  background: var(--klo-paper);
 }
-.klo-fact-date {
+.klo-factdate {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: .65rem;
-  padding-right: 1.35rem;
-  border-right: 1px solid var(--klo-line);
+  align-items: flex-start;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--klo-line);
 }
-.klo-fact-date span,
-.klo-fact-date small {
-  color: var(--klo-muted);
+.klo-factdate span, .klo-factdate small {
+  color: var(--klo-soft);
   font-family: var(--font-mono, monospace);
   font-size: .64rem;
   letter-spacing: .14em;
   text-transform: uppercase;
 }
-.klo-fact-date strong {
-  color: var(--klo-ember);
+.klo-factdate strong {
+  color: var(--klo-ember-d);
   font-family: var(--font-display, Sora, sans-serif);
   font-size: clamp(1.8rem, 3.3vw, 2.65rem);
   letter-spacing: -.07em;
 }
-.klo-fact-copy h2,
-.klo-section-head h2,
-.klo-close h2 {
+.klo-factcopy h2 {
   margin: .55rem 0 .85rem;
   font-family: var(--font-display, Sora, sans-serif);
-  font-size: clamp(1.7rem, 3.5vw, 2.7rem);
+  font-size: clamp(1.6rem, 3.5vw, 2.4rem);
   font-weight: 800;
-  letter-spacing: -.065em;
-  line-height: 1.05;
+  letter-spacing: -.06em;
+  line-height: 1.08;
 }
-.klo-fact-copy > p:not(.klo-eyebrow):not(.klo-source-note) {
-  max-width: 760px;
+.klo-factcopy > p:not(.klo-label):not(.klo-sourcenote) {
+  max-width: 46rem;
   margin: 0;
   color: #454a49;
   font-size: 1rem;
@@ -245,116 +327,226 @@
   text-underline-offset: 4px;
 }
 .klo-source:hover { color: #66250f; }
-.klo-source:focus-visible,
-.klo-home-link:focus-visible,
-.klo-brand:focus-visible {
+.klo-sourcenote { margin: .85rem 0 0; color: var(--klo-soft); font-size: .79rem; line-height: 1.65; }
+@media (min-width: 760px) {
+  .klo-factgrid { grid-template-columns: 190px 1fr; }
+  .klo-factdate {
+    align-items: flex-start;
+    padding: 0 1.35rem 0 0;
+    border-right: 1px solid var(--klo-line);
+    border-bottom: 0;
+  }
+}
+
+/* ── the four promises ────────────────────────────────────────────── */
+.klo-promises {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2.4rem;
+}
+@media (min-width: 720px) { .klo-promises { grid-template-columns: 1fr 1fr; } }
+.klo-promise {
+  padding: 1.3rem 1.35rem;
+  border: 1px solid var(--klo-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .62);
+}
+.klo-promise h3 {
+  margin: 0 0 .55rem;
+  color: var(--klo-ember-d);
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.3;
+}
+.klo-promise p { margin: 0; color: var(--klo-soft); font-size: .92rem; line-height: 1.7; }
+
+/* ── calls to action ──────────────────────────────────────────────── */
+.klo-btnrow {
+  display: flex;
+  gap: .7rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 2.4rem;
+}
+.klo-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  padding: 1.1rem 2.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--klo-ember);
+  box-shadow: 0 12px 30px -10px rgba(232, 93, 16, .7);
+  color: #fff;
+  font-family: var(--font-body, Inter, sans-serif);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: transform .15s ease;
+}
+.klo-cta:active { transform: scale(.98); }
+.klo-cta:focus-visible { outline: 3px solid #f0bc72; outline-offset: 4px; }
+
+/* The honest "no link yet" state. Not a disabled button — a statement. */
+.klo-cta-pending {
+  display: block;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.05rem 1.3rem;
+  border: 1px dashed rgba(20, 14, 11, .3);
+  border-radius: 14px;
+  background: rgba(245, 166, 35, .12);
+  color: var(--klo-ink);
+  font-size: .93rem;
+  line-height: 1.65;
+  text-align: center;
+}
+.klo-cta-pending strong { display: block; margin-bottom: .3rem; font-family: var(--font-display, Sora, sans-serif); }
+.klo-cta-pending span { color: var(--klo-soft); font-size: .86rem; }
+
+/* ── voices / video slots ─────────────────────────────────────────── */
+.klo-voices {
+  display: grid;
+  gap: 1.6rem;
+  max-width: 1000px;
+  margin: 2.6rem auto 0;
+}
+.klo-voice { text-align: left; }
+.klo-vframe {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 14px;
+  background: #000;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+.klo-vframe iframe { width: 100%; height: 100%; border: 0; }
+.klo-vempty {
+  display: grid;
+  align-content: center;
+  gap: .6rem;
+  margin: 0;
+  padding: clamp(1.4rem, 5vw, 2.4rem);
+  border: 1px dashed rgba(245, 166, 35, .4);
+  border-radius: 14px;
+  background: rgba(245, 166, 35, .05);
+  color: #b4a698;
+  font-size: .92rem;
+  line-height: 1.7;
+  text-align: center;
+}
+.klo-vempty span {
+  color: var(--klo-amber);
+  font-family: var(--font-mono, monospace);
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.klo-vmeta { padding: 1rem .35rem 0; }
+.klo-vmeta h3 {
+  margin: 0 0 .4rem;
+  color: #fff;
+  font-family: var(--font-display, Sora, sans-serif);
+  font-size: 1.06rem;
+  letter-spacing: -.03em;
+}
+.klo-vmeta h3 span { color: #9a8b7c; font-weight: 500; }
+.klo-vmeta p { margin: 0; color: #b4a698; font-size: .92rem; line-height: 1.7; }
+
+/* ── the wordless closer ──────────────────────────────────────────── */
+.klo-closer-plate { margin: 0; }
+.klo-closer-plate img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #05040a;
+}
+.klo-closer {
+  padding: clamp(76px, 15vw, 150px) 0;
+  background: var(--klo-deeper);
+  color: #e9ddd0;
+  text-align: center;
+}
+.klo-final {
+  max-width: 26rem;
+  margin: 0 auto 1.4rem;
+  color: #fff;
+  font-family: var(--font-serifit, Georgia, serif);
+  font-size: clamp(1.75rem, 6.4vw, 3rem);
+  font-weight: 400;
+  letter-spacing: -.025em;
+  line-height: 1.28;
+}
+.klo-closer-sub {
+  max-width: 30rem;
+  margin: 0 auto;
+  color: #b4a698;
+  font-size: clamp(.98rem, 2.6vw, 1.08rem);
+  line-height: 1.8;
+}
+.klo-gratitude {
+  max-width: 32rem;
+  margin: clamp(2.6rem, 7vw, 4rem) auto 0;
+  color: #cbbcae;
+  font-size: .95rem;
+  line-height: 1.9;
+}
+.klo-gratitude b { color: #fff; }
+.klo-big { display: block; margin-top: .5rem; color: #fff; font-family: var(--font-serifit, Georgia, serif); font-size: 1.25rem; }
+.klo-tag {
+  margin: 2.2rem 0 0;
+  color: var(--klo-amber);
+  font-family: var(--font-mono, monospace);
+  font-size: .78rem;
+  letter-spacing: .22em;
+}
+.klo-backlink { margin: 1.6rem 0 0; font-size: .88rem; }
+.klo-backlink a { color: #f4c27d; text-decoration: none; }
+.klo-backlink a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ── footer disclaimers ───────────────────────────────────────────── */
+.klo-footer { padding: clamp(40px, 8vw, 66px) 0; background: #05040a; color: #8f8272; font-size: .78rem; line-height: 1.85; }
+.klo-footer-head { margin: 0 0 1.5rem; color: #e9ddd0; }
+.klo-footer-head strong { color: #fff; }
+.klo-disc { display: grid; gap: .85rem; max-width: 52rem; }
+.klo-disc p { margin: 0; }
+.klo-disc a { color: #f4c27d; }
+
+/* ── focus visibility, everywhere ─────────────────────────────────── */
+.klo-page a:focus-visible,
+.klo-page button:focus-visible,
+.klo-page iframe:focus-visible {
   outline: 3px solid #f0bc72;
   outline-offset: 4px;
 }
-.klo-source-note {
-  margin: .85rem 0 0;
-  color: var(--klo-muted);
-  font-size: .78rem;
-  line-height: 1.6;
-}
 
-.klo-section { padding-top: clamp(4rem, 8vw, 7rem); }
-.klo-section-head { max-width: 720px; }
-.klo-section-head > p:last-child {
-  margin: 0;
-  color: var(--klo-muted);
-  font-size: 1rem;
-  line-height: 1.7;
+/* ── small screens: 4:5 so faces fill the phone ───────────────────── */
+@media (max-width: 700px) {
+  .klo-plate img, .klo-closer-plate img { aspect-ratio: 4 / 5; }
+  .klo-wrap { padding-inline: 20px; }
+  .klo-plate figcaption { padding-inline: 20px; }
 }
-.klo-checks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 2rem;
-}
-.klo-check {
-  position: relative;
-  min-height: 245px;
-  padding: 1.35rem;
-  border: 1px solid var(--klo-line);
-  border-radius: 16px;
-  background: rgba(255, 253, 248, .75);
-}
-.klo-check-number {
-  color: #a2a19a;
-  font-family: var(--font-mono, monospace);
-  font-size: .77rem;
-}
-.klo-check-state {
-  position: absolute;
-  top: 1.25rem;
-  right: 1.2rem;
-  margin: 0;
-  color: #754c20;
-  font-family: var(--font-mono, monospace);
-  font-size: .57rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-}
-.klo-check h3 {
-  margin: 2.3rem 0 .65rem;
-  font-family: var(--font-display, Sora, sans-serif);
-  font-size: 1.18rem;
-  font-weight: 750;
-  letter-spacing: -.04em;
-}
-.klo-check > p:last-child { margin: 0; color: var(--klo-muted); font-size: .9rem; line-height: 1.7; }
-
-.klo-close {
-  display: grid;
-  grid-template-columns: 1fr .9fr;
-  gap: 2.5rem;
-  align-items: center;
-  margin-top: clamp(4rem, 8vw, 7rem);
-  padding: clamp(1.6rem, 5vw, 3.5rem);
-  border-radius: 20px;
-  background: var(--klo-night);
-  color: var(--klo-paper-light);
-}
-.klo-close .klo-eyebrow { color: #f0bc72; }
-.klo-close h2 { max-width: 520px; margin-bottom: 0; }
-.klo-close-copy p { margin: 0; color: #d0d2d0; font-size: .96rem; line-height: 1.8; }
-.klo-home-link {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  margin-top: 1.15rem;
-  color: #f4c27d;
-  font-weight: 750;
-  text-decoration: none;
-}
-.klo-home-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
-.klo-home-link svg { transform: rotate(45deg); }
-
-@media (max-width: 850px) {
-  .klo-hero-grid { grid-template-columns: 1fr; }
-  .klo-art { width: min(100%, 610px); }
-  .klo-fact { grid-template-columns: 145px 1fr; gap: 1.5rem; }
-  .klo-checks { grid-template-columns: 1fr; }
-  .klo-check { min-height: auto; }
-  .klo-check h3 { margin-top: 1.4rem; }
-  .klo-close { grid-template-columns: 1fr; gap: 1rem; }
-}
-
-@media (max-width: 560px) {
-  .klo-shell { width: min(100% - 30px, 1160px); }
-  .klo-topline { align-items: flex-start; padding-block: 1rem; }
-  .klo-status { max-width: 155px; padding: .48rem .62rem; font-size: .55rem; line-height: 1.45; }
-  .klo-hero-grid { gap: 2rem; padding-block: 3.2rem 3.7rem; }
-  .klo-intro h1 { font-size: clamp(3.25rem, 18vw, 5.4rem); }
-  .klo-fact { grid-template-columns: 1fr; gap: 1.2rem; }
-  .klo-fact-date { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: .55rem; padding: 0 0 1rem; border-right: 0; border-bottom: 1px solid var(--klo-line); }
-  .klo-fact-date strong { font-size: 1.55rem; }
-  .klo-fact-date small { justify-self: end; }
-  .klo-source { align-items: flex-start; font-size: .86rem; }
-  .klo-close { padding: 1.4rem; }
+@media (max-width: 460px) {
+  .klo-btnrow { justify-content: stretch; }
+  .klo-cta { width: 100%; }
+  .klo-title { font-size: clamp(2.4rem, 15vw, 3.4rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .klo-page *, .klo-page *::before, .klo-page *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  .klo-page *,
+  .klo-page *::before,
+  .klo-page *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
 }

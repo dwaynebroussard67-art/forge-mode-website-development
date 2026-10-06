@@ -243,6 +243,52 @@ for (const [route, marker] of [
   );
 }
 
+/* ── Keep the Lights On — the campaign page has its own contract ──────
+ * It tells a story in order, every photograph is described, and while
+ * the fundraiser is unconnected it must never render something that
+ * looks like a working donate button. */
+process.stdout.write("\nthe Keep the Lights On campaign\n");
+await goto("/keep-the-lights-on");
+{
+  const body = text();
+  const lower = body.toLowerCase();
+  for (const [beat, phrase] of [
+    ["the masthead presents the campaign", "keep the lights on"],
+    ["the opening image is the mother and boy walking to the store", "everything else is what happens at the doors"],
+    ["the opening frames the uncertainty", "strange time to be raising a kid"],
+    ["the two points of agreement are stated", "children should be protected from it"],
+    ["the mother and child at the store appear", "she is doing everything right"],
+    ["SNAP is described without attacking it", "not the villain of this story"],
+    ["the list change is named", "candy came off the list"],
+    ["the empty-porch street beat lands", "the porch lights stay off"],
+    ["the kitchen-table origin is told", "one notebook"],
+    ["the plan is stated in one breath", "the neighbors hand it out from their own front doors"],
+    ["the host says it takes nothing", "no portion"],
+    ["the closing line is present", "make sure no kid has to go through this again"],
+  ]) {
+    check(beat, lower.includes(phrase), body.slice(0, 80));
+  }
+
+  const plates = all(".klo-plate img, .klo-closer-plate img");
+  check("every campaign photograph is described or deliberately silent", plates.every((img) => img.hasAttribute("alt")), `${plates.length} images`);
+  check("the campaign ships a real photograph set", plates.length >= 8, `${plates.length} images`);
+  check("every campaign image is served from the campaign folder", plates.every((img) => (img.getAttribute("src") || "").startsWith("/images/keep-the-lights-on/")), `${plates.length} images`);
+
+  check("the Louisiana rule is scoped and linked to the state", lower.includes("february 18, 2026") && !!find("a[href*='ldh.la.gov']"));
+  check("the page refuses to claim a nationwide ban", lower.includes("louisiana only"));
+
+  const ctas = all(".klo-cta");
+  check("no donate button renders while the fundraiser is unconnected", ctas.length === 0, `${ctas.length} live CTAs`);
+  check("the unconnected state is stated, not hidden", all(".klo-cta-pending").length >= 1);
+  check("the working-draft banner is visible", !!find(".klo-draftbar"));
+  check("the page still says it collects nothing", lower.includes("does not accept donations"));
+
+  const videos = all(".klo-vempty");
+  check("video slots are shown as empty rather than as fake players", videos.length === 3 && all(".klo-vframe").length === 0, `${videos.length} slots`);
+
+  check("the campaign page logs no console errors", consoleErrors.length === 0, consoleErrors[0] || "");
+}
+
 process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
