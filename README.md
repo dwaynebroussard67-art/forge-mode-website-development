@@ -54,11 +54,11 @@ The offline content engine still works without a model; one-time live checkout a
 | Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
 | **The library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
 | **Keep the Lights On** — public campaign page (Halloween candy fund); not launched, no fundraiser connected | `src/pages/KeepTheLightsOn.tsx`, `src/data/keepTheLightsOn.ts`, `docs/KEEP_THE_LIGHTS_ON.md` |
-| **Sponsor letter** — public open letter to the candy industry, no company named, with a staff-gated outreach roster | `src/pages/Sponsors.tsx`, `src/pages/Outreach.tsx`, `src/data/sponsorLetter.ts` |
-| **The Stack — handoff + contract audit** — preserved spec plus a measured audit of what its contract would need | `docs/STACK_HANDOFF.md`, `docs/STACK_AUDIT.md` (`npm run audit:stack`) |
 | **Layout system** — every theme declares a hero, nav, card arrangement, section rhythm and section order; the renderer branches on it, so two templates in one industry are different websites, not one website in two colours | `src/lib/types.ts` (`ThemeLayout`), `src/lib/renderSite.ts` |
 | Site renderer (1–10 pages, single-file or multi-file export) | `src/lib/renderSite.ts` |
 | Variety guard — renders every template and fails if two in the same industry share a DOM shape | `scripts/auditVariety.mjs` (`npm run audit:variety`) |
+| Industry detection guard — both engines must classify the same business the same way | `scripts/audit-industries.mjs` (`npm run audit:industries`) |
+| The Stack template-contract audit — block coverage, `data-fm-id` coverage, missing contract fields | `scripts/stack-audit.mjs` (`npm run audit:stack`), `docs/STACK_AUDIT.md` |
 | Side-by-side preview of every rendered template | `scripts/previewVariety.mjs` (`npm run preview:variety`) |
 | One way to build a preview, so the book, the quiz and the Builder can't disagree | `src/lib/preview.ts` |
 | Headless click-through of the real bundle in jsdom | `scripts/smoke.mjs` (`npm run smoke`) |

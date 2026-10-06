@@ -134,8 +134,8 @@ failure, not a style opinion.
 
 ## Adding a template (the whole checklist)
 
-1. Add a `Theme` to the current expansion file (wave 5 is
-   `src/data/templatesExpansion4.ts`) with a **unique layout combination**
+1. Add a `Theme` to the current expansion file (wave 6 is
+   `src/data/templatesExpansion5.ts`) with a **unique layout combination**
    and original positioning inside its category.
 2. Add its voice to the matching `src/data/vibeCopyExpansion*.ts` file —
    taglines, services, FAQs, specials, about, intro, and captions.
@@ -149,7 +149,11 @@ failure, not a style opinion.
    (`INDUSTRY_KEYWORDS`) and `server/specSite.mjs` (`INDUSTRIES` +
    `INDUSTRY_KEYWORDS`) so pasted research and the overnight pipeline
    can find it.
-7. `npx tsc --noEmit && npm run audit:variety && npm run build`.
+7. `npx tsc --noEmit && npm run audit:variety && npm run audit:industries && npm run build`.
+   Anything that touches `INDUSTRY_KEYWORDS` must also pass
+   `npm run audit:industries` — detection has drifted between the two
+   engines twice, and a misfiled business means the wrong template,
+   wrong copy, and a wrong sample name in front of a prospect.
 8. If the category is brand new, give it original photography in
    `/public/images/` rather than recycling a sibling category's cover.
 
@@ -160,7 +164,7 @@ data (a `Theme` plus a copy override), the renderer branches on layout
 axes, and the shelf is derived, not hand-maintained. 1,000 templates is
 a content problem, not a code problem. The plan:
 
-- **300–400 templates by deeper coverage of the current 44 categories.**
+- **300–400 templates by deeper coverage of the current 50 categories.**
   High-demand categories can support six to eight genuinely different
   directions; narrow specialties should stay smaller instead of padding
   the shelf with clones. `--strict` keeps that distinction measurable.
@@ -170,9 +174,11 @@ a content problem, not a code problem. The plan:
   insurance and financial, funeral and memorial, veterinary clinics,
   breweries and distilleries, food trucks, mobile services, nonprofits,
   fishing charters, swamp tours, Cajun dance halls, and generator
-  readiness. Remaining opportunities include dental specialties, mortgage
-  and title, wedding vendors, tutoring, music lessons, martial arts,
-  dedicated dance studios, and seasonal or mobile retail.
+  readiness, dental specialties, mortgage and title, wedding vendors,
+  tutoring and music lessons, martial arts and dance studios, and seasonal
+  and mobile retail — all of which landed in wave 6. Remaining
+  opportunities are depth rather than gaps: more directions inside the
+  busiest categories, and sub-shelves once a book passes ~12 pages.
 - **Layout headroom is 300 combinations** (5 heroes × 4 navs × 5 card
   arrangements × 3 rhythms) before section order is even counted. Two
   templates can share a hero and still be different pages; they can't

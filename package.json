@@ -22,7 +22,8 @@
     "test:api-production": "node scripts/api-production-guards.mjs",
     "test:api-host": "node scripts/api-host-security.mjs",
     "account:owner": "node scripts/owner-account.mjs",
-    "audit:stack": "node scripts/stack-audit.mjs"
+    "audit:stack": "node scripts/stack-audit.mjs",
+    "audit:industries": "node scripts/audit-industries.mjs --strict"
   },
   "dependencies": {
     "clsx": "2.1.1",
