@@ -30,6 +30,8 @@ export default function Pricing() {
                 a: "One-time pricing, a project-specific timeline, and exported files.",
                 price: `from $${PAGE_PRICING[0].price}`,
                 anchor: "one-time",
+                image: "/images/brand-studio.jpg",
+                alt: "A finished website taking shape in the Forge studio",
                 points: ["1–2 pages flat $149", "Preview and export your files", "You receive an integrity manifest", "No subscription"],
               },
               {
@@ -38,6 +40,8 @@ export default function Pricing() {
                 a: "The recurring membership is paused and not currently accepting signups.",
                 price: "Paused",
                 anchor: "membership",
+                image: "/images/brand-editor.jpg",
+                alt: "Editing a site's words and styling with help",
                 points: [`Proposed reference price: $${MEMBERSHIP.price}/mo`, "Recurring service and renewal handling are not ready", "Cancellation process is not yet verified", "Choose a one-time build meanwhile"],
               },
               {
@@ -46,14 +50,20 @@ export default function Pricing() {
                 a: "Scheduled monitoring is planned, not live yet.",
                 price: "Coming later",
                 anchor: "sentinel",
+                image: "/images/brand-ember.jpg",
+                alt: "The Sentinel ember watching over a finished site",
                 points: ["Free manual audit available now", "Daily scans are not running", "Email alerts are not live", "No Sentinel subscription is sold"],
               },
             ].map((c) => (
               <a
                 key={c.id}
                 href={`#${c.anchor}`}
-                className="group flex flex-col rounded-2xl border border-line bg-paper-2/40 p-5 transition-all hover:border-ember hover:bg-ember/5"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-paper-2/40 transition-all hover:border-ember hover:bg-ember/5"
               >
+                <div className="relative h-36 shrink-0 overflow-hidden">
+                  <img src={c.image} alt={c.alt} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
+                </div>
+                <div className="flex flex-1 flex-col p-5">
                 <p className="font-display text-sm font-bold">{c.q}</p>
                 <p className="mt-1 text-xs text-muted">{c.a}</p>
                 <p className="mt-3 font-display text-2xl font-extrabold text-ember">{c.price}</p>
@@ -67,6 +77,7 @@ export default function Pricing() {
                 <span className="mt-4 inline-flex items-center gap-1 font-display text-[11px] font-bold text-ember">
                   Show me <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
                 </span>
+                </div>
               </a>
             ))}
           </div>

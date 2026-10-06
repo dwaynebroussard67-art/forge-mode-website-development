@@ -74,6 +74,7 @@ const cfg = {
   FM_MEMBERSHIP_ENABLED:
     process.env.FM_MEMBERSHIP_ENABLED || envFile.FM_MEMBERSHIP_ENABLED || "false",
   FM_SERVER_SECRET: process.env.FM_SERVER_SECRET || envFile.FM_SERVER_SECRET || "",
+  FM_CHECKOUT_FALLBACK_URL: process.env.FM_CHECKOUT_FALLBACK_URL || envFile.FM_CHECKOUT_FALLBACK_URL || "",
   FM_CORS_ORIGINS: process.env.FM_CORS_ORIGINS || envFile.FM_CORS_ORIGINS || "",
 };
 
@@ -152,6 +153,19 @@ if (cfg.FM_SERVER_SECRET && cfg.FM_SERVER_SECRET.length >= 32) {
 } else {
   line(BAD, "FM_SERVER_SECRET", "missing — staff tokens are not signed with a production secret");
   blockers.push("FM_SERVER_SECRET is unset. Generate one: openssl rand -hex 32");
+}
+
+if (cfg.FM_CHECKOUT_FALLBACK_URL) {
+  const okLink = /^https:\/\/(buy\.stripe\.com|checkout\.stripe\.com)\//.test(cfg.FM_CHECKOUT_FALLBACK_URL.trim());
+  if (okLink) {
+    line(OK, "FM_CHECKOUT_FALLBACK_URL", "a Stripe-hosted payment link is set — checkout survives a missing API key");
+    passes.push("payment-link fallback armed");
+  } else {
+    line(WARN, "FM_CHECKOUT_FALLBACK_URL", "set but not a https://buy.stripe.com/... or checkout.stripe.com URL — it will be ignored");
+    warnings.push("FM_CHECKOUT_FALLBACK_URL is not a Stripe-hosted https URL, so the fallback is disarmed. Paste a Payment Link from the Stripe Dashboard.");
+  }
+} else if (!cfg.STRIPE_SECRET_KEY) {
+  line(NONE, "FM_CHECKOUT_FALLBACK_URL", "empty — set a Stripe Payment Link here to take money tonight without the API key");
 }
 
 /* ── 2. does the key actually work? ───────────────────────────────── */

@@ -6,7 +6,7 @@ import {
 } from "../config/site";
 import {
   addCode, apiUrl, changePassword, dealProblem, health, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
-  login, logout, newDeal, newLead, removeDeal, requiresPasswordChange, saveDeal, saveLead, sessionName, sessionRole, sessionUser, validateSession,
+  login, logout, markOrderPaid, newDeal, newLead, removeDeal, requiresPasswordChange, saveDeal, saveLead, sessionName, sessionRole, sessionUser, validateSession,
   type HealthStatus,
 } from "../lib/store";
 import { isAdmin } from "../lib/portal";
@@ -45,6 +45,8 @@ export default function Admin() {
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orderMsg, setOrderMsg] = useState("");
+  const [orderBusy, setOrderBusy] = useState<string | null>(null);
   const [codes, setCodes] = useState<CodeRecord[]>([]);
   const [apps, setApps] = useState<ApplicationRecord[]>([]);
   const [newPct, setNewPct] = useState(10);
@@ -86,6 +88,23 @@ export default function Admin() {
     if (sessionRole() === "owner") {
       setStaff(await listStaff());
       try { setApps(await listApplications()); } catch {}
+    }
+  }
+
+  /* Owner looked at real money in the Stripe Dashboard (or took cash on the
+   * phone) and now writes it on the books. Only unpaid orders grow a button. */
+  async function confirmOrderPaid(o: OrderRecord) {
+    if (orderBusy) return;
+    setOrderBusy(o.id);
+    setOrderMsg("");
+    try {
+      const r = await markOrderPaid(o.id);
+      setOrders(await listOrders());
+      setOrderMsg(r.ok
+        ? `Order ${o.id} marked paid — $${o.amount} on the books.`
+        : (r.error || "Couldn't mark that order paid."));
+    } finally {
+      setOrderBusy(null);
     }
   }
 
@@ -638,15 +657,18 @@ export default function Admin() {
       {/* ── orders ── */}
       {tab === "orders" && (
         <div className="space-y-4">
+          {orderMsg && (
+            <p className="rounded-xl border border-ember/30 bg-ember/5 px-4 py-3 text-xs leading-relaxed text-ink/80">{orderMsg}</p>
+          )}
           <div className="fm-card overflow-x-auto">
-            <table className="fm-table w-full min-w-[640px]">
+            <table className="fm-table w-full min-w-[720px]">
               <thead>
-                <tr><th>Order</th><th>Business</th><th>Template</th><th>Pages</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr>
+                <tr><th>Order</th><th>Business</th><th>Template</th><th>Pages</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th><th>Paid?</th></tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id}>
-                    <td className="font-mono text-xs">{o.id}</td>
+                    <td className="font-mono text-xs">{o.id}{o.checkoutVia === "payment-link" ? <span className="ml-1 rounded-full bg-paper-2 px-1.5 py-0.5 font-mono text-[9px] uppercase text-muted">link</span> : null}</td>
                     <td className="font-display text-sm font-bold">{o.form?.businessName || o.form?.customerName || "—"}</td>
                     <td>{o.templateName}</td>
                     <td>{o.pages}</td>
@@ -658,10 +680,27 @@ export default function Admin() {
                       </span>
                     </td>
                     <td className="text-xs text-muted">{new Date(o.createdAt).toLocaleDateString()}</td>
+                    <td>
+                      {o.status === "paid" ? (
+                        <span className="font-mono text-[10px] uppercase text-go">✓{o.paidVia === "manual" ? " manual" : ""}</span>
+                      ) : isAdmin(sessionRole()) ? (
+                        <button
+                          type="button"
+                          onClick={() => void confirmOrderPaid(o)}
+                          disabled={orderBusy === o.id}
+                          title="Check the Stripe Dashboard first, then record this payment on the books."
+                          className="rounded-full border border-go/40 bg-go/10 px-2.5 py-1 font-mono text-[10px] uppercase text-go transition-colors hover:border-go disabled:opacity-50"
+                        >
+                          {orderBusy === o.id ? "…" : "Mark paid"}
+                        </button>
+                      ) : (
+                        <span className="font-mono text-[10px] uppercase text-muted">owner only</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {orders.length === 0 && (
-                  <tr><td colSpan={8} className="py-8 text-center text-muted">No orders yet — they'll land here the moment checkout runs.</td></tr>
+                  <tr><td colSpan={9} className="py-8 text-center text-muted">No orders yet — they'll land here the moment checkout runs.</td></tr>
                 )}
               </tbody>
             </table>

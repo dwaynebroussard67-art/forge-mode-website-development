@@ -320,6 +320,7 @@ export default function Builder() {
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [campaign, setCampaign] = useState("website-launch");
   const [stripeLive, setStripeLive] = useState<boolean | null>(null);
+  const [payLinkLive, setPayLinkLive] = useState(false);
   const [membershipAvailable, setMembershipAvailable] = useState(false);
   const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
   const [customerName, setCustomerName] = useState("");
@@ -381,9 +382,11 @@ export default function Builder() {
   useEffect(() => {
     if (!checkoutOpen) return;
     setStripeLive(null);
+    setPayLinkLive(false);
     setMembershipAvailable(false);
     void health().then((h) => {
       setStripeLive(!!h?.stripe);
+      setPayLinkLive(!!h?.checkoutFallback && !h?.stripe);
       const available = !!h?.membershipAvailable;
       setMembershipAvailable(available);
       if (!available) {
@@ -1051,7 +1054,12 @@ export default function Builder() {
                       Live Stripe checkout
                     </span>
                   )}
-                  {stripeLive === false && (
+                  {stripeLive === false && payLinkLive && (
+                    <span className="rounded-full bg-go/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
+                      Secure Stripe payment link
+                    </span>
+                  )}
+                  {stripeLive === false && !payLinkLive && (
                     <span className="rounded-full bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">
                       Online payment unavailable
                     </span>
@@ -1164,7 +1172,7 @@ export default function Builder() {
             </div>
 
             <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
-              <CreditCard size={16} /> {stripeLive === true ? "Continue to secure checkout" : "Submit order request"}
+              <CreditCard size={16} /> {stripeLive === true || payLinkLive ? "Continue to secure checkout" : "Submit order request"}
             </button>
             {orderResult && (
               <div className="mt-4 rounded-xl border border-line bg-paper-2 p-4">

@@ -1124,6 +1124,24 @@ async function stripeCheckout(order, publicOrigin) {
   return { url: typeof j.url === "string" ? j.url : null, reason: j.url ? undefined : "stripe-error" };
 }
 
+/* ── payment-link fallback ──────────────────────────────────────────
+ * One step below full API checkout: the owner pastes a Stripe Payment Link
+ * (made in the Dashboard, no code) into FM_CHECKOUT_FALLBACK_URL and the
+ * customer still gets a working pay button while the API key is missing.
+ * Only https Stripe-hosted URLs are accepted; anything else is ignored so a
+ * typo can never redirect a customer to a phishing page. The order id rides
+ * along as client_reference_id so the owner can match money to orders. */
+function checkoutFallbackUrl(orderId) {
+  const raw = String(process.env.FM_CHECKOUT_FALLBACK_URL || "").trim();
+  if (!raw) return null;
+  let parsed;
+  try { parsed = new URL(raw); } catch { return null; }
+  if (parsed.protocol !== "https:") return null;
+  if (!/^(buy\.stripe\.com|checkout\.stripe\.com)$/.test(parsed.hostname)) return null;
+  parsed.searchParams.set("client_reference_id", String(orderId || ""));
+  return parsed.href;
+}
+
 function publicCheckoutOrigin(req) {
   const configured = process.env.FM_PUBLIC_ORIGIN || process.env.FM_SITE_ORIGIN;
   const candidate = configured || (process.env.NODE_ENV === "production" ? "" : req.headers.origin || "http://localhost:5173");
@@ -1349,6 +1367,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         name: "forge-api",
         model: Boolean(process.env.FM_MODEL_URL),
         stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+        checkoutFallback: checkoutFallbackUrl("health-check") !== null,
         membershipPrice: Number.isFinite(Number(PRICING.membershipPrice)) && Number(PRICING.membershipPrice) > 0,
         membershipAvailable: membershipCheckoutAvailable(),
         webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
@@ -1841,11 +1860,17 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         } catch (err) {
           result = { url: null, reason: err?.statusCode ? err.message : "stripe-unavailable" };
         }
+      } else {
+        // Safety net: no API key, but the owner set a Payment Link — the
+        // customer still gets a working pay button instead of a dead end.
+        const fallback = checkoutFallbackUrl(order.orderId);
+        if (fallback) result = { url: fallback, reason: undefined, via: "payment-link" };
       }
       const latest = readJson("orders.json", []);
       const savedOrders = Array.isArray(latest) ? latest : [];
       const saved = savedOrders.find((entry) => entry.id === order.id || entry.orderId === order.id);
       if (saved && saved.status !== "paid") saved.status = result.url ? "pending" : "demo";
+      if (saved && result.via) saved.checkoutVia = result.via;
       writeJson("orders.json", savedOrders);
       return send(res, 200, result);
     }
@@ -2577,6 +2602,29 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         chainRoot: hit.chainRoot,
         manifestId: hit.manifestId,
       });
+    }
+
+    /* owner-only: confirm a payment the webhook did not see (payment-link
+     * fallback, phone payment, cash in hand). The owner looked at real money
+     * first — this endpoint only records that fact on the books. */
+    if (p === "/api/orders/mark-paid" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const input = await body(req);
+      const id = str(input.id, 48).toUpperCase();
+      if (!/^FM-[A-F0-9]{32}$/.test(id)) return send(res, 400, { error: "invalid-order-id" });
+      const stored = readJson("orders.json", []);
+      const list = Array.isArray(stored) ? stored : [];
+      const hit = list.find((o) => o.id === id || o.orderId === id);
+      if (!hit) return send(res, 404, { error: "not-found" });
+      if (hit.status === "paid") return send(res, 200, { ok: true, already: true, id: hit.id });
+      hit.status = "paid";
+      hit.paidAt = new Date().toISOString();
+      hit.paidVia = "manual";
+      hit.paidBy = str(who.name || who.user, 80);
+      writeJson("orders.json", list);
+      return send(res, 200, { ok: true, id: hit.id });
     }
 
     /* authenticated collections */
