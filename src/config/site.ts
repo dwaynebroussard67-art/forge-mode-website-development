@@ -9,8 +9,8 @@ export const SITE = {
   domain: "forgemodedevelopment.com",
   url: "https://forgemodedevelopment.com",
   city: "Abbeville, Louisiana",
-  phone: "(337) 296-4793",
-  phoneHref: "tel:+13372964793",
+  phone: "(337) 523-0423",
+  phoneHref: "tel:+13375230423",
   email: "ForgeModeIncorporated@gmail.com",
   slogan: "If the price is right, we'll start tonight.",
 } as const;
