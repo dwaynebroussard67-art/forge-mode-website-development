@@ -13,6 +13,7 @@ const links = [
   { to: "/gallery", label: "Gallery" },
   { to: "/sentinel", label: "Sentinel" },
   { to: "/pricing", label: "Pricing" },
+  { to: "/pay", label: "Pay" },
   { to: "/about", label: "About" },
   { to: "/playbook", label: "Playbook" },
 ];

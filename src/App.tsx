@@ -16,6 +16,7 @@ const Outreach = lazy(() => import("./pages/Outreach"));
 const Gallery = lazy(() => import("./pages/Gallery"));
 import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
+import Pay from "./pages/Pay";
 import Templates from "./pages/Templates";
 import Sentinel from "./pages/Sentinel";
 import SalesIntake from "./pages/SalesIntake";
@@ -115,6 +116,7 @@ export default function App() {
             <Route path="/builder" element={<Builder />} />
             <Route path="/sentinel" element={<Sentinel />} />
             <Route path="/pricing" element={<Pricing />} />
+            <Route path="/pay" element={<Pay />} />
             <Route path="/portal" element={<Portal />} />
             <Route path="/account" element={<Portal />} />
             <Route path="/order" element={<Portal />} />

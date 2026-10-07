@@ -15,7 +15,19 @@ export const SITE = {
   slogan: "If the price is right, we'll start tonight.",
 } as const;
 
-/** Customer-facing prices also power the server-side Stripe calculation. */
+/* ── No-API pay link (public — NOT a secret) ──────────────────────────
+ * A Stripe Payment Link (https://buy.stripe.com/...) that customers click
+ * to pay while no API host is deployed. This URL is PUBLIC — it is the same
+ * link a customer would tap in a text message — so it is safe to keep here
+ * in the frontend code. It is NOT a secret key; never put sk_... here.
+ *
+ * Recommended link setup (Stripe Dashboard → Payment Links → Create link):
+ *   • One product with "customer sets the price" ON, so the buyer types the
+ *     exact total the Builder shows them ($149–$749+).
+ *   • Collect email at checkout (Stripe default) so each payment can be
+ *     matched to its customer by hand until the API is deployed.
+ * Leave "" and the site hides every pay button and shows the phone number. */
+export const STRIPE_PAY_LINK = "";
 export const PAGE_PRICING: { pages: number; price: number }[] = Object.entries(pricing.pagePricing).map(([pages, price]) => ({
   pages: Number(pages),
   price,

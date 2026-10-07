@@ -1,8 +1,10 @@
 # Stripe Setup — Take Money Tonight
 
-You have **two paths**. Path A is the real thing (15 minutes). Path B is the
-tonight safety net (5 minutes, no API key). Either one ends with a customer
-paying you. Do B first if customers are waiting, then A when the rush passes.
+You have **three paths**. Path A is the real thing (15 minutes, needs the API
+deployed). Path B is the API safety net (5 minutes, needs the API deployed but
+no API key). **Path C needs nothing deployed at all** — just your Stripe
+account and this website. If no API host exists yet, do C tonight and graduate
+to A later. Nothing is ever thrown away: keys, links, and code all carry over.
 
 **Three rules that never change:**
 
@@ -141,6 +143,37 @@ Notes:
   fallback retires quietly. Leave the link in place as a backup.
 
 ---
+
+## Path C — No API at all (tonight, $0, nothing deployed)
+
+Use this when there is no API host yet (only the Vercel frontend exists).
+The customer pays through a Stripe-hosted page; you match each payment by
+email in the Stripe Dashboard. No server, no webhook, no new services.
+
+1. Dashboard → **Payment Links** → **Create payment link**.
+2. One product, e.g. "Website build", with **"Customer sets the price" ON**
+   (this is what lets one link cover every $149–$749 total).
+3. Leave email collection ON. **Create link** → copy the
+   `https://buy.stripe.com/...` URL. **This URL is public, not a secret** —
+   it is safe to text, email, or paste into the site code.
+4. Paste it into `src/config/site.ts`:
+   ```
+   export const STRIPE_PAY_LINK = "https://buy.stripe.com/yourlinkhere";
+   ```
+5. Push → Vercel redeploys automatically. Done.
+
+What the customer sees:
+
+- A **Pay** link in the nav → `/pay` explains the three steps with a big
+  secure-pay button (text them that URL: `forgemodedevelopment.com/pay`).
+- In the Builder, checkout shows their exact total with a
+  **"Pay $X securely"** button instead of a dead order form.
+
+What you do per sale: Stripe emails you each payment → Dashboard →
+**Payments** → match the email + amount to the customer → call/text to
+confirm scope and timing. When the API is deployed later, delete nothing:
+paste the keys per Path A and automatic checkout, order tracking, and the
+portal take over on their own.
 
 ## Where everything lives (cheat sheet)
 

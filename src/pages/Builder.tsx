@@ -11,8 +11,8 @@ import { INTEL_FIELD_LABELS, detectIndustryKey, parseIntel, templateIdFromIntel,
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent, normalizeGeneratedContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
-import { apiUrl, health, validateCode } from "../lib/store";
-import { MEMBERSHIP, priceFor, SITE } from "../config/site";
+import { apiUrl, health, serverUp, validateCode } from "../lib/store";
+import { MEMBERSHIP, priceFor, SITE, STRIPE_PAY_LINK } from "../config/site";
 import { getTemplate, industryList, templates } from "../data/templates";
 import { loadIntake, resolveIntake } from "../lib/intake";
 import { blankManualBrief, type Brief, type FeaturePick, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
@@ -321,6 +321,7 @@ export default function Builder() {
   const [campaign, setCampaign] = useState("website-launch");
   const [stripeLive, setStripeLive] = useState<boolean | null>(null);
   const [payLinkLive, setPayLinkLive] = useState(false);
+  const [apiDown, setApiDown] = useState(false);
   const [membershipAvailable, setMembershipAvailable] = useState(false);
   const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
   const [customerName, setCustomerName] = useState("");
@@ -383,7 +384,11 @@ export default function Builder() {
     if (!checkoutOpen) return;
     setStripeLive(null);
     setPayLinkLive(false);
+    setApiDown(false);
     setMembershipAvailable(false);
+    // No API host at all (static frontend only)? Fall back to the public
+    // Stripe payment link so the customer can still pay tonight.
+    void serverUp().then((up) => setApiDown(!up));
     void health().then((h) => {
       setStripeLive(!!h?.stripe);
       setPayLinkLive(!!h?.checkoutFallback && !h?.stripe);
@@ -1059,9 +1064,14 @@ export default function Builder() {
                       Secure Stripe payment link
                     </span>
                   )}
-                  {stripeLive === false && !payLinkLive && (
+                  {stripeLive === false && !payLinkLive && !(apiDown && STRIPE_PAY_LINK) && (
                     <span className="rounded-full bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">
                       Online payment unavailable
+                    </span>
+                  )}
+                  {apiDown && STRIPE_PAY_LINK && (
+                    <span className="rounded-full bg-go/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
+                      Secure Stripe payment
                     </span>
                   )}
                 </div>
@@ -1171,9 +1181,24 @@ export default function Builder() {
               {plan === "membership" && <p className="mt-2 text-right text-[10px] leading-relaxed text-muted">Then ${MEMBERSHIP.price}/mo recurring; selected feature add-ons are charged once. Contact {SITE.email} to request cancellation. Sentinel monitoring is not included.</p>}
             </div>
 
-            <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
-              <CreditCard size={16} /> {stripeLive === true || payLinkLive ? "Continue to secure checkout" : "Submit order request"}
-            </button>
+            {apiDown && STRIPE_PAY_LINK ? (
+              <div className="mt-5 rounded-xl border border-go/40 bg-go/5 p-5">
+                <p className="font-display text-sm font-bold">Pay ${amount} now — no account, no waiting</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Secure Stripe payment. Type <strong>${amount}</strong> on the Stripe page and use your
+                  real email{customerEmail.trim() ? ` (${customerEmail.trim()})` : ""} so we can match your
+                  payment instantly. We call or text to confirm scope and timing right after.
+                </p>
+                <a href={STRIPE_PAY_LINK} target="_blank" rel="noreferrer" className="btn-ember mt-4 w-full justify-center !py-3.5">
+                  <CreditCard size={16} /> Pay ${amount} securely
+                </a>
+                <p className="mt-2 text-center text-[11px] text-muted">Prefer to talk first? {SITE.phone}</p>
+              </div>
+            ) : (
+              <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
+                <CreditCard size={16} /> {stripeLive === true || payLinkLive ? "Continue to secure checkout" : "Submit order request"}
+              </button>
+            )}
             {orderResult && (
               <div className="mt-4 rounded-xl border border-line bg-paper-2 p-4">
                 <p className="text-xs leading-relaxed text-ink/80">{orderResult}</p>
