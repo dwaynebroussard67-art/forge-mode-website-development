@@ -1,0 +1,21 @@
+# Keep the image small and secret-free.
+node_modules/
+dist/
+.git/
+.github/
+
+# NEVER bake secrets or local data into the image.
+server/.env
+server/data/
+server/owner-credentials.txt
+
+# Dev/test scratch, not runtime inputs.
+.smoke/
+.journey/
+archives/
+image-search/
+*.log
+npm-debug.log*
+.next/
+.vite/
+.DS_Store

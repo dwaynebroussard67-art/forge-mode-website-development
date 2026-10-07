@@ -69,6 +69,7 @@ export interface HealthStatus {
   ok: boolean;
   model?: boolean;
   stripe?: boolean;
+  checkoutFallback?: boolean;
   membershipPrice?: boolean;
   membershipAvailable?: boolean;
   webhook?: boolean;
@@ -122,6 +123,26 @@ const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 export async function listOrders(): Promise<OrderRecord[]> {
   const remote = await api<OrderRecord[]>(apiUrl("/api/orders"));
   return remote ?? lsGet<OrderRecord[]>("fm_orders", []);
+}
+
+/** Owner-only: record that money actually landed for an order the webhook
+ *  did not see (payment-link fallback, phone payment, cash). The owner
+ *  checks the Stripe Dashboard first — this only writes it on the books. */
+export async function markOrderPaid(id: string): Promise<{ ok: boolean; error?: string }> {
+  if (await serverUp()) {
+    const r = await api<{ ok: boolean; already?: boolean; error?: string }>(apiUrl("/api/orders/mark-paid"), {
+      method: "POST",
+      body: JSON.stringify({ id }),
+    });
+    if (!r) return { ok: false, error: "Couldn't reach the order desk. Try again." };
+    if (!r.ok) {
+      if (r.error === "owner-only") return { ok: false, error: "Only the owner can mark orders paid." };
+      if (r.error === "not-found") return { ok: false, error: "That order isn't on the desk anymore." };
+      return { ok: false, error: "The order desk didn't accept that. Try again." };
+    }
+    return { ok: true };
+  }
+  return { ok: false, error: "The order desk is offline — start the API server first." };
 }
 
 /* ── leads (assistant pipeline) ───────────────────────────────────── */

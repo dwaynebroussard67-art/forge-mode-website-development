@@ -17,23 +17,29 @@ const pains = [
     icon: <Sparkles size={22} />,
     title: "Know what's included",
     body: "Compare the pages, content, support, and third-party services in any website quote. The details matter more than a broad promise.",
+    image: "/images/real/contractor-site.jpg",
+    alt: "A job site where every task is on the list before work starts",
   },
   {
     icon: <Wrench size={22} />,
     title: "Agree on the scope",
     body: "A useful brief names the deliverables, price, and expected timing before work begins. We confirm those details project by project.",
+    image: "/images/real/team-meeting.jpg",
+    alt: "Agreeing on scope around the table before any work begins",
   },
   {
     icon: <ShieldCheck size={22} />,
     title: "Plan the handoff",
     body: "Forge Mode provides exportable files; customers choose hosting. Hosting, maintenance, search ranking, and monitoring are separate considerations.",
+    image: "/images/real/team-collab.jpg",
+    alt: "Handing over files the customer keeps",
   },
 ];
 
 const steps = [
-  { n: "01", title: "Pick a template", body: "Browse the available industry templates and page options. Preview a direction that could fit your business." },
-  { n: "02", title: "Add your real details", body: "Enter your business name, contact information, and approved wording. Generated copy may contain invented prices, hours, testimonials, or claims—review every detail." },
-  { n: "03", title: "Review & export", body: "Edit supported text and styling in Forge Mode, then export the files. Confirm the scope and delivery timing with us before a project begins." },
+  { n: "01", title: "Pick a template", body: "Browse the available industry templates and page options. Preview a direction that could fit your business.", image: "/images/apps/app-trio-devices.jpg", alt: "The same site previewed on phone, tablet, and desktop" },
+  { n: "02", title: "Add your real details", body: "Enter your business name, contact information, and approved wording. Generated copy may contain invented prices, hours, testimonials, or claims—review every detail.", image: "/images/real/owners-at-counter.jpg", alt: "Owners giving their real business details at the counter" },
+  { n: "03", title: "Review & export", body: "Edit supported text and styling in Forge Mode, then export the files. Confirm the scope and delivery timing with us before a project begins.", image: "/images/brand-craft.jpg", alt: "Reviewing the finished build before export" },
 ];
 
 export default function Home() {
@@ -224,10 +230,15 @@ export default function Home() {
           <div className="grid gap-5 md:grid-cols-3">
             {steps.map((s, i) => (
               <Reveal key={s.n} delay={i * 0.08}>
-                <div className="group h-full rounded-[18px] border border-line bg-white p-7 transition-colors hover:border-ember">
-                  <p className="font-mono text-3xl font-semibold text-line transition-colors group-hover:text-ember">{s.n}</p>
-                  <h3 className="font-display mt-5 text-xl font-bold">{s.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-muted">{s.body}</p>
+                <div className="group h-full overflow-hidden rounded-[18px] border border-line bg-white transition-colors hover:border-ember">
+                  <div className="relative h-40 overflow-hidden">
+                    <img src={s.image} alt={s.alt} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
+                    <span className="absolute bottom-2 left-4 font-mono text-3xl font-semibold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]">{s.n}</span>
+                  </div>
+                  <div className="p-7 pt-5">
+                    <h3 className="font-display text-xl font-bold">{s.title}</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-muted">{s.body}</p>
+                  </div>
                 </div>
               </Reveal>
             ))}

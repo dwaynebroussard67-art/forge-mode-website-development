@@ -251,6 +251,13 @@ export interface OrderRecord {
   buildAmount?: number;
   /** what the customer has to do next, surfaced on /portal */
   nextStep?: string;
+  /** how the customer paid: full API checkout, or the payment-link fallback */
+  checkoutVia?: "payment-link";
+  /** manual confirmation trail — set by the owner in Admin → Orders */
+  paidVia?: "manual";
+  paidAt?: string;
+  paidBy?: string;
+  stripeSessionId?: string;
 }
 
 export interface LeadRecord {
