@@ -1,0 +1,50 @@
+# ── Forge Mode API on Render (Blueprint) ────────────────────────────
+# Dashboard → New → Blueprint → point at this repo. Render creates the web
+# service + persistent disk from this file, then asks you to fill in the
+# `sync: false` secrets once. No Dockerfile knowledge needed.
+#
+# After deploy: copy the service URL (https://forge-mode-api-xxxx.onrender.com)
+#   1. Stripe Dashboard → Webhooks → your endpoint → update URL to
+#      https://<your-service>/api/stripe-webhook
+#   2. Vercel → project → Settings → Environment Variables →
+#      VITE_FORGE_API=https://<your-service> → redeploy
+#   3. Open https://<your-service>/api/health → want stripe:true webhook:true
+#
+# Full click-path: docs/API_DEPLOY_TONIGHT.md
+
+services:
+  - type: web
+    name: forge-mode-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    # Orders/deals/staff live in JSON files — without this disk, every
+    # redeploy wipes the books. 1 GB is far more than JSON tables need.
+    disk:
+      name: forge-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FM_DATA_DIR
+        value: /data
+      - key: FM_PUBLIC_ORIGIN
+        value: https://forgemodedevelopment.com
+      # Render terminates HTTPS at its proxy and forwards plain HTTP.
+      - key: FM_TRUST_PROXY
+        value: "true"
+      - key: FM_MEMBERSHIP_ENABLED
+        value: "false"
+      # ── fill once in the Render dashboard ──
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: FM_CHECKOUT_FALLBACK_URL
+        sync: false
+      - key: FM_CORS_ORIGINS
+        sync: false
+      # Staff login signing secret — Render generates 32+ random chars.
+      - key: FM_SERVER_SECRET
+        generateValue: true
