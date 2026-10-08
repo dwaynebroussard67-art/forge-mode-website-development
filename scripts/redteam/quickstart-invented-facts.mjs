@@ -26,6 +26,13 @@ const PATTERNS = {
   "K. Landry": /K\. Landry/,
   "Licensed, insured": /Licensed, insured/,
   "Background-checked": /Background-checked/,
+  // After RT-04: placeholders are shown (these hits are expected, not failures).
+  "placeholder address": /\[Add your street address\]/,
+  "placeholder phone": /\[Add your phone\]/,
+  "placeholder hours": /\[Add your business hours\]/,
+  // Failures: a dead tel: link (no digits) or an empty mailto: href.
+  "BAD tel: href": /href="tel:(?![0-9+])/,
+  "BAD mailto: href": /href="mailto:(?=["?])/,
 };
 
 const bundle = await buildBundle();
@@ -34,7 +41,7 @@ for (const template of (ONLY || TEMPLATES.slice(OFFSET, OFFSET + COUNT))) {
   for (const city of CITIES) {
     const qs = new URLSearchParams({
       template, pages: process.env.PAGES || "3", quickstart: "1", ai: "1",
-      name: "Ray's Tire & Alignment", phone: "(337) 555-0199",
+      name: "Ray's Tire & Alignment", phone: process.env.PHONE ?? "(337) 555-0199",
       city, tagline: "", about: "", vibe: "sharp",
     });
     const { window } = await bootAt(bundle, `/builder?${qs.toString()}`);

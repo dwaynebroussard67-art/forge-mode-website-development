@@ -124,7 +124,14 @@ const safeImageSrc = (value: unknown): string => {
 
 const fam = (f: string) => f.replace(/ /g, "+");
 const tel = (s: string) => s.replace(/[^0-9+]/g, "");
-const town = (c: SiteContent) => c.address.split(",").slice(-2).join(",").trim();
+/* A contact fact is real only when it has the shape of one. Placeholders are
+ * bracketed (PLACEHOLDER_* in contentEngine.ts), so they never become tel: or
+ * mailto: links and never show up on the page as dead links. */
+const isPlaceholder = (s: string) => s.trim().startsWith("[");
+const hasPhone = (s: string) => tel(s).replace(/\D/g, "").length >= 7;
+const hasEmail = (s: string) => !isPlaceholder(s) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+const town = (c: SiteContent) =>
+  isPlaceholder(c.address) ? "[Add your city]" : c.address.split(",").slice(-2).join(",").trim();
 
 function stars(n: number): string {
   const s = Math.max(0, Math.min(5, n));
@@ -147,7 +154,7 @@ const sec = (id: string, title: string, kicker: string, inner: string) => `
 const heroCta = (t: Theme, c: SiteContent, contactHref: string) => `
     <div class="hero-cta">
       <a class="btn" href="${contactHref}" data-nav="contact">${esc(t.cta ?? "Get in touch")}</a>
-      <a class="btn ghost" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>
+      ${hasPhone(c.phone) ? `<a class="btn ghost" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : `<span class="btn ghost">${esc(c.phone)}</span>`}
     </div>`;
 
 /** Photo behind everything, words on top. The house original. */
@@ -468,8 +475,8 @@ const contactHtml = (c: SiteContent) => sec("contact", "Come see us", "Contact",
     <div class="card solid">
       <h3>${esc(c.businessName)}</h3>
       <p>${esc(c.address)}</p>
-      <p><a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a></p>
-      <p><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>
+      <p>${hasPhone(c.phone) ? `<a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : esc(c.phone)}</p>
+      ${hasEmail(c.email) ? `<p><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>` : ""}
       <table class="hours">
         ${c.hours.map((h) => `<tr><td>${esc(h.days)}</td><td>${esc(h.time)}</td></tr>`).join("")}
       </table>
@@ -499,6 +506,7 @@ function contactJs(email: string, businessName: string): string {
     fetch('/api/leads/submit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:value('name'),phone:value('phone'),email:recipient,message:value('message'),site:business})})
       .then(function(r){if(!r.ok)throw new Error('delivery-failed');form.innerHTML='<div style="padding:1.5rem;text-align:center"><h3>Message sent</h3><p>Thanks for reaching out. We received your note and will be in touch shortly.</p></div>';})
       .catch(function(){
+        if(!recipient){if(btn){btn.disabled=false;btn.textContent='Send it';}if(status)status.textContent='We could not send your message. Please try again.';return;}
         var subject=encodeURIComponent('Inquiry from '+value('name'));
         var body=encodeURIComponent(value('message')+' — '+value('name')+', '+value('phone'));
         location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+subject+'&body='+body;
@@ -529,42 +537,42 @@ function sectionFor(id: PageId, t: Theme, c: SiteContent): string {
 /* ── navigation ───────────────────────────────────────────────────── */
 
 const NAVS: Record<NavStyle, (p: {
-  brand: string; brandHref: string; links: string; phone: string; address: string;
+  brand: string; brandHref: string; links: string; phone: string; telHref: string; address: string;
 }) => string> = {
-  bar: ({ brand, brandHref, links, phone }) => `
+  bar: ({ brand, brandHref, links, phone, telHref }) => `
 <header class="top nav-bar">
   <div class="wrap nav">
     <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
     <nav class="links">${links}</nav>
-    <a class="btn small" href="tel:${phone}">${phone}</a>
+    <a class="btn small" href="${telHref}">${phone}</a>
   </div>
 </header>`,
-  pill: ({ brand, brandHref, links, phone }) => `
+  pill: ({ brand, brandHref, links, phone, telHref }) => `
 <header class="top nav-pill">
   <div class="wrap nav">
     <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
     <nav class="links pillbox">${links}</nav>
-    <a class="btn small" href="tel:${phone}">${phone}</a>
+    <a class="btn small" href="${telHref}">${phone}</a>
   </div>
 </header>`,
-  topline: ({ brand, brandHref, links, phone, address }) => `
+  topline: ({ brand, brandHref, links, phone, address, telHref }) => `
 <header class="top nav-topline">
   <div class="wrap topline">
     <span>${address}</span>
-    <a href="tel:${phone}">${phone}</a>
+    <a href="${telHref}">${phone}</a>
   </div>
   <div class="wrap nav">
     <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
     <nav class="links">${links}</nav>
-    <a class="btn small" href="tel:${phone}">Call</a>
+    <a class="btn small" href="${telHref}">Call</a>
   </div>
 </header>`,
-  rule: ({ brand, brandHref, links, phone }) => `
+  rule: ({ brand, brandHref, links, phone, telHref }) => `
 <header class="top nav-rule">
   <div class="wrap nav stacked-nav">
     <a class="brand" href="${brandHref}" data-nav="home">${brand}</a>
     <nav class="links">${links}</nav>
-    <a class="btn small" href="tel:${phone}">${phone}</a>
+    <a class="btn small" href="${telHref}">${phone}</a>
   </div>
 </header>`,
 };
@@ -585,7 +593,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
   const hrefFor = (id: PageId) => (single ? `#sec-${id}` : physical ? fileFor(id) : `#${id}`);
   const contactHref = hrefFor("contact");
   const socialTitle = opts.social?.title?.trim() || `${c.businessName} — ${c.industry} in ${town(c)}`;
-  const socialDescription = opts.social?.description?.trim() || `${c.tagline} ${c.businessName}, ${c.address}.`;
+  const socialDescription = opts.social?.description?.trim() || `${c.tagline} ${c.businessName}${isPlaceholder(c.address) ? "" : `, ${c.address}`}.`;
   const socialImage = opts.social?.image?.trim() || t.image;
   const canonicalUrl = opts.social?.canonicalUrl?.trim() || "";
   const campaign = opts.social?.campaign?.trim() || "website-share";
@@ -627,6 +635,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
     brandHref: physical && !single ? "index.html" : single ? "#sec-home" : "#home",
     links: navLinks,
     phone: esc(c.phone),
+    telHref: hasPhone(c.phone) ? `tel:${esc(tel(c.phone))}` : contactHref,
     address: esc(c.address),
   });
 
@@ -662,7 +671,7 @@ ${bodyPages}
   <div class="wrap foot-in">
     <div>
       <p class="brand-foot">${esc(c.businessName)}</p>
-      <p>${esc(c.address)} · <a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a></p>
+      <p>${esc(c.address)} · ${hasPhone(c.phone) ? `<a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : esc(c.phone)}</p>
     </div>
     <p class="built">Site built with <strong>Forge Mode</strong></p>
   </div>

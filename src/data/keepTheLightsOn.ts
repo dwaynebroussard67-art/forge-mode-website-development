@@ -38,8 +38,10 @@ export const CAMPAIGN = {
  * "https://gofund.me/…", so `FUNDRAISER.url === ""` (IS_PREVIEW below) fails
  * to type-check and the unconnected-state guard silently becomes dead code. */
 export const FUNDRAISER: { readonly url: string; readonly platform: string } = {
-  /** GoFundMe campaign link for Keep the Lights On. */
-  url: "https://gofund.me/05b9e2c41",
+  /** GoFundMe campaign link for Keep the Lights On. Unlinked on purpose
+   *  until the launch gates in docs/KEEP_THE_LIGHTS_ON.md are closed
+   *  (red-team RT-06). Restore https://gofund.me/05b9e2c41 only then. */
+  url: "",
   platform: "GoFundMe",
 };
 

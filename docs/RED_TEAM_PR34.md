@@ -11,9 +11,10 @@
 
 - PR #34 is not safe as merged. Two of its headline fixes do not work: the chunk-retry guard reloads on every load, and the Quick Start hand-off drops the customer's brief from the generated preview. Its own smoke run was red (three new failures) and its "placeholder purge" claim was false.
 - The stated fixes for the white screen and the Quick Start hand-off now work (section 3). The reload loop and hand-off are fixed; the reproductions are in `scripts/redteam/`.
-- The largest open risk is customer-facing: every generated site, in all 132 templates, ships an invented street address ("123 Main Street, Your Town, LA 70510"), an invented email (`hello@<name>.com`), and invented business hours. Several templates also carry credential claims ("Licensed, insured", "Background-checked, CPR-certified"). This needs a policy decision (section 5, decision 2).
-- Keep the Lights On is in a contradictory state: the page links a live GoFundMe campaign while the README says "not launched", the launch gates are open, and the code comment says the URL is empty on purpose. This is an owner decision (section 5, decision 1).
+- The largest customer-facing risk is partly fixed. Every generated site used to ship an invented street address, email, phone, and business hours. Those are now visible bracketed placeholders (RT-04). Template copy still carries credential claims ("Licensed, insured", "Background-checked, CPR-certified") and one childcare FAQ with fixed hours. Keeping, removing, or labeling that copy is an owner decision (section 5, decision 2).
+- Keep the Lights On is unlinked on this branch (RT-06). The page had linked a live GoFundMe campaign while the README said "not launched" and three launch gates were open. The link comes back only when the gates close (section 5, decision 1).
 - I also found a rate-limit bypass (client-controlled `X-Forwarded-For`). It is fixed with a regression test. It needs a check on the live Render service.
+- Visitor inquiries from generated sites still go to Forge Mode's sales table, and the visitor sees "Message sent" (RT-07). The owner's answer for where inquiries go is ambiguous, so it needs a one-line clarification and a mail service before it can be built (section 5, decision 3).
 
 ## 2. Verification ledger (HEAD `35f9782` → this branch)
 
@@ -21,7 +22,7 @@
 |---|---|---|---|
 | `npm run build` | PASS | PASS | |
 | `npx tsc --noEmit` | FAIL, 1 error (TS2367, `keepTheLightsOn.ts:150`) | PASS | RT-19 |
-| `npm run smoke` | 119 passed / 9 failed | 127 passed / 5 failed | Base `df3d679`: 126 / 6. Remaining 5 failures are all Keep the Lights On assertions, which encode the "unconnected" state (RT-06). |
+| `npm run smoke` (with `npm start` running) | 119 passed / 9 failed | 132 passed / 0 failed | Base `df3d679`: 126 / 6. This branch went 127 / 5 → 132 / 0 when Keep the Lights On was unlinked (RT-06). The API-health check needs `npm start`. |
 | `npm run journey` | Crashes at step 4 (harness labels no longer match) | Exit 0, `0 blocker · 0 high · 1 medium` | Remaining medium is a stale check (RT-25). Writes `docs/CUSTOMER_JOURNEY_FINDINGS.json`. |
 | `audit:variety --strict` | PASS | PASS | |
 | `audit:industries --strict` | PASS | PASS | 29/29 |
@@ -32,6 +33,8 @@
 | `stripe:check`, `test:stripe-e2e` | not run | not run | Need Stripe keys. Live checkout is unverified. |
 | Reload-loop reproduction (`scripts/redteam/reload-loop.mjs`) | 6 reloads over 6 loads | 1 reload over 2 loads | Loop bounded (RT-01). |
 | Quick Start hand-off (`scripts/redteam/quickstart-handoff.mjs`) | 8 pass / 2 fail | 10 pass / 0 fail | Preview now shows the typed name and phone (RT-02). |
+
+Re-run after the RT-04 and RT-06 changes: build, tsc, smoke, the journey, and every audit and API check in the table exit 0. The invented-facts probe now shows placeholders and no dead `tel:` or `mailto:` links (section 3).
 
 Environment limits: there is no browser in the sandbox. RT-01 and RT-02 were reproduced in jsdom against the real production bundle, not in a real browser. Outbound access to gofund.me is blocked, so the campaign's live status is unverified.
 
@@ -49,6 +52,8 @@ Environment limits: there is no browser in the sandbox. RT-01 and RT-02 were rep
 | RT-17 | Smoke expectations updated to PR #34's intended replacements: home CTA is Fast start (`/quickstart`) and the nav link is "Fast start". Journey harness selectors updated to the renamed labels. | `scripts/smoke.mjs`, `scripts/customer-journey.mjs` |
 | RT-18 | `/pay` and `/playbook` restored to the nav. PR #34 removed them without listing it. A code comment says to remove them if the removal was intended. | `src/components/Nav.tsx` |
 | RT-19 | `FUNDRAISER` typed as `{ url: string; platform: string }` instead of `as const`. Value unchanged. `tsc` passes. | `src/data/keepTheLightsOn.ts` |
+| RT-04 (contact facts) | The address, phone, and hours fallbacks are now bracketed placeholders: `[Add your street address]`, `[Add your phone]`, and a `[Add your business hours]` row. The email is empty, so its line is hidden. The title and kicker show `[Add your city]`. A placeholder never becomes a `tel:` or `mailto:` link; the nav and hero fall back to the contact section. The manual form starts with blank hours rows, and the contact form skips its mailto fallback when there is no recipient. Template copy is unchanged (open, section 5). | `src/lib/contentEngine.ts`, `src/lib/renderSite.ts`, `src/lib/types.ts` |
+| RT-06 | `FUNDRAISER.url` is empty again, so the page, the Sponsors page, and the sponsor letter show the unconnected state. The URL is kept in a comment for restoring. The KTLO status line now says "Not launched". Smoke: 127 / 5 → 132 / 0. | `src/data/keepTheLightsOn.ts`, `docs/KEEP_THE_LIGHTS_ON.md` |
 | RT-21 | `lazyPrefetch` no longer exported (Fast Refresh warning). | `src/App.tsx` |
 | — | Journey findings file regenerated by the journey run (0 blocker, 0 high, 1 medium). | `docs/CUSTOMER_JOURNEY_FINDINGS.json` |
 
@@ -56,7 +61,7 @@ Reproduction tooling is committed under `scripts/redteam/` (jsdom is already a d
 
 - `node scripts/redteam/reload-loop.mjs`
 - `node scripts/redteam/quickstart-handoff.mjs`
-- `ONLY=barber,auto-repair,trades PAGES=10 CITIES="," node scripts/redteam/quickstart-invented-facts.mjs`
+- `ONLY=barber,auto-repair,trades PAGES=10 CITIES="," node scripts/redteam/quickstart-invented-facts.mjs` (set `PHONE=` empty to test the no-phone case)
 
 For the pre-PR state, export the base and point the probes at it: `git archive 35f9782 | tar -x -C /tmp/base && ln -s "$PWD/node_modules" /tmp/base/node_modules && PROBE_ROOT=/tmp/base node scripts/redteam/reload-loop.mjs`. Replace `35f9782` with `df3d679` for the pre-#34 tree.
 
@@ -71,9 +76,9 @@ Status: **FIXED** = changed on this branch and verified. **OPEN-DECISION** = nee
 | RT-01 | HIGH | Chunk-retry guard reloads on every load when a chunk is persistently missing. PR body claims "so we never reload twice". | FIXED (jsdom) |
 | RT-02 | HIGH | Quick Start hand-off ignores the customer's brief. The auto-generated preview shows a default business name and drops the typed phone. | FIXED (jsdom) |
 | RT-03 | HIGH | Rate limiter (and the job-application IP stamp) trusts the leftmost, client-supplied `X-Forwarded-For` entry. | FIXED (test); live Render check needed |
-| RT-04 | HIGH | Invented business facts on every generated site: street, town, email, hours, and credential claims. | OPEN-DECISION |
+| RT-04 | HIGH | Invented business facts on every generated site: street, town, email, hours, and credential claims. | PARTLY FIXED. Contact facts are placeholders. Credential claims and FAQ hours are OPEN-DECISION |
 | RT-05 | HIGH | Fabricated named reviews shown by default in templates whose layout includes a reviews section. | FIXED |
-| RT-06 | HIGH | Keep the Lights On links a live GoFundMe campaign, contradicting the README and the open launch gates. | OPEN-DECISION |
+| RT-06 | HIGH | Keep the Lights On links a live GoFundMe campaign, contradicting the README and the open launch gates. | FIXED. Unlinked until the gates close |
 | RT-07 | HIGH | Inquiries from generated sites go to Forge Mode's sales-lead table, not the business, while the visitor sees "Message sent". | OPEN-DECISION |
 | RT-08 | HIGH | Silent deletion at caps: orders over 1,000 (oldest deleted), leads over 500, applications over 2,000. | OPEN-DECISION (latent) |
 | RT-09 | MED | Feature Closet selections change the order and the price, not the generated site. Some "ready" labels promise output that does not exist. | OPEN-NOT-BUILT |
@@ -103,21 +108,22 @@ Status: **FIXED** = changed on this branch and verified. **OPEN-DECISION** = nee
 
 **RT-03 Spoofable rate limit (HIGH, fixed).** With `FM_TRUST_PROXY=true`, the limiter keyed on `split(",")[0]`, the leftmost entry. Behind a proxy that appends (the usual behavior), that entry is client-controlled. Each request could rotate it and get a fresh bucket, which defeats login brute-force protection (10 attempts per 15 minutes) and the other limits. Before: attempt 11 from the same appended address returned 200. After: 429. The job-application IP stamp used the same value and is also fixed. Assumption to verify on Render: one proxy hop that appends. If Render adds a second hop, the rightmost entry will be that hop, and the hop count should be set explicitly instead.
 
-**RT-04 Invented business facts (HIGH, OPEN-DECISION).** Probe over all 132 templates using the Quick Start hand-off with a blank city: every generated site contains "123 Main Street", "Your Town", a `hello@` email, and the fixed hours Monday–Friday 8:00 AM–6:00 PM, Saturday 8:00 AM–2:00 PM, Sunday closed. Sources: `src/lib/contentEngine.ts` around lines 802–856 (address, email, hours fallbacks), and template FAQ copy with specific hours (around line 693). Credential claims in template copy: "Licensed, insured, and proud of it" (line ~141), "Fully — and we'll hand you the paperwork" (line ~151), "Licensed Contractor" (line ~164), "Background-checked" (lines ~669, ~694, "CPR-certified" at ~694). The repo already has the right pattern: `server/specSite.mjs` shows "Business hours have not been supplied or approved", and `scripts/render-security.mjs` asserts that prospect pages do not invent hours or testimonials. The customer lane does not follow that rule. The title tag also carries the fallback address ("… — Barbershop in Your Town, LA 70510"). Reproduce: `ONLY=barber PAGES=3 CITIES="," node scripts/redteam/quickstart-invented-facts.mjs`.
+**RT-04 Invented business facts (HIGH, PARTLY FIXED).** Probe over all 132 templates using the Quick Start hand-off with a blank city: every generated site contained "123 Main Street", "Your Town", a `hello@` email, and the fixed hours Monday–Friday 8:00 AM–6:00 PM, Saturday 8:00 AM–2:00 PM, Sunday closed. The title tag also carried the fallback address. The fallbacks were in `src/lib/contentEngine.ts` (address, phone, email, and hours, in both the manual and brief paths) and in the blank manual form's hours defaults (`src/lib/types.ts`). **Fixed on this branch:** those are now `[Add your street address]`, `[Add your phone]`, and `[Add your business hours]`, with the email empty and its line hidden. Placeholders never become `tel:` or `mailto:` links, and the title shows `[Add your city]`. The owner's answer covered the address, email, and hours. The phone was not named, but it is the same kind of invented fact (a 555 number), so it is treated the same way. Reverse that if you disagree. **Still open (owner decision):** template copy states credential claims ("Licensed, insured, and proud of it" at `contentEngine.ts` ~141; "Fully — and we'll hand you the paperwork" ~151; "Licensed Contractor" ~164; "Background-checked" and "CPR-certified" at ~669 and ~694) and a childcare FAQ with fixed hours ("6:30 AM to 5:30 PM", ~693). That copy is shared by all 132 templates, so the choice of placeholder, removal, or labeled sample copy is yours. The repo already has the right pattern: `server/specSite.mjs` says "Business hours have not been supplied or approved", and `scripts/render-security.mjs` asserts that prospect pages do not invent hours or testimonials. Reproduce: `ONLY=barber,auto-repair,trades PAGES=10 CITIES="," node scripts/redteam/quickstart-invented-facts.mjs`. Result on this branch: street, "Your Town", `hello@`, and invented hours are absent; placeholders are present; there are no dead `tel:` or `mailto:` links. Still present: "Licensed, insured" (trades). Named reviewers are absent (RT-05).
 
 **RT-05 Fabricated reviews (HIGH, fixed).** Three named reviewers with 5-star ratings ("D. Broussard", "K. Landry", "M. Thibodeaux") were the default testimonials in both template sets and the normalizer fallback. 67 of 132 templates include a reviews section in their layout. The section appears when the page plan includes it (confirmed at 10 pages for barber, auto-repair, and trades). Before: two named hits per site. After: zero named reviewers, three bracketed placeholders per site.
 
-**RT-06 Keep the Lights On status (HIGH, OPEN-DECISION).** The evidence contradicts itself:
-- `src/data/keepTheLightsOn.ts` line 12: "`FUNDRAISER.url` is empty on purpose: while it is empty the …". Line 42 sets the URL to `https://gofund.me/05b9e2c41`. Line 153 derives `IS_PREVIEW` from it, so the unconnected state is off at runtime.
+**RT-06 Keep the Lights On status (HIGH, FIXED).** The evidence contradicted itself:
+- `src/data/keepTheLightsOn.ts` line 12 says "`FUNDRAISER.url` is empty on purpose", and `IS_PREVIEW` is derived from the URL. But the URL (line ~42) was set to `https://gofund.me/05b9e2c41`, so the unconnected state was off at runtime.
 - `README.md` line 56: "not launched, no fundraiser connected".
-- `docs/KEEP_THE_LIGHTS_ON.md` line 7: "Written, built, and launched with live GoFundMe link. Awaiting three videos." The same document's checklist still lists three open gates: record the three videos and fill `VOICES[].src` (empty); confirm the organizer credit and whether the campaign is held under a personal GoFundMe; decide the closing line.
+- `docs/KEEP_THE_LIGHTS_ON.md` line 7 said "launched with live GoFundMe link". Its checklist still listed open gates: record the three videos and fill `VOICES[].src` (empty); confirm the organizer credit and whether the campaign is held under a personal GoFundMe; decide the closing line.
 - The page and Sponsors copy say donations are "held by GoFundMe" and that Forge Mode "does not receive any portion". That is unverified if the campaign is personal.
-- The five remaining smoke failures assert the unconnected state, so they fail under the live link.
-- PR #33 (merged about 16:00Z) is the change that added the live link.
-- I could not reach gofund.me from the sandbox, so the campaign's current state is unknown.
+- The five smoke failures asserted the unconnected state, so they failed under the live link.
+- PR #33 ("Add GoFundMe campaign link…", merged 16:01:29Z) is the change that added the link.
+
+**Fixed on this branch:** `FUNDRAISER.url` is empty again. The donate button, the Sponsors page, and the sponsor letter all follow it. The status line now says "Not launched", and the URL is kept in a comment for restoring. Smoke goes from 127 / 5 to 132 / 0. The campaign's live state is still unknown, because gofund.me is not reachable from the sandbox.
 
 **RT-07 Lead destination (HIGH, OPEN-DECISION).** The generated-site contact form posts to `/api/leads/submit` (`src/lib/renderSite.ts` line 499). That is the only caller of that endpoint. The server stores the message as a sales-pipeline record (`stage: "researched"`, `owner: "website"`, `server/index.mjs` lines ~1831–1832). The business never receives the message, yet the visitor sees "Message sent". The Contact page (Forge Mode's own) is mailto-only.
-I tried rerouting the form to `mailto:` and reverted it. The fallback email is the invented `hello@<name>.com`, so visitor messages could be sent to a domain that belongs to someone else. Fixing this needs the decisions in section 5 first.
+I tried rerouting the form to `mailto:` and reverted it, because the fallback email was the invented `hello@<name>.com`, and visitor messages could have gone to a domain that belongs to someone else. That fallback is now empty (RT-04), so a `mailto:` reroute would have no recipient. The owner's answer, "forgemodeincorporated@gmail.com", does not say whether it is the inbox for every inquiry or only a fallback. A one-line clarification is pending. Either reading needs a server mail transport, which does not exist yet.
 
 **RT-08 Silent record deletion (HIGH, OPEN-DECISION, latent).** `server/index.mjs` line ~1861: `if (orders.length > 1000) orders.splice(1000)`. New records are unshifted to the front, so the oldest order records are deleted. The same pattern applies to leads (line ~1836, cap 500) and applications (line ~1405, cap 2000). Consequence for money: once an order is deleted, the Stripe webhook cannot match a later successful payment to it, so the customer's payment stays unmatched. The sandbox has zero rows, so this is latent. The fix needs a retention decision (archive rather than delete).
 
@@ -161,9 +167,9 @@ I tried rerouting the form to `mailto:` and reverted it. The fallback email is t
 
 ## 5. Decisions for the owner (not changed here)
 
-1. **Keep the Lights On link.** Recommended: unset `FUNDRAISER.url` until the three gates close. The page then shows the unconnected state, which matches the README, and the smoke suite passes. Alternative: keep the link live and update the README, the KTLO doc, and the smoke assertions to "launched". Either way, confirm the campaign is not personal, or update the copy that says Forge Mode receives no portion.
-2. **Missing business facts.** Recommended: visible placeholders for the address, hours, and email (like `specSite.mjs`), hide the email link until it is set, and remove the credential claims unless the customer confirms them. The current fact-check gate is a single checkbox.
-3. **Where inquiries go.** Recommended: the business's own email, which requires a real email from the customer at build time and a server mail transport (neither exists yet). Until then, the form should say that the message is stored by Forge Mode, not "Message sent".
+1. **Keep the Lights On link.** *Answered: unlink until the three gates close. Done on this branch (RT-06).* Still open: confirm the campaign is not personal, or update the copy that says Forge Mode receives no portion.
+2. **Missing business facts.** *Answered: visible placeholders, and hide the email link until one is set. Done for address, phone, email, and hours (RT-04).* Still open: the template credential claims ("Licensed, insured", "Background-checked, CPR-certified") and the childcare FAQ's fixed hours. Choose one: placeholder them, remove them, or keep them as labeled sample copy.
+3. **Where inquiries go.** *Answer received but ambiguous: "forgemodeincorporated@gmail.com". Not implemented yet, pending a one-line clarification.* Until a choice is made, the form still stores the message in Forge Mode's lead table and shows "Message sent". Either reading needs a server mail transport, which does not exist yet.
 4. **Feature Closet.** Recommended: relabel "ready" items to match what the renderer does, or implement the add-ons before selling them. Stop showing selections as "equipped" for features the site does not contain.
 5. **AI helper.** Recommended: remove the toggle and the AI copy until a model is wired. No behavior changes.
 6. **Retention.** Recommended: never delete order records. Archive them, and decide retention for leads and applications.
@@ -201,6 +207,8 @@ I tried rerouting the form to `mailto:` and reverted it. The fallback email is t
 
 ### C. Keep the Lights On launch gates (`docs/KEEP_THE_LIGHTS_ON.md`)
 
+The link is unset on this branch until these close (RT-06).
+
 - Record the three videos and fill `VOICES[].src` (currently empty). Not built.
 - Confirm the organizer credit and whether the campaign is held under a personal GoFundMe. Open.
 - Decide the closing line. Open.
@@ -230,7 +238,7 @@ I tried rerouting the form to `mailto:` and reverted it. The fallback email is t
 | "Accessible at /quickstart, /fast, and /build" | Routes present in `App.tsx` (lines 330–332); smoke exercises `/quickstart` | True |
 | "Tap 2: only business name + phone required" | `ready` requires name and phone | True |
 | "Nav links re-ordered to surface Fast Start above the fold" | Verified in the nav | True |
-| Generated sites are "neutral" and free of placeholder copy | Invented address, email, hours, and credential claims ship on all templates (RT-04) | False; open |
+| Generated sites are "neutral" and free of placeholder copy | Invented address, email, phone, and hours shipped on all templates (RT-04). Now placeholders. Template credential claims and FAQ hours still ship. | False as merged. Contact facts fixed here; template copy still open |
 
 ## 8. Coordination and unconfirmed references
 
@@ -249,19 +257,24 @@ I tried rerouting the form to `mailto:` and reverted it. The fallback email is t
 - Production data volumes are unknown. The sandbox's order and lead stores are empty (RT-08 is latent).
 - Sandbox ran Node 22. `.nvmrc` pins Node 20.
 
+- Sites, saved drafts, and orders created before this change still contain the old invented facts. Those need to be found and corrected by hand. This branch only changes what is generated from now on.
+
 ## 10. Files changed on this branch
 
 - `src/App.tsx`: retry-flag policy (RT-01), `lazyPrefetch` not exported (RT-21), rejection-handler fix.
 - `src/pages/Builder.tsx`: `generate()` takes the hand-off brief and page count (RT-02); manual address placeholder (RT-15).
 - `src/pages/QuickStart.tsx`: three steps (RT-14); blank default city (RT-16).
-- `src/lib/contentEngine.ts`: bracketed placeholder reviews replace named fakes (RT-05).
+- `src/lib/contentEngine.ts`: bracketed placeholder reviews replace named fakes (RT-05). Address, phone, and hours fallbacks are placeholders, and the email is empty (RT-04).
 - `src/components/Nav.tsx`: `/pay` and `/playbook` restored (RT-18).
 - `src/pages/Contact.tsx`, `src/pages/Admin.tsx`: placeholder copy (RT-15).
-- `src/data/keepTheLightsOn.ts`: `FUNDRAISER` typed as strings (RT-19). Value and behavior unchanged.
+- `src/data/keepTheLightsOn.ts`: `FUNDRAISER` typed as strings (RT-19). URL unset until the gates close (RT-06).
+- `src/lib/renderSite.ts`: placeholders never become `tel:` or `mailto:` links; the email line is hidden while empty; title and kicker show `[Add your city]`; nav and hero fall back to the contact anchor; the contact form skips its mailto fallback when there is no recipient (RT-04).
+- `src/lib/types.ts`: blank manual-form hours rows instead of sample hours (RT-04).
+- `docs/KEEP_THE_LIGHTS_ON.md`: status line says not launched and names the unset link (RT-06).
 - `server/index.mjs`: rightmost forwarded address for rate limits and application IP stamps (RT-03).
 - `scripts/smoke.mjs`: updated the three PR #34 expectations (RT-17). KTLO assertions unchanged.
 - `scripts/customer-journey.mjs`: renamed labels (RT-17).
 - `scripts/api-proxy-ip.mjs` (new), `package.json` (`test:api-proxy`): regression test for RT-03.
-- `scripts/redteam/` (new): reproduction probes for RT-01, RT-02, RT-04, RT-05. Plus `template-ids.txt` (132 IDs).
+- `scripts/redteam/` (new): reproduction probes for RT-01, RT-02, RT-04, RT-05. Plus `template-ids.txt` (132 IDs). The invented-facts probe checks the placeholders and for dead links, and takes `PHONE=`.
 - `docs/CUSTOMER_JOURNEY_FINDINGS.json`: regenerated by the journey run.
 - `docs/RED_TEAM_PR34.md` (this file).
