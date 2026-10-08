@@ -1,7 +1,7 @@
 import { ArrowRight, BadgeCheck, CreditCard, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
-import { SITE, STRIPE_PAY_LINK } from "../config/site";
+import { SITE, MANUAL_PAY, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
 
 const steps = [
   {
@@ -95,10 +95,44 @@ export default function Pay() {
         </div>
       </Reveal>
 
+      {(MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) && (
+        <Reveal className="mt-8">
+          <div className="rounded-[18px] border border-line bg-white px-7 py-8">
+            <p className="mlabel ember">No card? No problem</p>
+            <h2 className="font-display mt-3 text-2xl font-extrabold tracking-tight md:text-3xl">
+              Pay straight from your phone.
+            </h2>
+            <p className="mt-2 max-w-xl text-sm text-muted">
+              Send your exact Builder total with your name in the note, then text the screenshot
+              to {SITE.phone}. We confirm and lock in your scope the moment it lands.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              {MANUAL_PAY.cashapp && (
+                <a href={cashAppUrl(MANUAL_PAY.cashapp)} target="_blank" rel="noreferrer" className="btn-ember">
+                  <CreditCard size={16} /> Cash App {MANUAL_PAY.cashapp}
+                </a>
+              )}
+              {MANUAL_PAY.paypal && (
+                <a href={MANUAL_PAY.paypal} target="_blank" rel="noreferrer" className="btn-ghost">
+                  PayPal — send your total <ArrowRight size={16} />
+                </a>
+              )}
+            </div>
+            {MANUAL_PAY.zelle && (
+              <p className="mt-4 rounded-xl bg-paper-2 px-5 py-4 text-sm">
+                <strong>Zelle:</strong> send your total to <strong>{MANUAL_PAY.zelle}</strong> from
+                your bank app, name in the memo.
+              </p>
+            )}
+          </div>
+        </Reveal>
+      )}
+
       <Reveal className="mt-8">
         <p className="text-center text-xs leading-relaxed text-muted">
-          Payments are processed by Stripe. Work starts only after scope, payment, and timing are
-          confirmed together. Questions? Call or text {SITE.phone}.
+          Online card payments, when available, are processed by Stripe; manual payments are confirmed
+          after funds arrive. Work starts only after scope, payment, and timing are confirmed together.
+          Questions? Call or text {SITE.phone}.
         </p>
       </Reveal>
     </div>
