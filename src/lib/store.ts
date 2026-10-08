@@ -128,16 +128,23 @@ export async function listOrders(): Promise<OrderRecord[]> {
 /** Owner-only: record that money actually landed for an order the webhook
  *  did not see (payment-link fallback, phone payment, cash). The owner
  *  checks the Stripe Dashboard first — this only writes it on the books. */
-export async function markOrderPaid(id: string): Promise<{ ok: boolean; error?: string }> {
+export async function markOrderPaid(
+  id: string,
+  amountReceived: number,
+  reference: string,
+): Promise<{ ok: boolean; error?: string }> {
   if (await serverUp()) {
     const r = await api<{ ok: boolean; already?: boolean; error?: string }>(apiUrl("/api/orders/mark-paid"), {
       method: "POST",
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id, amountReceived, reference }),
     });
     if (!r) return { ok: false, error: "Couldn't reach the order desk. Try again." };
     if (!r.ok) {
       if (r.error === "owner-only") return { ok: false, error: "Only the owner can mark orders paid." };
       if (r.error === "not-found") return { ok: false, error: "That order isn't on the desk anymore." };
+      if (r.error === "amount-mismatch") return { ok: false, error: "The amount doesn't match the order total. Nothing was recorded." };
+      if (r.error === "reference-required") return { ok: false, error: "Enter the payment reference (for example the Cash App payment ID)." };
+      if (r.error === "reference-already-used") return { ok: false, error: "That payment reference already settled another order. Nothing was recorded." };
       return { ok: false, error: "The order desk didn't accept that. Try again." };
     }
     return { ok: true };
