@@ -338,6 +338,38 @@ export default function Builder() {
     /* a quiz answer set is a brief: generate the site on arrival instead
        of asking the customer to press the same button twice */
     if (params.get("sample") || (fromQuiz && intake?.name)) void generate();
+
+    /* Quick Start lane: /builder?quickstart=1&name=…&phone=… carries the
+       answers from the four-tap flow straight into the studio so the
+       visitor lands on a generated preview, not a blank form. */
+    if (params.get("quickstart") === "1") {
+      const qsName = params.get("name") || "";
+      const qsPhone = params.get("phone") || "";
+      const qsCity = params.get("city") || "";
+      const qsTagline = params.get("tagline") || "";
+      const qsAbout = params.get("about") || "";
+      const qsVibe = params.get("vibe") || "";
+      const qsPages = Number(params.get("pages") || "3");
+      const patch: Partial<Brief> = {};
+      if (qsName) patch.businessName = qsName;
+      if (qsPhone) patch.phone = qsPhone;
+      if (qsTagline) patch.words = qsTagline;
+      if (qsAbout || qsCity) patch.notes = [qsAbout, qsCity ? `Serving ${qsCity}.` : ""].filter(Boolean).join(" ");
+      if (qsVibe) {
+        const vibeMap: Record<string, string> = {
+          sharp: "Sharp, classic, no-nonsense",
+          friendly: "Friendly, warm, family-run",
+          bold: "Bold, modern, high-energy",
+          moody: "Moody, private, appointment-only",
+        };
+        patch.vibe = vibeMap[qsVibe] || qsVibe;
+      }
+      if (Object.keys(patch).length) setBrief((b) => ({ ...b, ...patch }));
+      if (qsPages && Number.isFinite(qsPages)) setPages(Math.min(10, Math.max(1, Math.round(qsPages))));
+      // Fire generate on the next tick so state above has settled.
+      window.setTimeout(() => void generate(), 60);
+    }
+
     const checkout = params.get("checkout");
     if (checkout) {
       setCheckoutOpen(true);
@@ -812,11 +844,11 @@ export default function Builder() {
               <p className="mlabel">The brief — 60 seconds</p>
               {(
                 [
-                  ["businessName", "Business name", "Coco's Barbershop"],
-                  ["address", "Physical address", "410 N State St, Abbeville, LA"],
-                  ["phone", "Phone", "(337) 555-0142"],
-                  ["email", "Email (optional)", "coco@shop.com"],
-                  ["vibe", "The vibe you're going for", "Sharp, classic, no-nonsense"],
+                  ["businessName", "Business name", "Your business name"],
+                  ["address", "Address", "Street, City, State ZIP"],
+                  ["phone", "Phone", "(xxx) xxx-xxxx"],
+                  ["email", "Email (optional)", "you@example.com"],
+                  ["vibe", "The feel you want", "Warm, sharp, modern, family-run…"],
                 ] as const
               ).map(([key, label, ph]) => (
                 <label key={key} className="block">
@@ -825,12 +857,12 @@ export default function Builder() {
                 </label>
               ))}
               <label className="block">
-                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your own words / slogans</span>
-                <textarea className="fm-input" rows={2} placeholder={"“Walk in a stranger, walk out family.”"} value={brief.words} onChange={(e) => setBrief({ ...brief, words: e.target.value })} />
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your slogan or one-line promise</span>
+                <textarea className="fm-input" rows={2} placeholder={"“Done right, every time.”"} value={brief.words} onChange={(e) => setBrief({ ...brief, words: e.target.value })} />
               </label>
               <label className="block">
-                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Anything else prevalent</span>
-                <textarea className="fm-input" rows={2} placeholder="Twenty years in the same spot. Cash & card. Kids welcome." value={brief.notes} onChange={(e) => setBrief({ ...brief, notes: e.target.value })} />
+                <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">What should customers know?</span>
+                <textarea className="fm-input" rows={2} placeholder="Years in business, what you're known for, specialties." value={brief.notes} onChange={(e) => setBrief({ ...brief, notes: e.target.value })} />
               </label>
               <button type="submit" disabled={generating} className={cn("btn-ember w-full justify-center", generating && "opacity-70")}>
                 {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
@@ -1136,7 +1168,7 @@ export default function Builder() {
 
             <label className="mt-4 block">
               <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your name (for the order)</span>
-              <input className="fm-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Coco" autoComplete="name" />
+              <input className="fm-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Your first name" autoComplete="name" />
             </label>
             <label className="mt-3 block">
               <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Your email (receipt + private order lookup)</span>
@@ -1377,24 +1409,24 @@ function ManualForm({
       </div>
 
       <Field label="Business name">
-        <input className="fm-input" placeholder="Coco's Barbershop" value={manual.businessName} onChange={(e) => set({ businessName: e.target.value })} />
+        <input className="fm-input" placeholder="Your business name" value={manual.businessName} onChange={(e) => set({ businessName: e.target.value })} />
       </Field>
       <Field label="Headline — the big promise at the top">
-        <input className="fm-input" placeholder="Walk in a stranger. Walk out family." value={manual.tagline} onChange={(e) => set({ tagline: e.target.value })} />
+        <input className="fm-input" placeholder="Done right, every time." value={manual.tagline} onChange={(e) => set({ tagline: e.target.value })} />
       </Field>
       <Field label="Intro — one or two sentences under the headline">
-        <textarea className="fm-input" rows={2} placeholder="Clean fades, classic cuts and straight-razor shaves — done right, every time." value={manual.intro} onChange={(e) => set({ intro: e.target.value })} />
+        <textarea className="fm-input" rows={2} placeholder="A short sentence about what you do and why people come to you." value={manual.intro} onChange={(e) => set({ intro: e.target.value })} />
       </Field>
       <Field label="About — your story, in your words">
-        <textarea className="fm-input" rows={3} placeholder="Twenty years in the same spot. Family-run. Cash & card, kids welcome…" value={manual.about} onChange={(e) => set({ about: e.target.value })} />
+        <textarea className="fm-input" rows={3} placeholder="How long you've been around, what makes you different." value={manual.about} onChange={(e) => set({ about: e.target.value })} />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Phone">
-          <input className="fm-input" placeholder="(337) 555-0142" value={manual.phone} onChange={(e) => set({ phone: e.target.value })} />
+          <input className="fm-input" placeholder="(xxx) xxx-xxxx" value={manual.phone} onChange={(e) => set({ phone: e.target.value })} />
         </Field>
         <Field label="Email">
-          <input className="fm-input" placeholder="coco@shop.com" value={manual.email} onChange={(e) => set({ email: e.target.value })} />
+          <input className="fm-input" placeholder="you@example.com" value={manual.email} onChange={(e) => set({ email: e.target.value })} />
         </Field>
       </div>
       <Field label="Physical address">

@@ -9,11 +9,7 @@ import Contact from "./pages/Contact";
 import Home from "./pages/Home";
 import Headliners from "./pages/Headliners";
 import Playbook from "./pages/Playbook";
-
-const KeepTheLightsOn = lazy(() => import("./pages/KeepTheLightsOn"));
-const Sponsors = lazy(() => import("./pages/Sponsors"));
-const Outreach = lazy(() => import("./pages/Outreach"));
-const Gallery = lazy(() => import("./pages/Gallery"));
+import QuickStart from "./pages/QuickStart";
 import Portal from "./pages/Portal";
 import Pricing from "./pages/Pricing";
 import Pay from "./pages/Pay";
@@ -27,25 +23,224 @@ import AddTarget from "./pages/AddTarget";
 import BuildRequest from "./pages/BuildRequest";
 import Commissions from "./pages/Commissions";
 
-class RouteError extends Component<{ children: ReactNode }, { err: Error | null }> {
-  state: { err: Error | null } = { err: null };
+/* ── Resilient lazy loading ──────────────────────────────────────────
+ * When a new deploy ships, old chunk hashes disappear from the server.
+ * A click that lands on a lazy route whose chunk 404s throws a
+ * ChunkLoadError — React throws it up the tree and the page goes white
+ * until a full reload picks up the new index.html (which has the new
+ * hashes). That is exactly the "click → white → reload works" bug.
+ *
+ * Two layers of defense:
+ *   1. Each lazy() factory retries a failed dynamic import once after
+ *      a cache-busting reload of the module script, so transient
+ *      network blips don't kill the page.
+ *   2. A global unhandledrejection listener detects chunk-load errors
+ *      and performs one supervised hard reload, which brings in the
+ *      freshly-built index.html with current chunk URLs. If we already
+ *      reloaded once we stop looping and show the user a manual
+ *      recovery button instead.
+ */
+
+const CHUNK_RETRY_FLAG = "fm_chunk_reloaded";
+const didRetry = () => sessionStorage.getItem(CHUNK_RETRY_FLAG) === "1";
+const markRetried = () => sessionStorage.setItem(CHUNK_RETRY_FLAG, "1");
+const clearRetry = () => sessionStorage.removeItem(CHUNK_RETRY_FLAG);
+
+function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
+  factory: () => Promise<T>,
+): React.LazyExoticComponent<T["default"]> {
+  return lazy(() =>
+    factory().catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      const isChunkError =
+        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
+          message,
+        );
+      if (isChunkError && !didRetry()) {
+        markRetried();
+        // Cache-bust all module scripts by reloading once. The new HTML
+        // ships fresh chunk URLs so the next navigation works.
+        window.location.reload();
+        // Return a never-resolving promise so Suspense shows the fallback
+        // until the reload tears the page down.
+        return new Promise<T>(() => {});
+      }
+      throw err;
+    }),
+  );
+}
+
+/* Prefetch helpers — when the user hovers/touches a nav link to a lazy
+ * page, kick off its dynamic import so the chunk is already in the
+ * module cache by the time the click lands. This turns the lazy
+ * fallback from noticeable to invisible. */
+const prefetchKeepTheLightsOn = () => import("./pages/KeepTheLightsOn");
+const prefetchSponsors = () => import("./pages/Sponsors");
+const prefetchOutreach = () => import("./pages/Outreach");
+const prefetchGallery = () => import("./pages/Gallery");
+
+const KeepTheLightsOn = lazyWithRetry(prefetchKeepTheLightsOn);
+const Sponsors = lazyWithRetry(prefetchSponsors);
+const Outreach = lazyWithRetry(prefetchOutreach);
+const Gallery = lazyWithRetry(prefetchGallery);
+
+export const lazyPrefetch: Record<string, () => unknown> = {
+  "/keep-the-lights-on": prefetchKeepTheLightsOn,
+  "/sponsors": prefetchSponsors,
+  "/outreach": prefetchOutreach,
+  "/gallery": prefetchGallery,
+};
+
+function prefetchLazyRoute(path: string) {
+  const fn = lazyPrefetch[path];
+  if (fn) void fn();
+}
+
+/* Catch chunk errors that escape lazy() (e.g. the first retry already
+ * fired, or a non-lazy dynamic import fails). One supervised reload,
+ * then bail to the error UI if we still can't recover. Also warms
+ * the lazy-route chunks when the user hovers or touches a link
+ * pointing at them so clicks never wait on a network round trip. */
+function useChunkGuards() {
+  useEffect(() => {
+    function onRejection(event: PromiseRejectionEvent) {
+      const reason = event.reason;
+      const message = reason instanceof Error ? reason.message : String(reason ?? "");
+      const isChunkError =
+        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(
+          message,
+        );
+      if (!isChunkError) return;
+      if (didRetry()) {
+        clearRetry();
+        return;
+      }
+      event.preventDefault();
+      markRetried();
+      window.location.reload();
+    }
+    function onError(event: ErrorEvent) {
+      const message = event.message || "";
+      if (
+        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
+          message,
+        ) &&
+        !didRetry()
+      ) {
+        markRetried();
+        window.location.reload();
+      }
+    }
+    function prefetchFromTarget(target: EventTarget | null) {
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("http") || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
+      try {
+        const path = new URL(href, window.location.origin).pathname;
+        prefetchLazyRoute(path);
+      } catch {
+        /* ignore */
+      }
+    }
+    function onPointerOver(event: PointerEvent) {
+      prefetchFromTarget(event.target);
+    }
+    function onFocusIn(event: FocusEvent) {
+      prefetchFromTarget(event.target);
+    }
+    function onTouchStart(event: TouchEvent) {
+      prefetchFromTarget(event.target);
+    }
+    window.addEventListener("unhandledrejection", onRejection);
+    window.addEventListener("error", onError);
+    document.addEventListener("pointerover", onPointerOver);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
+    return () => {
+      window.removeEventListener("unhandledrejection", onRejection);
+      window.removeEventListener("error", onError);
+      document.removeEventListener("pointerover", onPointerOver);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("touchstart", onTouchStart);
+    };
+  }, []);
+}
+
+/* ── Error boundary ──────────────────────────────────────────────────
+ * The previous boundary only wrapped <Routes>. Any render error thrown
+ * from <Nav /> or <Footer /> (for example while reading the session
+ * role from localStorage on every route change) would unmount the
+ * whole React tree with nothing in its place — pure white.
+ *
+ * This boundary wraps the entire app shell, resets on route change,
+ * and offers Try again / Back home / Hard reload buttons.
+ */
+class AppErrorBoundary extends Component<
+  { children: ReactNode; pathname?: string },
+  { err: Error | null; info?: string }
+> {
+  state: { err: Error | null; info?: string } = { err: null };
+
   static getDerivedStateFromError(err: Error) {
     return { err };
   }
+
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
+    this.setState({ info: info.componentStack ?? undefined });
+    // eslint-disable-next-line no-console
+    console.error("App render error:", error, info);
+  }
+
+  componentDidUpdate(prevProps: { pathname?: string }) {
+    // Reset automatically when the user navigates to a new route so a
+    // broken page doesn't strand them forever.
+    if (this.state.err && prevProps.pathname !== this.props.pathname) {
+      this.setState({ err: null, info: undefined });
+    }
+  }
+
   render() {
     if (this.state.err) {
+      const msg = this.state.err.message || "Something broke while drawing this page.";
       return (
-        <div className="mx-auto max-w-lg px-5 py-32 text-center">
-          <p className="mlabel ember">Something snagged</p>
-          <h1 className="font-display mt-3 text-2xl font-extrabold">That page hit a snag.</h1>
-          <p className="mt-2 text-sm text-muted">{this.state.err.message}</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button type="button" className="btn-ember" onClick={() => this.setState({ err: null })}>
-              Try again
-            </button>
-            <Link to="/" className="btn-ghost" onClick={() => this.setState({ err: null })}>
-              Back home
-            </Link>
+        <div className="grid min-h-screen place-items-center bg-paper px-5 py-24 text-ink">
+          <div className="mx-auto max-w-lg text-center">
+            <p className="mlabel ember">Something snagged</p>
+            <h1 className="font-display mt-3 text-2xl font-extrabold">
+              That screen hit a snag.
+            </h1>
+            <p className="mt-2 text-sm text-muted">{msg}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                className="btn-ember"
+                onClick={() => {
+                  clearRetry();
+                  window.location.reload();
+                }}
+              >
+                Reload the page
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => this.setState({ err: null, info: undefined })}
+              >
+                Try again
+              </button>
+              <Link
+                to="/"
+                className="btn-ghost"
+                onClick={() => this.setState({ err: null, info: undefined })}
+              >
+                Back home
+              </Link>
+            </div>
+            <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-muted">
+              If this keeps happening, let us know at {SITE_LABEL.phone}.
+            </p>
           </div>
         </div>
       );
@@ -54,14 +249,38 @@ class RouteError extends Component<{ children: ReactNode }, { err: Error | null 
   }
 }
 
+/* The phone label is small; re-importing the whole config module from
+ * the boundary would be fine but duplicating here keeps the boundary
+ * leaf-level and import-free in case the config itself ever throws. */
+const SITE_LABEL = { phone: "(337) 523-0423" };
+
+/* ── Scroll to top on route change ────────────────────────────────── */
 function ScrollTop() {
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    // Successful navigation clears the chunk-retry flag so a future
+    // stale-chunk failure gets one more supervised reload.
+    clearRetry();
+  }, [pathname]);
   return null;
 }
 
-/* Unknown URLs say so — silently rendering the home page makes a broken link
- * look like a dead button instead of a missing page. */
+/* ── Lazy fallbacks ───────────────────────────────────────────────── */
+function LazyFallback({ label }: { label: string }) {
+  return (
+    <p
+      className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted"
+      role="status"
+      aria-live="polite"
+    >
+      Loading {label}…
+    </p>
+  );
+}
+
+/* Unknown URLs say so — silently rendering the home page makes a
+ * broken link look like a dead button instead of a missing page. */
 function NotFound() {
   const { pathname } = useLocation();
   return (
@@ -71,8 +290,8 @@ function NotFound() {
         That address isn’t part of the site.
       </h1>
       <p className="mt-3 text-sm text-muted">
-        We looked for <code className="font-mono text-ink">{pathname}</code> and it isn’t in the shop.
-        Here’s the way back in:
+        We looked for <code className="font-mono text-ink">{pathname}</code> and it isn’t in the
+        shop. Here’s the way back in:
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link to="/" className="btn-ember">
@@ -95,22 +314,21 @@ function NotFound() {
   );
 }
 
-function RouteErrorGate({ children }: { children: ReactNode }) {
+function Shell() {
+  useChunkGuards();
   const { pathname } = useLocation();
-  return <RouteError key={pathname}>{children}</RouteError>;
-}
 
-export default function App() {
   return (
-    <BrowserRouter>
-      <ScrollTop />
+    <AppErrorBoundary pathname={pathname}>
       <div className="flex min-h-screen flex-col bg-paper text-ink">
         <Nav />
         <main id="main" className="flex-1" role="main">
-          <RouteErrorGate>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/start" element={<Start />} />
+            <Route path="/quickstart" element={<QuickStart />} />
+            <Route path="/build" element={<QuickStart />} />
+            <Route path="/fast" element={<QuickStart />} />
             <Route path="/headliners" element={<Headliners />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/builder" element={<Builder />} />
@@ -125,7 +343,7 @@ export default function App() {
             <Route
               path="/keep-the-lights-on"
               element={
-                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading campaign preview…</p>}>
+                <Suspense fallback={<LazyFallback label="the campaign preview" />}>
                   <KeepTheLightsOn />
                 </Suspense>
               }
@@ -133,7 +351,7 @@ export default function App() {
             <Route
               path="/sponsors"
               element={
-                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading the letter…</p>}>
+                <Suspense fallback={<LazyFallback label="the letter" />}>
                   <Sponsors />
                 </Suspense>
               }
@@ -141,7 +359,7 @@ export default function App() {
             <Route
               path="/gallery"
               element={
-                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading the picture library…</p>}>
+                <Suspense fallback={<LazyFallback label="the picture library" />}>
                   <Gallery />
                 </Suspense>
               }
@@ -149,7 +367,7 @@ export default function App() {
             <Route
               path="/outreach"
               element={
-                <Suspense fallback={<p className="mx-auto max-w-lg px-5 py-32 text-center text-sm text-muted" role="status">Loading outreach…</p>}>
+                <Suspense fallback={<LazyFallback label="outreach" />}>
                   <Outreach />
                 </Suspense>
               }
@@ -167,10 +385,18 @@ export default function App() {
             <Route path="/onboard" element={<SalesIntake />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
-          </RouteErrorGate>
         </main>
         <Footer />
       </div>
+    </AppErrorBoundary>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ScrollTop />
+      <Shell />
     </BrowserRouter>
   );
 }
