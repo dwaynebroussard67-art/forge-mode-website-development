@@ -13,7 +13,11 @@ const links = [
   { to: "/gallery", label: "Gallery" },
   { to: "/sentinel", label: "Sentinel" },
   { to: "/pricing", label: "Pricing" },
+  // Pay and Playbook were dropped from the nav without being listed in PR #34.
+  // Restored; remove them here if that removal was intended.
+  { to: "/pay", label: "Pay" },
   { to: "/about", label: "About" },
+  { to: "/playbook", label: "Playbook" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and

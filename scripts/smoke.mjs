@@ -199,8 +199,9 @@ check(
 check("brand renders", text().includes("FORGE"));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
 const guidedPromptButton = byText("button", "Prefer a guided start?");
-const headlinerPrimary = byText("a", "Explore ready-to-personalize sites");
-check("home leads with ready-to-personalize sites", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/headliners");
+/* PR #34 made the Fast start lane the home CTA (was: Headliners). */
+const headlinerPrimary = byText("a", "Start your site");
+check("home leads with the Fast start CTA", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/quickstart");
 check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
 check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
 const headlinerPackages = [
@@ -396,7 +397,7 @@ await waitFor(".fm-card");
 process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
-  ["/start", "Guided start"],
+  ["/quickstart", "Fast start"],
   ["/headliners", "Headliners"],
   ["/templates", "Templates"],
   ["/sentinel", "Sentinel"],

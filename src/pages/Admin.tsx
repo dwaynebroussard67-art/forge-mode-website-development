@@ -466,7 +466,7 @@ export default function Admin() {
 
               <label className="mt-4 block">
                 <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Business</span>
-                <input className="fm-input" value={dBusiness} onChange={(e) => setDBusiness(e.target.value)} placeholder="Coco's Barbershop" />
+                <input className="fm-input" value={dBusiness} onChange={(e) => setDBusiness(e.target.value)} placeholder="Your business name" />
               </label>
               <label className="mt-3 block">
                 <span className="mb-1 block font-display text-[11px] font-bold uppercase tracking-wider text-muted">Lead code (optional)</span>

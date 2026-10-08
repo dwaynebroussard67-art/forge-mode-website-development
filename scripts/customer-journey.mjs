@@ -277,12 +277,12 @@ await settle(500);
   if (beforeInput > 12) note("builder", "MED", `${beforeInput} inputs on one screen`, "");
 
   await type(fieldByLabel("business name"), SHOP.businessName);
-  await type(fieldByLabel("physical address"), SHOP.address);
+  await type(fieldByLabel("address"), SHOP.address);
   await type(fieldByLabel("phone"), SHOP.phone);
   await type(fieldByLabel("email"), SHOP.email);
-  await type(fieldByLabel("vibe"), SHOP.vibe);
-  await type(fieldByLabel("your own words"), SHOP.words);
-  await type(fieldByLabel("anything else"), SHOP.notes);
+  await type(fieldByLabel("the feel"), SHOP.vibe);
+  await type(fieldByLabel("your slogan"), SHOP.words);
+  await type(fieldByLabel("what should customers know"), SHOP.notes);
 
   const forge = byText("button", "forge my site");
   process.stdout.write(`  clicking: "${(forge?.textContent || "").trim()}"\n`);

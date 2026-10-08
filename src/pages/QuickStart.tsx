@@ -2,8 +2,8 @@
  * Four taps to a paid draft site, optimized for phones:
  *   1. Pick a look (the most popular starting points, big thumbable cards)
  *   2. Add your details (5 fields, mobile-first, no jargon)
- *   3. Preview your site (auto-generated)
- *   4. Pay & we start
+ *   3. Preview your site (a quick mockup; Forge it builds the real one)
+ *   Forge it hands off to the full Builder, where checkout happens.
  *
  * The full template library and advanced studio are one tap away for
  * folks who want to browse everything. The AI helper is the same
@@ -36,7 +36,7 @@ const VIBE_OPTIONS = [
   { id: "moody", label: "Moody & private", hint: "Low-light, appointment-only" },
 ];
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3;
 
 export default function QuickStart() {
   const [step, setStep] = useState<Step>(1);
@@ -46,7 +46,9 @@ export default function QuickStart() {
   const [details, setDetails] = useState({
     businessName: "",
     phone: "",
-    city: SITE.city.split(",")[0] || "Abbeville",
+    /* Blank on purpose: a default town would be sent as a fact about every
+     * customer ("Serving Abbeville."). The placeholder shows the shop city. */
+    city: "",
     tagline: "",
     about: "",
   });
@@ -55,7 +57,7 @@ export default function QuickStart() {
   const theme = useMemo(() => templates.find((t) => t.id === pick) || templates[0], [pick]);
 
   function next() {
-    if (step < 4) setStep((s) => (s + 1) as Step);
+    if (step < 3) setStep((s) => (s + 1) as Step);
   }
   function back() {
     if (step > 1) setStep((s) => (s - 1) as Step);
@@ -82,7 +84,7 @@ export default function QuickStart() {
 
         {/* Stepper */}
         <div className="mb-6 flex items-center justify-between gap-2">
-          {(["Pick a look", "Your details", "Preview", "Check out"] as const).map((label, i) => {
+          {(["Pick a look", "Your details", "Preview"] as const).map((label, i) => {
             const n = (i + 1) as Step;
             const done = step > n;
             const active = step === n;
@@ -101,7 +103,7 @@ export default function QuickStart() {
                 <span className={cn("hidden font-display text-xs font-semibold sm:block", active ? "text-ink" : "text-muted")}>
                   {label}
                 </span>
-                {i < 3 && <div className={cn("h-px flex-1", done ? "bg-go" : "bg-line")} />}
+                {i < 2 && <div className={cn("h-px flex-1", done ? "bg-go" : "bg-line")} />}
               </div>
             );
           })}
@@ -371,22 +373,6 @@ export default function QuickStart() {
                 <Sparkles size={16} /> Forge it — ${priceFor(pages)}
               </Link>
             </div>
-          </div>
-        )}
-
-        {/* STEP 4 — done, next step */}
-        {step === 4 && (
-          <div className="space-y-4 text-center">
-            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-go/10 text-go">
-              <CheckCircle2 size={32} />
-            </div>
-            <h2 className="font-display text-2xl font-extrabold">You're all set.</h2>
-            <p className="text-sm text-muted">
-              After payment we'll call to confirm scope and start tonight. Questions? Call or text anytime.
-            </p>
-            <a href={SITE.phoneHref} className="btn-ember mx-auto justify-center">
-              <Phone size={16} /> {SITE.phone}
-            </a>
           </div>
         )}
 

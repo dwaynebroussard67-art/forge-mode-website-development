@@ -87,11 +87,11 @@ export default function Contact() {
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block font-display text-xs font-bold uppercase tracking-wider text-muted">Your name</span>
-              <input className="fm-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Coco" />
+              <input className="fm-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" />
             </label>
             <label className="block">
               <span className="mb-1.5 block font-display text-xs font-bold uppercase tracking-wider text-muted">Phone</span>
-              <input className="fm-input" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="(337) 555-0142" />
+              <input className="fm-input" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="(xxx) xxx-xxxx" />
             </label>
           </div>
           <label className="block">

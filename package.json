@@ -21,6 +21,7 @@
     "test:api-stripe-webhook": "node scripts/api-stripe-webhook.mjs",
     "test:api-production": "node scripts/api-production-guards.mjs",
     "test:api-host": "node scripts/api-host-security.mjs",
+    "test:api-proxy": "node scripts/api-proxy-ip.mjs",
     "account:owner": "node scripts/owner-account.mjs",
     "audit:stack": "node scripts/stack-audit.mjs",
     "audit:industries": "node scripts/audit-industries.mjs --strict",

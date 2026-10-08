@@ -34,11 +34,14 @@ export const CAMPAIGN = {
 
 /** The donation destination. `url` stays empty until the fundraiser is
  *  actually live — an empty string is a feature, not an oversight. */
-export const FUNDRAISER = {
+/* Typed as strings, not literals: with `as const` the url is the literal
+ * "https://gofund.me/…", so `FUNDRAISER.url === ""` (IS_PREVIEW below) fails
+ * to type-check and the unconnected-state guard silently becomes dead code. */
+export const FUNDRAISER: { readonly url: string; readonly platform: string } = {
   /** GoFundMe campaign link for Keep the Lights On. */
   url: "https://gofund.me/05b9e2c41",
   platform: "GoFundMe",
-} as const;
+};
 
 /** Filled in when the videos exist. `src` stays empty until then, and the
  *  page shows the slot's purpose instead of a broken player. */

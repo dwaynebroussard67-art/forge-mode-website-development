@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-10-03T11:12:24.434Z",
+  "generatedAt": "2026-10-08T20:10:14.688Z",
   "clicks": 9,
   "consoleErrors": [],
-  "findings": []
+  "findings": [
+    {
+      "step": "templates",
+      "severity": "MED",
+      "finding": "Only 0 of 20 industries have a filter chip",
+      "evidence": "missing: Barbershop, Restaurant & Diner, Salon & Beauty, Contractors & Trades, Auto Detail, Auto Repair, Meat Market & Butchery, Dental & Medical, Law Office, Gym & Fitness, Bakery & Café, Lawn & Landscaping, Church & Ministry, Boutique & Retail, Tattoo & Piercing, Pet Care & Grooming, Seafood & Cajun Kitchen, Bar & Grill, Cleaning Services, Childcare & Daycare"
+    }
+  ]
 }

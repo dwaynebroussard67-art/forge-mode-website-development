@@ -15,6 +15,18 @@ import { INDUSTRY_COPY_EXPANSION5 } from "../data/industryCopyExpansion5";
  * src/data/vibeCopy.ts) so expansion directions read like genuinely
  * different businesses rather than color swaps.                      */
 
+/* Stand-in review cards. They are not reviews, and they say so: no customer
+ * wrote them. The draft shows bracketed text until the owner replaces each
+ * with a real quote the business may publish. Same rule as the prospect pages
+ * in server/specSite.mjs (no invented testimonials). Previously these were
+ * three named "reviewers" with five-star ratings, shipped by default. */
+const placeholderReviews = () =>
+  [1, 2, 3].map((n) => ({
+    name: "[Customer name]",
+    text: `[Sample review ${n} of 3. Replace with a real quote from a customer you served.]`,
+    stars: 5,
+  }));
+
 /** Industry copy with the template's own vibe overrides merged in. */
 function copyFor(theme: Theme): IndustryCopy {
   const base = COPY[theme.industry] ?? GENERIC;
@@ -806,11 +818,7 @@ export function buildManualContent(theme: Theme, manual: ManualBrief): SiteConte
       caption,
       src: i % 2 === 0 ? theme.image : (theme.realImage ?? theme.image),
     })),
-    testimonials: [
-      { name: "D. Broussard", text: `Been coming to ${name} for years. They do what they say, when they say it. That's rare anymore.`, stars: 5 },
-      { name: "K. Landry", text: "Found them through a neighbor. Fair price, no games, and the result was better than I pictured.", stars: 5 },
-      { name: "M. Thibodeaux", text: "You can tell it's family-run. They treat you like you matter, because to them you do.", stars: 5 },
-    ],
+    testimonials: placeholderReviews(),
     faqs: copy.faqs,
     specials: copy.specials,
     team: copy.team,
@@ -852,11 +860,7 @@ export function generateContent(theme: Theme, brief: Brief): SiteContent {
       caption,
       src: i % 2 === 0 ? theme.image : (theme.realImage ?? theme.image),
     })),
-    testimonials: [
-      { name: "D. Broussard", text: `Been coming to ${name} for years. They do what they say, when they say it. That's rare anymore.`, stars: 5 },
-      { name: "K. Landry", text: "Found them through a neighbor. Fair price, no games, and the result was better than I pictured.", stars: 5 },
-      { name: "M. Thibodeaux", text: "You can tell it's family-run. They treat you like you matter, because to them you do.", stars: 5 },
-    ],
+    testimonials: placeholderReviews(),
     faqs: copy.faqs,
     specials: copy.specials,
     team: copy.team,
@@ -927,7 +931,7 @@ export function normalizeGeneratedContent(candidate: unknown, fallback: SiteCont
       const rawStars = Number(row.stars);
       return {
         name: text(row.name, fallback.testimonials[i]?.name || "Customer", 120),
-        text: text(row.text, fallback.testimonials[i]?.text || "A kind word from a customer.", 1000),
+        text: text(row.text, fallback.testimonials[i]?.text || placeholderReviews()[0].text, 1000),
         stars: Number.isFinite(rawStars) ? Math.max(1, Math.min(5, Math.round(rawStars))) : (fallback.testimonials[i]?.stars || 5),
       };
     }),
