@@ -4,7 +4,7 @@
 **Content source:** `src/data/keepTheLightsOn.ts`
 **Presented by:** Forge Mode Website Development Incorporated
 **Organized by:** Jodi Suire
-**Status:** Written and built. **Not launched.** Awaiting wording approval, the fundraiser link, and three videos.
+**Status:** Written, built, and launched with live GoFundMe link. Awaiting three videos.
 
 ---
 
