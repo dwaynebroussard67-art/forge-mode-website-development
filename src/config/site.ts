@@ -26,8 +26,31 @@ export const SITE = {
  *     exact total the Builder shows them ($149–$749+).
  *   • Collect email at checkout (Stripe default) so each payment can be
  *     matched to its customer by hand until the API is deployed.
- * Leave "" and the site hides every pay button and shows the phone number. */
+ * Leave "" and the Stripe button is hidden; if manual payment methods are
+ * also blank, the site shows the phone number instead. */
 export const STRIPE_PAY_LINK = "";
+
+/* ── Manual payments (public handles — NOT secrets) ───────────────────
+ * Cash App / Zelle / PayPal for taking money with zero infrastructure:
+ * no API, no webhook, no new services. These are the same handles a
+ * customer would see on an invoice, so they are safe to keep in the
+ * frontend code. The customer puts their name + total in the payment note,
+ * then texts the screenshot to SITE.phone; the owner confirms by hand.
+ * Leave a field "" and its button hides itself. */
+export const MANUAL_PAY = {
+  /** "$YourTag" → button opens https://cash.app/$YourTag */
+  cashapp: "$deadmanwalkin79",
+  /** phone or email enrolled with Zelle → shown as "Zelle us at ..." */
+  zelle: "",
+  /** full https://paypal.me/... link → button opens it */
+  paypal: "",
+};
+
+/** Turns "$YourTag" into the tappable https://cash.app/$YourTag link. */
+export function cashAppUrl(tag: string): string {
+  return `https://cash.app/$${tag.trim().replace(/^\$/, "")}`;
+}
+
 export const PAGE_PRICING: { pages: number; price: number }[] = Object.entries(pricing.pagePricing).map(([pages, price]) => ({
   pages: Number(pages),
   price,

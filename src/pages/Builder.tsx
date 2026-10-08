@@ -12,7 +12,7 @@ import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent, normalizeGeneratedContent } from "../lib/contentEngine";
 import { renderMulti, renderSite } from "../lib/renderSite";
 import { apiUrl, health, serverUp, validateCode } from "../lib/store";
-import { MEMBERSHIP, priceFor, SITE, STRIPE_PAY_LINK } from "../config/site";
+import { MEMBERSHIP, MANUAL_PAY, priceFor, SITE, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
 import { getTemplate, industryList, templates } from "../data/templates";
 import { loadIntake, resolveIntake } from "../lib/intake";
 import { blankManualBrief, type Brief, type FeaturePick, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
@@ -1064,14 +1064,14 @@ export default function Builder() {
                       Secure Stripe payment link
                     </span>
                   )}
-                  {stripeLive === false && !payLinkLive && !(apiDown && STRIPE_PAY_LINK) && (
+                  {stripeLive === false && !payLinkLive && !(apiDown && (STRIPE_PAY_LINK || MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal)) && (
                     <span className="rounded-full bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">
                       Online payment unavailable
                     </span>
                   )}
-                  {apiDown && STRIPE_PAY_LINK && (
+                  {apiDown && (STRIPE_PAY_LINK || MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) && (
                     <span className="rounded-full bg-go/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
-                      Secure Stripe payment
+                      {STRIPE_PAY_LINK ? "Secure Stripe payment" : "Pay from your phone"}
                     </span>
                   )}
                 </div>
@@ -1181,17 +1181,45 @@ export default function Builder() {
               {plan === "membership" && <p className="mt-2 text-right text-[10px] leading-relaxed text-muted">Then ${MEMBERSHIP.price}/mo recurring; selected feature add-ons are charged once. Contact {SITE.email} to request cancellation. Sentinel monitoring is not included.</p>}
             </div>
 
-            {apiDown && STRIPE_PAY_LINK ? (
+            {apiDown && (STRIPE_PAY_LINK || MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) ? (
               <div className="mt-5 rounded-xl border border-go/40 bg-go/5 p-5">
                 <p className="font-display text-sm font-bold">Pay ${amount} now — no account, no waiting</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Secure Stripe payment. Type <strong>${amount}</strong> on the Stripe page and use your
-                  real email{customerEmail.trim() ? ` (${customerEmail.trim()})` : ""} so we can match your
-                  payment instantly. We call or text to confirm scope and timing right after.
-                </p>
-                <a href={STRIPE_PAY_LINK} target="_blank" rel="noreferrer" className="btn-ember mt-4 w-full justify-center !py-3.5">
-                  <CreditCard size={16} /> Pay ${amount} securely
-                </a>
+                {STRIPE_PAY_LINK ? (
+                  <>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      Secure Stripe payment. Type <strong>${amount}</strong> on the Stripe page and use your
+                      real email{customerEmail.trim() ? ` (${customerEmail.trim()})` : ""} so we can match your
+                      payment instantly. We call or text to confirm scope and timing right after.
+                    </p>
+                    <a href={STRIPE_PAY_LINK} target="_blank" rel="noreferrer" className="btn-ember mt-4 w-full justify-center !py-3.5">
+                      <CreditCard size={16} /> Pay ${amount} securely
+                    </a>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Send <strong>${amount}</strong> with your name in the note, then text the screenshot
+                    to {SITE.phone} — we confirm scope and timing right after.
+                  </p>
+                )}
+                {(MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) && (
+                  <div className="mt-3 space-y-2 border-t border-go/30 pt-3">
+                    {MANUAL_PAY.cashapp && (
+                      <a href={cashAppUrl(MANUAL_PAY.cashapp)} target="_blank" rel="noreferrer" className="btn-ghost w-full justify-center !py-2.5 !text-xs">
+                        <CreditCard size={14} /> Cash App {MANUAL_PAY.cashapp} — send ${amount}
+                      </a>
+                    )}
+                    {MANUAL_PAY.paypal && (
+                      <a href={MANUAL_PAY.paypal} target="_blank" rel="noreferrer" className="btn-ghost w-full justify-center !py-2.5 !text-xs">
+                        <CreditCard size={14} /> PayPal — send ${amount}
+                      </a>
+                    )}
+                    {MANUAL_PAY.zelle && (
+                      <p className="text-center text-xs leading-relaxed text-muted">
+                        Zelle <strong>${amount}</strong> to <strong>{MANUAL_PAY.zelle}</strong> from your bank app
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p className="mt-2 text-center text-[11px] text-muted">Prefer to talk first? {SITE.phone}</p>
               </div>
             ) : (
