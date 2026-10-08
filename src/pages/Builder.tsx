@@ -333,6 +333,16 @@ export default function Builder() {
   const [orderResult, setOrderResult] = useState<string | null>(null);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const [quickForge, setQuickForge] = useState(false);
+
+  /* Runs once the quick-start brief has committed, so generate() reads the
+     fresh brief/pages from the render it was created in. */
+  useEffect(() => {
+    if (!quickForge) return;
+    setQuickForge(false);
+    void generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickForge]);
 
   useEffect(() => {
     /* a quiz answer set is a brief: generate the site on arrival instead
@@ -366,8 +376,10 @@ export default function Builder() {
       }
       if (Object.keys(patch).length) setBrief((b) => ({ ...b, ...patch }));
       if (qsPages && Number.isFinite(qsPages)) setPages(Math.min(10, Math.max(1, Math.round(qsPages))));
-      // Fire generate on the next tick so state above has settled.
-      window.setTimeout(() => void generate(), 60);
+      // Ask for generation through state, not a timer: the effect below runs
+      // after the brief and page count above have committed, so generate()
+      // sees the quick-start values instead of the first-render closure.
+      setQuickForge(true);
     }
 
     const checkout = params.get("checkout");

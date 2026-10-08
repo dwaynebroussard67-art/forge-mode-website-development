@@ -41,10 +41,34 @@ import Commissions from "./pages/Commissions";
  *      recovery button instead.
  */
 
-const CHUNK_RETRY_FLAG = "fm_chunk_reloaded";
-const didRetry = () => sessionStorage.getItem(CHUNK_RETRY_FLAG) === "1";
-const markRetried = () => sessionStorage.setItem(CHUNK_RETRY_FLAG, "1");
-const clearRetry = () => sessionStorage.removeItem(CHUNK_RETRY_FLAG);
+/* A stale-chunk reload is allowed at most once per window. A timestamp, not
+ * a boolean flag: nothing clears it on mount, so the page that loads after
+ * the reload can't re-arm the guard and loop. */
+const RELOAD_KEY = "fm_chunk_reload_at";
+const RELOAD_WINDOW_MS = 15_000;
+function canReloadForChunk(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) || "0");
+    return !(last && Date.now() - last < RELOAD_WINDOW_MS);
+  } catch {
+    // Storage unavailable: we can't prove a reload won't loop, so don't reload.
+    return false;
+  }
+}
+function markReloadForChunk() {
+  try {
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+}
+function clearReloadMark() {
+  try {
+    sessionStorage.removeItem(RELOAD_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
   factory: () => Promise<T>,
@@ -56,8 +80,8 @@ function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
         /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
           message,
         );
-      if (isChunkError && !didRetry()) {
-        markRetried();
+      if (isChunkError && canReloadForChunk()) {
+        markReloadForChunk();
         // Cache-bust all module scripts by reloading once. The new HTML
         // ships fresh chunk URLs so the next navigation works.
         window.location.reload();
@@ -84,7 +108,7 @@ const Sponsors = lazyWithRetry(prefetchSponsors);
 const Outreach = lazyWithRetry(prefetchOutreach);
 const Gallery = lazyWithRetry(prefetchGallery);
 
-export const lazyPrefetch: Record<string, () => unknown> = {
+const lazyPrefetch: Record<string, () => Promise<unknown>> = {
   "/keep-the-lights-on": prefetchKeepTheLightsOn,
   "/sponsors": prefetchSponsors,
   "/outreach": prefetchOutreach,
@@ -93,7 +117,9 @@ export const lazyPrefetch: Record<string, () => unknown> = {
 
 function prefetchLazyRoute(path: string) {
   const fn = lazyPrefetch[path];
-  if (fn) void fn();
+  // A failed prefetch must not surface as an unhandled rejection: that would
+  // be read as a chunk error and reload the page on hover.
+  if (fn) fn().catch(() => undefined);
 }
 
 /* Catch chunk errors that escape lazy() (e.g. the first retry already
@@ -111,12 +137,9 @@ function useChunkGuards() {
           message,
         );
       if (!isChunkError) return;
-      if (didRetry()) {
-        clearRetry();
-        return;
-      }
+      if (!canReloadForChunk()) return;
       event.preventDefault();
-      markRetried();
+      markReloadForChunk();
       window.location.reload();
     }
     function onError(event: ErrorEvent) {
@@ -125,9 +148,9 @@ function useChunkGuards() {
         /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
           message,
         ) &&
-        !didRetry()
+        canReloadForChunk()
       ) {
-        markRetried();
+        markReloadForChunk();
         window.location.reload();
       }
     }
@@ -217,7 +240,8 @@ class AppErrorBoundary extends Component<
                 type="button"
                 className="btn-ember"
                 onClick={() => {
-                  clearRetry();
+                  // A deliberate reload is always allowed.
+                  clearReloadMark();
                   window.location.reload();
                 }}
               >
@@ -259,9 +283,6 @@ function ScrollTop() {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
-    // Successful navigation clears the chunk-retry flag so a future
-    // stale-chunk failure gets one more supervised reload.
-    clearRetry();
   }, [pathname]);
   return null;
 }

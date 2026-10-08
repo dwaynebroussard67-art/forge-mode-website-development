@@ -199,8 +199,8 @@ check(
 check("brand renders", text().includes("FORGE"));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
 const guidedPromptButton = byText("button", "Prefer a guided start?");
-const headlinerPrimary = byText("a", "Explore ready-to-personalize sites");
-check("home leads with ready-to-personalize sites", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/headliners");
+const headlinerPrimary = byText("a", "Start your site — under 2 minutes");
+check("home leads with the quick-start build", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/quickstart");
 check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
 check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
 const headlinerPackages = [
@@ -243,7 +243,7 @@ for (const [route, marker] of [
   ["/templates", "template"],
   ["/pricing", "pricing"],
   ["/about", "about"],
-  ["/keep-the-lights-on", "no fundraiser is connected"],
+  ["/keep-the-lights-on", "the porch lights stay off"],
   ["/playbook", "playbook"],
   ["/nope-not-a-page", "404"],
 ]) {
@@ -296,10 +296,12 @@ await waitFor(".klo-plate");
   check("the page refuses to claim a nationwide ban", lower.includes("louisiana only"));
 
   const ctas = all(".klo-cta");
-  check("no donate button renders while the fundraiser is unconnected", ctas.length === 0, `${ctas.length} live CTAs`);
-  check("the unconnected state is stated, not hidden", all(".klo-cta-pending").length >= 1);
-  check("the working-draft banner is visible", !!find(".klo-draftbar"));
-  check("the page still says it collects nothing", lower.includes("does not accept donations"));
+  // The GoFundMe campaign is connected (PR #33): the donate button is live,
+  // points at the campaign, and the draft banner is gone.
+  check("a donate button renders once the fundraiser is connected", ctas.length >= 1, `${ctas.length} live CTAs`);
+  check("the donate button links to the GoFundMe campaign", ctas.every((a) => a.getAttribute("href") === "https://gofund.me/05b9e2c41"));
+  check("the working-draft banner is gone once connected", !find(".klo-draftbar"));
+  check("the page still says it collects nothing", lower.includes("does not collect, hold, process, or receive"));
 
   const videos = all(".klo-vempty");
   check("video slots are shown as empty rather than as fake players", videos.length === 3 && all(".klo-vframe").length === 0, `${videos.length} slots`);
@@ -396,13 +398,12 @@ await waitFor(".fm-card");
 process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
-  ["/start", "Guided start"],
+  ["/quickstart", "Fast start"],
   ["/headliners", "Headliners"],
   ["/templates", "Templates"],
   ["/sentinel", "Sentinel"],
   ["/pricing", "Pricing"],
   ["/about", "About"],
-  ["/playbook", "Playbook"],
 ]) {
   await goto(route === "/" ? "/templates" : "/");
   const link = all(`nav a[href="${route}"]`)[0];
@@ -433,6 +434,20 @@ check("preview contains the business name", srcdoc.includes("Smoke Test Barber C
   "title=" + (srcdoc.match(/<title>([^<]*)<\/title>/) || [])[1] + " | h1=" + (srcdoc.match(/<h1>([^<]*)<\/h1>/) || [])[1]);
 check("preview ships its own nav router", srcdoc.includes("data-nav"));
 check("preview ships the Forge Mode bridge", srcdoc.includes("data-forge-bridge"));
+
+/* Quick Start handoff: the four-tap lane must carry the visitor's name into
+ * the generated preview without any typing in the studio. This failed when
+ * generate() ran from a stale first-render closure. */
+process.stdout.write("\nquick start handoff\n");
+// Leave the studio first so the quick-start URL mounts a fresh Builder, the
+// same way the real /quickstart -> /builder hand-off does.
+await goto("/");
+await goto("/builder?quickstart=1&name=Quick%20Bayou%20Co&phone=(337)%20555-0199&pages=3&vibe=sharp");
+await settle(2500);
+const qsFrame = find("iframe");
+const qsSrc = qsFrame?.getAttribute("srcdoc") || qsFrame?.srcdoc || "";
+check("quick start auto-generates a preview", qsSrc.length > 1000, `${qsSrc.length} chars`);
+check("quick start preview uses the visitor's business name", qsSrc.includes("Quick Bayou Co"), "title=" + (qsSrc.match(/<title>([^<]*)<\/title>/) || [])[1] + " h1=" + (qsSrc.match(/<h1[^>]*>([^<]*)<\/h1>/) || [])[1]);
 
 process.stdout.write("\nthe generated site itself (what the customer downloads)\n");
 /* Take the rendered site out of the preview and run it in its own document,
