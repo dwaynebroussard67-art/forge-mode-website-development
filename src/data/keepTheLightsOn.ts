@@ -35,9 +35,9 @@ export const CAMPAIGN = {
 /** The donation destination. `url` stays empty until the fundraiser is
  *  actually live — an empty string is a feature, not an oversight. */
 export const FUNDRAISER = {
-  /** e.g. "https://www.facebook.com/fundraisers/…" — must be confirmed by Jodi. */
-  url: "",
-  platform: "GoFundMe on Facebook",
+  /** GoFundMe campaign link for Keep the Lights On. */
+  url: "https://gofund.me/05b9e2c41",
+  platform: "GoFundMe",
 } as const;
 
 /** Filled in when the videos exist. `src` stays empty until then, and the
