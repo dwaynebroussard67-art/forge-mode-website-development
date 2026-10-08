@@ -110,8 +110,8 @@ export default function Home() {
             ongoing customer-site monitoring.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link to="/headliners" className="btn-ember">
-              Explore ready-to-personalize sites <ArrowRight size={16} />
+            <Link to="/quickstart" className="btn-ember">
+              Start your site — under 2 minutes <ArrowRight size={16} />
             </Link>
             <Link to="/templates" className="btn-ghost on-dark border-white/35 text-white hover:border-ember hover:bg-ember hover:text-white">
               Browse all templates
@@ -244,8 +244,8 @@ export default function Home() {
             ))}
           </div>
           <Reveal className="mt-10">
-            <Link to="/builder" className="btn-ember">
-              Try it live — no signup <ArrowRight size={16} />
+            <Link to="/quickstart" className="btn-ember">
+              Build yours in 2 minutes <ArrowRight size={16} />
             </Link>
           </Reveal>
         </div>
@@ -361,8 +361,8 @@ export default function Home() {
               and leave a message if we miss you.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-4">
-              <Link to="/builder" className="btn-ember">
-                Start your build <ArrowRight size={16} />
+              <Link to="/quickstart" className="btn-ember">
+                Start your build — 2 minutes <ArrowRight size={16} />
               </Link>
               <Link to="/sentinel" className="btn-ghost">
                 <ShieldCheck size={16} /> Try Sentinel free scan

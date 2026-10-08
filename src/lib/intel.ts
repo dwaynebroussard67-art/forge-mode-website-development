@@ -663,12 +663,12 @@ export function targetToIntelText(t: {
 }
 
 /* Placeholder shown in the window — shows the parser its language. */
-export const INTEL_PLACEHOLDER = `Name: Coco's Barbershop
-Address: 410 N State St, Abbeville, LA
-Phone: (337) 555-0142
-Owner: Coco
-22 years in the same spot, Facebook page only
-Vibe: sharp, classic, no-nonsense
-Their words: "Walk in a stranger, walk out family."
-Services: skin fade $30, classic cut $25, beard sculpt $18
-Hours: Mon–Fri 8am–6pm, Sat 9am–2pm, closed Sun`;
+export const INTEL_PLACEHOLDER = `Name: Your business name
+Address: Street, City, State ZIP
+Phone: (xxx) xxx-xxxx
+Owner: Owner first name
+Years in business and what you're known for
+Vibe: warm, sharp, modern, family-run…
+Their words: "Done right, every time."
+Services: list your services and prices if you have them
+Hours: days and hours you're open`;

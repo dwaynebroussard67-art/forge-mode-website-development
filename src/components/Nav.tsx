@@ -7,15 +7,13 @@ import { cn } from "../utils/cn";
 
 const links = [
   { to: "/", label: "Home" },
-  { to: "/start", label: "Guided start" },
-  { to: "/headliners", label: "Headliners" },
+  { to: "/quickstart", label: "Fast start" },
   { to: "/templates", label: "Templates" },
+  { to: "/headliners", label: "Headliners" },
   { to: "/gallery", label: "Gallery" },
   { to: "/sentinel", label: "Sentinel" },
   { to: "/pricing", label: "Pricing" },
-  { to: "/pay", label: "Pay" },
   { to: "/about", label: "About" },
-  { to: "/playbook", label: "Playbook" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and
@@ -122,7 +120,7 @@ export default function Nav() {
           <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/80 hover:text-ember" : "text-muted hover:text-ember")}>
             Staff
           </Link>
-          <Link to="/builder" className="btn-ember !py-2.5">
+          <Link to="/quickstart" className="btn-ember !py-2.5">
             Start a build
           </Link>
         </div>
@@ -161,8 +159,8 @@ export default function Nav() {
               ))}
             </div>
           )}
-          <Link to="/builder" className="btn-ember w-full justify-center">
-            Start a build
+          <Link to="/quickstart" className="btn-ember w-full justify-center">
+            Start a build — under 2 minutes
           </Link>
           <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest text-muted-dark hover:text-ember">
             Staff sign in
