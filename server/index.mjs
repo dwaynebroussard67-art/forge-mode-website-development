@@ -31,7 +31,7 @@ import {
   researchConfigured, requestsConfigured,
 } from "./research.mjs";
 import {
-  runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView,
+  runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView, scheduleAutoBuild, AUTO_BUILD_ENABLED,
 } from "./pipeline.mjs";
 import {
   configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification,
@@ -2234,7 +2234,8 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       if (existingForRep + rows.length > 1000 || out.length + rows.length > 10_000) return send(res, 409, { ok: false, error: "target-queue-capacity" });
       out.push(...rows);
       writeJson("targets.json", out);
-      return send(res, 200, { ok: true, queued: rows.length, source });
+      scheduleAutoBuild(); // builds within FM_PIPELINE_AUTO_DELAY_SECONDS instead of waiting for the nightly run
+      return send(res, 200, { ok: true, queued: rows.length, source, autoBuild: AUTO_BUILD_ENABLED() });
     }
     if (p.startsWith("/api/targets/") && p.endsWith("/packet") && req.method === "POST") {
       const who = whoWithRole(req);

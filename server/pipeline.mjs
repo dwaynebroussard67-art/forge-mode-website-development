@@ -15,6 +15,7 @@
  * Self-sourced targets skip the research step; same build pipeline.   */
 import { readJson, writeJson, uid } from "./db.mjs";
 import { buildSpecSite, buildPitchNotes, detectIndustry } from "./specSite.mjs";
+import { notifyPipelineRun } from "./notify.mjs";
 
 export const PIPELINE_TIME = () => {
   const m = String(process.env.FM_PIPELINE_TIME || "01:00").match(/^(\d{1,2}):(\d{2})$/);
@@ -103,79 +104,179 @@ export async function buildTarget(t, { useModel = true } = {}) {
   }
 }
 
-/* ── the nightly run ──────────────────────────────────────────────── */
-export async function runPipeline({ trigger = "scheduled" } = {}) {
-  const targets = readJson("targets.json", []);
-  const list = Array.isArray(targets) ? targets : [];
+/* ── configuration (read at call time so tests and ops can change it) ─ */
+export const MAX_BUILD_ATTEMPTS = () => Math.max(1, Math.min(10, Number(process.env.FM_PIPELINE_MAX_ATTEMPTS) || 3));
+export const AUTO_BUILD_ENABLED = () => !/^(0|false|no)$/i.test(String(process.env.FM_PIPELINE_AUTO_BUILD ?? "true").trim());
+export const AUTO_BUILD_DELAY_MS = () => Math.max(0, Number(process.env.FM_PIPELINE_AUTO_DELAY_SECONDS ?? 30)) * 1000;
+const STALE_BUILD_MS = 30 * 60 * 1000;
+
+/* ── atomic table access ──────────────────────────────────────────────
+ * Every read-modify-write below is synchronous, so Node cannot interleave
+ * an HTTP handler (rep queues a target, logs an outcome) in the middle of
+ * it. Builds are async, so they never hold a read of the whole table: each
+ * finished build commits only its own row. This is what keeps a background
+ * build from overwriting a rep's write made while it was running.          */
+function mutateTargets(fn) {
+  const list = readJson("targets.json", []);
+  const arr = Array.isArray(list) ? list : [];
+  const result = fn(arr);
+  writeJson("targets.json", arr);
+  return result;
+}
+const readTargets = () => {
+  const list = readJson("targets.json", []);
+  return Array.isArray(list) ? list : [];
+};
+const findTarget = (id) => readTargets().find((t) => t.id === id) || null;
+function commitTarget(id, fn) {
+  return mutateTargets((arr) => {
+    const row = arr.find((t) => t.id === id);
+    if (row) fn(row);
+    return row || null;
+  });
+}
+
+/* A failed build goes back in the queue until its attempts are spent, then
+ * parks as `build_failed` with the reason. Nothing retries forever in silence. */
+function requeueOrFail(t, maxAttempts, message) {
+  delete t.buildStartedAt;
+  t.lastBuildError = String(message || "build failed").slice(0, 300);
+  if ((t.buildAttempts || 0) >= maxAttempts) {
+    t.status = "build_failed";
+    t.failedAt = new Date().toISOString();
+    return "gave-up";
+  }
+  t.status = "queued";
+  return "requeued";
+}
+
+/* ── the pipeline run ─────────────────────────────────────────────────
+ * Runs are serialized through one chain, so a nightly run, an auto-build
+ * after a rep queues targets, and a manual owner run can never claim the
+ * same target twice.                                                      */
+let pipelineChain = Promise.resolve();
+
+export function runPipeline(options = {}) {
+  const task = pipelineChain.then(() => runPipelineNow(options));
+  pipelineChain = task.then(() => undefined, () => undefined);
+  return task;
+}
+
+async function runPipelineNow({ trigger = "scheduled", build = buildTarget } = {}) {
   const now = Date.now();
   const ttl = TARGET_TTL_MS();
-  let built = 0;
-  let rolled = 0;
-  let recovered = 0;
+  const maxAttempts = MAX_BUILD_ATTEMPTS();
+  const counts = { built: 0, failed: 0, gaveUp: 0, rolled: 0, recovered: 0 };
+  const claimed = [];
 
-  // crash recovery — a run that died mid-build leaves stale `building` rows
-  for (const t of list) {
-    if (t.status === "building" && t.buildStartedAt && now - new Date(t.buildStartedAt).getTime() > 30 * 60 * 1000) {
-      t.status = "queued";
-      delete t.buildStartedAt;
-      recovered++;
+  // Phase 1 — housekeeping and claiming, one synchronous write.
+  mutateTargets((list) => {
+    // crash recovery — a run that died mid-build leaves stale `building` rows
+    for (const t of list) {
+      if (t.status === "building" && t.buildStartedAt && now - new Date(t.buildStartedAt).getTime() > STALE_BUILD_MS) {
+        counts.recovered++;
+        if (requeueOrFail(t, maxAttempts, "build abandoned before it finished") === "gave-up") counts.gaveUp++;
+      }
     }
-  }
-
-  // the soft mark — ready/downloaded with no outcome by this morning rolls off.
-  // Private to D: the rep-facing queue simply stops showing it.
-  for (const t of list) {
-    if ((t.status === "ready" || t.status === "downloaded") && t.readyAt && now - new Date(t.readyAt).getTime() > ttl) {
-      t.status = "no_contact";
-      t.rolledAt = new Date(now).toISOString();
-      rolled++;
+    // the soft mark — ready/downloaded with no outcome by the TTL rolls off.
+    // Private to the owner: the rep-facing queue simply stops showing it.
+    for (const t of list) {
+      if ((t.status === "ready" || t.status === "downloaded") && t.readyAt && now - new Date(t.readyAt).getTime() > ttl) {
+        t.status = "no_contact";
+        t.rolledAt = new Date(now).toISOString();
+        counts.rolled++;
+      }
     }
-  }
+    // claim every queued target for this run
+    for (const t of list) {
+      if (t.status !== "queued") continue;
+      t.status = "building";
+      t.buildStartedAt = new Date(now).toISOString();
+      t.buildAttempts = (t.buildAttempts || 0) + 1;
+      claimed.push(t.id);
+    }
+  });
 
-  // build every queued target
-  for (const t of list) {
-    if (t.status !== "queued") continue;
-    t.status = "building";
-    t.buildStartedAt = new Date(now).toISOString();
+  // Phase 2 — build each claimed target, committing its own row when done.
+  for (const id of claimed) {
+    const snapshot = findTarget(id);
+    if (!snapshot || snapshot.status !== "building") continue;
     try {
-      const out = await buildTarget(t);
-      t.research = out.research;
-      t.specSiteUrl = out.specSiteUrl;
-      t.pitchNotes = out.pitchNotes;
-      t.contactInfo = {
-        owner: t.owner || "",
-        phone: t.phone || "",
-        email: t.email || "",
-        address: t.address || "",
-        // Presence of operator-supplied contact details is not verification.
-        verified: false,
-      };
-      t.builtAt = new Date(now).toISOString();
-      t.readyAt = t.builtAt;
-      t.status = "ready";
-      built++;
+      const out = await build(snapshot);
+      commitTarget(id, (t) => {
+        if (t.status !== "building") return;
+        t.research = out.research;
+        t.specSiteUrl = out.specSiteUrl;
+        t.pitchNotes = out.pitchNotes;
+        t.contactInfo = {
+          owner: t.owner || "",
+          phone: t.phone || "",
+          email: t.email || "",
+          address: t.address || "",
+          // Presence of operator-supplied contact details is not verification.
+          verified: false,
+        };
+        const stamp = new Date().toISOString();
+        t.builtAt = stamp;
+        t.readyAt = stamp;
+        t.status = "ready";
+        delete t.buildStartedAt;
+        delete t.lastBuildError;
+      });
+      counts.built++;
     } catch (e) {
-      // never leave a rep staring at a half-built row — back it into tonight's retry
-      t.status = "queued";
-      delete t.buildStartedAt;
-      t.lastBuildError = String(e?.message || e).slice(0, 300);
+      counts.failed++;
+      let outcome = null;
+      commitTarget(id, (t) => {
+        if (t.status === "building") outcome = requeueOrFail(t, maxAttempts, e?.message || e);
+      });
+      if (outcome === "gave-up") counts.gaveUp++;
     }
   }
-
-  writeJson("targets.json", list);
 
   const run = {
     at: new Date(now).toISOString(),
     trigger,
-    built,
-    rolled,
-    recovered,
+    claimed: claimed.length,
+    built: counts.built,
+    failed: counts.failed,
+    gaveUp: counts.gaveUp,
+    rolled: counts.rolled,
+    recovered: counts.recovered,
   };
   const runs = readJson("pipeline_runs.json", []);
   const runList = Array.isArray(runs) ? runs : [];
   runList.unshift(run);
   writeJson("pipeline_runs.json", runList.slice(0, 100));
+
+  // Owner digest — best-effort, never blocks or fails the run.
+  const shouldNotify =
+    trigger === "scheduled" ? counts.built + counts.failed + counts.gaveUp + counts.rolled > 0
+    : trigger === "auto" ? counts.gaveUp > 0
+    : false;
+  if (shouldNotify) {
+    const gaveUpRows = readTargets().filter((t) => t.status === "build_failed" && t.failedAt && new Date(t.failedAt).getTime() >= now);
+    notifyPipelineRun(run, gaveUpRows.map((t) => ({ businessName: t.businessName, city: t.city, error: t.lastBuildError }))).catch(() => {});
+  }
   return run;
+}
+
+/* Debounced auto-build: a rep queues targets, and within FM_PIPELINE_AUTO_DELAY_SECONDS
+ * (default 30) they are built, instead of waiting for the 01:00 run. Submissions
+ * inside the window share one run. Returns whether a run was scheduled.   */
+let autoTimer = null;
+export function scheduleAutoBuild() {
+  if (!AUTO_BUILD_ENABLED() || autoTimer) return false;
+  autoTimer = setTimeout(() => {
+    autoTimer = null;
+    runPipeline({ trigger: "auto" })
+      .then((run) => {
+        if (run.claimed) console.log(`[pipeline] auto build: built ${run.built}, failed ${run.failed}, gave up ${run.gaveUp}`);
+      })
+      .catch((e) => console.error("[pipeline] auto build failed", e));
+  }, AUTO_BUILD_DELAY_MS());
+  autoTimer.unref?.();
+  return true;
 }
 
 /** The public-safe shape of a target — what a rep's queue may see.
@@ -201,8 +302,9 @@ export function queueView(t, { admin = false } = {}) {
     outcomeLoggedAt: t.outcomeLoggedAt || null,
   };
   if (!admin) {
-    // dossier §4: queued/building never show, no_contact is private to D
-    if (["queued", "building", "no_contact"].includes(t.status)) return null;
+    // dossier §4: queued/building never show, no_contact is private to the owner,
+    // build_failed is an internal ops state the rep cannot act on
+    if (["queued", "building", "no_contact", "build_failed"].includes(t.status)) return null;
     // ready targets show only the business name + spec site — no contact details
     if (t.status === "ready") return base;
     // downloaded + outcomes carry the packet the rep already committed to
@@ -216,6 +318,8 @@ export function queueView(t, { admin = false } = {}) {
     rolledAt: t.rolledAt || null,
     outcomeNote: t.outcomeNote || "",
     lastBuildError: t.lastBuildError || null,
+    buildAttempts: t.buildAttempts || 0,
+    failedAt: t.failedAt || null,
   };
 }
 
@@ -259,11 +363,18 @@ export function pipelineStatus() {
   const runList = Array.isArray(runs) ? runs : [];
   const targets = readJson("targets.json", []);
   const list = Array.isArray(targets) ? targets : [];
+  const count = (...statuses) => list.filter((t) => statuses.includes(t.status)).length;
   return {
     nextRunAt: nextRunAt().toISOString(),
     lastRunAt: runList[0]?.at || null,
     lastRun: runList[0] || null,
-    queued: list.filter((t) => t.status === "queued" || t.status === "building").length,
+    queued: count("queued", "building"),
+    building: count("building"),
+    readyForReview: count("ready"),
+    buildFailed: count("build_failed"),
+    autoBuild: AUTO_BUILD_ENABLED(),
+    autoBuildDelaySeconds: Math.round(AUTO_BUILD_DELAY_MS() / 1000),
+    maxBuildAttempts: MAX_BUILD_ATTEMPTS(),
   };
 }
 

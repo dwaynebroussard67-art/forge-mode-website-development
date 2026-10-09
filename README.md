@@ -150,7 +150,7 @@ the API host. See `server/README.md` for details.
 The **sales portal** (what an approved applicant's key opens):
 
 - `/training` — the 60-day program. Completing the gate permits a request for an owner review call; it does not promote a trainee. A neutral, public concept preview may be requested separately, with no assigned dollar value or Builder-editor access.
-- `/queue` — the rep's daily call queue. The nightly pipeline processes operator-supplied notes into an unofficial concept preview and draft pitch notes; it does not independently research or verify businesses. Contact details stay hidden until the rep requests the packet. Demo targets are non-contactable. Outcomes and quiet roll-offs are workflow states, not evidence of customer contact or a sale.
+- `/queue` — the rep's daily call queue. The pipeline builds each queued target shortly after it is queued (nightly as a backstop), turning operator-supplied notes into an unofficial concept preview and draft pitch notes; failed builds retry and then park for the owner; it does not independently research or verify businesses. Contact details stay hidden until the rep requests the packet. Demo targets are non-contactable. Outcomes and quiet roll-offs are workflow states, not evidence of customer contact or a sale.
 - `/build-request` — additions on sold sites ($75 page / $150 feature; custom owner quote up to $1M). The owner records confirmed payment before build and handles rep payout separately; no automatic payout.
 - `/commissions` — the rep's ledger; the owner flips lines to paid here.
 

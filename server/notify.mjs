@@ -421,3 +421,37 @@ export function sendTestNotification(detail = "") {
   ];
   return enqueue(subject, lines.join("\r\n"), "test");
 }
+
+/**
+ * Owner digest after an automatic pipeline run. It reports what was built and
+ * what needs attention. It never reports contact, outreach, or payment: those
+ * stay manual by design, and the email says so.
+ */
+export function notifyPipelineRun(run, gaveUp = []) {
+  const built = Number(run?.built) || 0;
+  const failed = Number(run?.failed) || 0;
+  const stuck = gaveUp.length;
+  const subject = `Forge Mode pipeline — ${built} ready for review${stuck ? `, ${stuck} need attention` : ""}`;
+  const lines = [
+    `Pipeline run (${label(run?.trigger, "scheduled")}) finished at ${label(run?.at)}.`,
+    "",
+    `Concept sites built and ready for rep review: ${built}`,
+    `Build attempts that failed (will retry):       ${failed}`,
+    `Targets parked after exhausting retries:       ${stuck}`,
+    `Ready targets rolled off without an outcome:   ${label(run?.rolled, "0")}`,
+    "",
+  ];
+  if (stuck) {
+    lines.push("Needs attention (build_failed):");
+    for (const t of gaveUp.slice(0, 20)) {
+      lines.push(`  • ${label(t.businessName)}${t.city ? ` (${t.city})` : ""} — ${label(t.error, "no error recorded")}`);
+    }
+    lines.push("");
+  }
+  lines.push(
+    "Nothing in this run contacted a prospect, sent an offer, paid anyone, or",
+    "promoted anyone. Outreach, payouts, and promotions stay manual.",
+    ""
+  );
+  return enqueue(subject, lines.join("\r\n"), "pipeline");
+}
