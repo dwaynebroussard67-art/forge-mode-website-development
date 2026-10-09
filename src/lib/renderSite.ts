@@ -504,7 +504,7 @@ function contactJs(email: string, businessName: string): string {
     var status=form.querySelector('.contact-status');
     if(btn){btn.disabled=true;btn.textContent='Sending...';}
     fetch('/api/leads/submit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:value('name'),phone:value('phone'),email:recipient,message:value('message'),site:business})})
-      .then(function(r){if(!r.ok)throw new Error('delivery-failed');form.innerHTML='<div style="padding:1.5rem;text-align:center"><h3>Message sent</h3><p>Thanks for reaching out. We received your note and will be in touch shortly.</p></div>';})
+      .then(function(r){if(!r.ok)throw new Error('delivery-failed');form.innerHTML='<div style="padding:1.5rem;text-align:center"><h3>Message saved</h3><p>Thanks. Your note is saved, but it has not been emailed to the business yet. Please call them directly.</p></div>';})
       .catch(function(){
         if(!recipient){if(btn){btn.disabled=false;btn.textContent='Send it';}if(status)status.textContent='We could not send your message. Please try again.';return;}
         var subject=encodeURIComponent('Inquiry from '+value('name'));
