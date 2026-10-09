@@ -8,13 +8,13 @@ import Markdown from "../components/Markdown";
 import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
 import {
-  COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor,
+  COMMISSION_RATE, TEAM_COMMISSION_RATE, TEAM_REP_COMMISSION_RATE, commissionFor, CUSTOM_MIN, PAGE_PRICING, priceFor,
 } from "../config/site";
 import { targetToIntelText } from "../lib/intel";
 import {
-  downloadPacket, isAdmin, listSales, listTargets, listTeam, logSale, logTargetOutcome,
+  downloadPacket, isAdmin, listCommissionPartners, listSales, listTargets, listTeam, logSale, logTargetOutcome,
   pipelineStatus, runPipeline, teamStats,
-  type PipelineStatus, type SaleRecord, type TargetRecord, type TeamStats,
+  type CommissionPartner, type PipelineStatus, type SaleRecord, type TargetRecord, type TeamStats,
 } from "../lib/portal";
 import { cn } from "../utils/cn";
 
@@ -54,10 +54,18 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
   const [pages, setPages] = useState(3);
   const [amount, setAmount] = useState<string>(String(CUSTOM_MIN));
   const [notes, setNotes] = useState("");
+  const [partners, setPartners] = useState<CommissionPartner[]>([]);
+  const [partnerId, setPartnerId] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const saleAmount = kind === "template" ? priceFor(pages) : Number(amount) || 0;
   const preview = useMemo(() => commissionFor(saleAmount, null, kind === "custom"), [saleAmount, kind]);
+  const personalCommission = partnerId ? Math.round(saleAmount * TEAM_REP_COMMISSION_RATE * 100) / 100 : preview.total;
+  const teamPool = Math.round(saleAmount * TEAM_COMMISSION_RATE * 100) / 100;
+
+  useEffect(() => {
+    void listCommissionPartners().then(setPartners).catch(() => setPartners([]));
+  }, []);
 
   async function submit() {
     if (busy) return;
@@ -70,12 +78,16 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
         kind,
         pages: kind === "template" ? pages : undefined,
         notes,
+        coRepId: partnerId || undefined,
       });
       if (!r.ok) {
         const messages: Record<string, string> = {
           "amount-required": "Enter the agreed sale amount.",
           "amount-unreasonable": "That number doesn't look right — check it.",
           "not-your-target": "That's another rep's target.",
+          "team-partner-not-active-rep": "Choose an active sales representative for the shared sale.",
+          "team-partner-must-be-another-rep": "A team sale needs a different rep as the partner.",
+          "team-sales-rep-account-required": "Shared commissions are available to approved reps and owner accounts.",
         };
         const m = (r.error || "").match(/^custom-minimum-(\d+)$/);
         if (m) setErr(`Custom builds start at $${m[1]} — no exceptions.`);
@@ -118,14 +130,22 @@ export function SaleForm({ target, onDone }: { target: TargetRecord; onDone: () 
           </label>
         )}
       </div>
+      <label className="mt-3 block max-w-xl">
+        <span className="mb-1 block font-mono text-[10px] uppercase tracking-widest text-muted">Shared sale (optional)</span>
+        <select className="fm-input !py-2 text-sm" value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+          <option value="">Solo sale — 25% commission</option>
+          {partners.filter((partner) => partner.user !== target.repId).map((partner) => <option key={partner.user} value={partner.user}>{partner.name}</option>)}
+        </select>
+        <span className="mt-1 block text-[11px] text-muted">Team deals pay 45% combined, split evenly (22.5% each). Both shares appear in the reps’ ledgers; the owner marks the sale paid after confirming payout.</span>
+      </label>
       <p className="mt-3 rounded-lg border border-line bg-paper-2 px-3 py-2 text-[11px] leading-relaxed text-muted">Recurring memberships are paused. The legacy $50 tier 3–4 commission bonus is inactive and cannot be selected here.</p>
       <input className="fm-input mt-3 !py-2 text-sm" placeholder="Notes — agreed scope or customer follow-up" value={notes} onChange={(e) => setNotes(e.target.value)} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-go/40 bg-white px-4 py-3">
         <div className="text-xs text-muted">
-          Agreed amount <strong className="text-ink">{money(preview.amount)}</strong> · {pct} base commission pending owner review
+          Agreed amount <strong className="text-ink">{money(preview.amount)}</strong> · {partnerId ? `${Math.round(TEAM_REP_COMMISSION_RATE * 100)}% each · ${money(teamPool)} total pool` : `${pct} solo commission`} pending owner review
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-display text-lg font-extrabold text-ember">{money(preview.total)}<span className="ml-1 text-[10px] font-bold uppercase tracking-widest text-muted">yours</span></span>
+          <span className="font-display text-lg font-extrabold text-ember">{money(personalCommission)}<span className="ml-1 text-[10px] font-bold uppercase tracking-widest text-muted">yours</span></span>
           <button onClick={() => void submit()} disabled={busy} className="btn-ember !px-4 !py-2 !text-xs disabled:opacity-60">
             {busy ? <><Loader2 size={12} className="animate-spin" /> Logging…</> : <><Check size={12} /> Log the sale</>}
           </button>

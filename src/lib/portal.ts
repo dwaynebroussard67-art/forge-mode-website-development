@@ -99,6 +99,8 @@ export interface TargetRecord {
 export interface SaleRecord {
   id: string;
   repId: string;
+  coRepId?: string | null;
+  isSharedPartnerView?: boolean;
   targetId: string | null;
   business: string;
   amount: number;
@@ -109,6 +111,8 @@ export interface SaleRecord {
   commissionBase: number;
   commissionBonus: number;
   commissionTotal: number;
+  commissionPool?: number;
+  coCommissionTotal?: number | null;
   closedAt: string;
   paidAt: string | null;
   notes: string;
@@ -459,12 +463,18 @@ export async function listSales(rep?: string): Promise<SaleRecord[]> {
   return portalFetch<SaleRecord[]>(`/api/sales${q}`);
 }
 
+export interface CommissionPartner { user: string; name: string }
+export async function listCommissionPartners(): Promise<CommissionPartner[]> {
+  return portalFetch<CommissionPartner[]>("/api/team/commission-partners");
+}
+
 export interface LogSaleInput {
   targetId: string;
   amount: number;
   kind: "template" | "custom";
   pages?: number;
   monthlyTier?: number | null;
+  coRepId?: string | null;
   notes: string;
 }
 

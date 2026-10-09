@@ -73,6 +73,8 @@ export interface HealthStatus {
   membershipPrice?: boolean;
   membershipAvailable?: boolean;
   webhook?: boolean;
+  /** true when the API can email the owner about a new application */
+  notify?: boolean;
   sentinel?: boolean;
 }
 
@@ -369,7 +371,7 @@ export async function verifyApplication(code: string): Promise<VerifyResult> {
   // deliberately unavailable in production and is never treated as a real stamp.
   if (import.meta.env.DEV) {
     if (normalized === "FM-APP-DEMO01") {
-      return { ok: true, valid: true, code: normalized, offline: true, application: { code: normalized, name: "Demo Applicant", email: "demo@forge-mode.test", createdAt: new Date().toISOString(), status: "approved" } };
+      return { ok: true, valid: true, code: normalized, offline: true, application: { code: normalized, name: "Demo Applicant", email: "demo@forge-mode.test", createdAt: new Date().toISOString(), status: "pending" } };
     }
     const cached = lsGet<ApplicationRecord[]>("fm_applications", []);
     const hit = cached.find((application) => String(application.code || "").toUpperCase() === normalized);
@@ -397,7 +399,7 @@ export async function createApplication(payload: Record<string, unknown>): Promi
         name: String((payload as any).name || (payload as any)["Full Name"] || ""),
         email: String((payload as any).email || (payload as any).Email || "").toLowerCase(),
         createdAt: j.application?.createdAt || new Date().toISOString(),
-        status: j.application?.status || "approved",
+        status: j.application?.status || "pending",
       };
       const all = lsGet<ApplicationRecord[]>("fm_applications", []);
       if (!all.some((a) => a.code === rec.code)) {
@@ -419,7 +421,7 @@ export async function createApplication(payload: Record<string, unknown>): Promi
       name: String((payload as any).name || (payload as any)["Full Name"] || ""),
       email: String((payload as any).email || (payload as any).Email || "").toLowerCase(),
       createdAt: new Date().toISOString(),
-      status: "approved",
+      status: "pending",
       source: "offline-demo",
     };
     const all = lsGet<ApplicationRecord[]>("fm_applications", []);
@@ -476,9 +478,86 @@ export async function fetchTrainingManifest(code: string): Promise<{ ok: boolean
   return { ok: false, valid: false, error: "invalid-code" };
 }
 
+/* ── application mail ───────────────────────────────────────────────────
+ * Worldwide applicants arrive outside office hours, so the API can email the
+ * owner the moment one lands. These two calls let the owner see whether that
+ * mail is armed and prove it works without waiting for a stranger to apply.
+ * Both are owner-only on the server; the SMTP password never reaches us. */
+export interface NotificationStatus {
+  ok?: boolean;
+  configured: boolean;
+  reason?: string;
+  host?: string | null;
+  port?: number | null;
+  secure?: boolean;
+  from?: string | null;
+  to?: string[];
+  authenticated?: boolean;
+  delivered?: number;
+  failed?: number;
+  skipped?: number;
+  history?: { at: string; ok: boolean; kind: string; subject?: string; error?: string }[];
+  error?: string;
+}
+
+export async function notificationStatus(): Promise<NotificationStatus | null> {
+  const remote = await api<NotificationStatus>(apiUrl("/api/notifications/status"));
+  if (!remote) return null;
+  if (remote.error === "owner-only" || remote.error === "auth") return { configured: false, reason: remote.error };
+  return remote;
+}
+
+export async function sendNotificationTest(): Promise<{ ok: boolean; error?: string }> {
+  if (!(await serverUp())) return { ok: false, error: "The API isn't reachable, so no test mail was sent." };
+  const r = await api<{ ok: boolean; error?: string }>(apiUrl("/api/notifications/test"), { method: "POST", body: JSON.stringify({}) });
+  if (!r) return { ok: false, error: "The mail desk didn't answer. Check the SMTP settings and try again." };
+  if (!r.ok) {
+    if (r.error === "owner-only") return { ok: false, error: "Only the owner can send a test email." };
+    if (r.error === "rate-limited") return { ok: false, error: "Too many test emails this hour. Wait a little and try again." };
+    return { ok: false, error: `Delivery failed: ${r.error || "unknown reason"}` };
+  }
+  return { ok: true };
+}
+
 export async function listApplications(): Promise<ApplicationRecord[]> {
   const remote = await api<ApplicationRecord[]>(apiUrl("/api/applications"));
   return remote ?? lsGet<ApplicationRecord[]>("fm_applications", []);
+}
+
+/**
+ * Owner-only hiring decision. Applications arrive "pending"; the server
+ * refuses this call from any other account and never trusts a client-set
+ * status on the way in. A local build without the API has no owner, so this
+ * fails loudly instead of pretending a decision was recorded.
+ */
+export async function setApplicationStatus(
+  code: string,
+  status: ApplicationRecord["status"],
+  notes?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const stamp = String(code || "").trim();
+  if (!stamp) return { ok: false, error: "No application code was supplied." };
+  if (!(await serverUp())) return { ok: false, error: "The API isn't reachable, so the decision wasn't recorded. Try again." };
+  const r = await api<{ ok: boolean; error?: string }>(apiUrl("/api/applications/status"), {
+    method: "POST",
+    body: JSON.stringify({ code: stamp, status, notes: notes || undefined }),
+  });
+  if (!r) return { ok: false, error: "The intake desk didn't answer. The decision wasn't recorded." };
+  if (!r.ok) {
+    if (r.error === "owner-only") return { ok: false, error: "Only the owner can move an application through hiring." };
+    if (r.error === "not-found") return { ok: false, error: "That application isn't in the queue anymore." };
+    if (r.error === "invalid-status") return { ok: false, error: "That status isn't one of pending, approved, rejected, or onboarded." };
+    return { ok: false, error: "The intake desk rejected that. Try again." };
+  }
+  /* keep the offline mirror in step so a refresh before the next fetch is right */
+  const all = lsGet<ApplicationRecord[]>("fm_applications", []);
+  const hit = all.find((application) => String(application.code || "").toUpperCase() === stamp.toUpperCase());
+  if (hit) {
+    hit.status = status;
+    if (notes) hit.notes = notes;
+    lsSet("fm_applications", all);
+  }
+  return { ok: true };
 }
 
 

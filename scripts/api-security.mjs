@@ -45,6 +45,7 @@ for (const key of ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "FM_PUBLIC_ORIG
 // Isolated random credentials: tests never embed or rely on a shared login.
 const ownerPassword = crypto.randomBytes(24).toString("base64url");
 const repPassword = crypto.randomBytes(24).toString("base64url");
+const partnerPassword = crypto.randomBytes(24).toString("base64url");
 const fixtureAccount = (user, role, password) => {
   const salt = crypto.randomBytes(16).toString("hex");
   return {
@@ -57,6 +58,7 @@ fs.mkdirSync(dataDir, { recursive: true });
 fs.writeFileSync(path.join(dataDir, "staff.json"), JSON.stringify({ accounts: [
   fixtureAccount("owner", "owner", ownerPassword),
   fixtureAccount("rep", "rep", repPassword),
+  fixtureAccount("partner", "rep", partnerPassword),
 ] }, null, 2), { mode: 0o600 });
 
 const child = spawn(process.execPath, [path.join(root, "server/index.mjs")], {
@@ -161,6 +163,7 @@ try {
 
   const ownerToken = await login("owner", ownerPassword);
   const repToken = await login("rep", repPassword);
+  const partnerToken = await login("partner", partnerPassword);
 
   const temporaryPassword = crypto.randomBytes(24).toString("base64url");
   const createdAccount = await request("/api/team", {
@@ -249,6 +252,7 @@ try {
   fs.writeFileSync(path.join(dataDir, "targets.json"), JSON.stringify([
     { id: "T-TEST-PRICE", repId: "rep", businessName: "Test Target", status: "ready", source: "auto", contactInfo: { owner: "", phone: "555-0101", email: "", address: "", verified: true } },
     { id: "T-DEMO-ONLY", repId: "rep", businessName: "Demo Target", status: "ready", source: "demo" },
+    { id: "T-TEAM-SALE", repId: "rep", businessName: "Shared Sale Test", status: "ready", source: "auto" },
   ]));
   fs.writeFileSync(path.join(dataDir, "sales.json"), "[]");
   const forgedSale = await request("/api/sales", {
@@ -268,6 +272,36 @@ try {
   assert.equal(validSale.json.sale.monthlyTier, null, "tier labels are ignored for unoffered monthly products");
   assert.equal(validSale.json.sale.commissionBonus, 0);
   assert.equal(validSale.json.sale.commissionTotal, 62.25);
+  const partnerOptions = await request("/api/team/commission-partners", { token: repToken });
+  assert.deepEqual(partnerOptions.json.map((x) => x.user), ["partner"]);
+  const invalidPartnerSale = await request("/api/sales", {
+    method: "POST", token: repToken,
+    body: { targetId: "T-TEAM-SALE", kind: "template", pages: 3, amount: 249, coRepId: "owner" },
+  });
+  assert.equal(invalidPartnerSale.response.status, 400);
+  assert.equal(invalidPartnerSale.json.error, "team-partner-not-active-rep");
+  const sharedSale = await request("/api/sales", {
+    method: "POST", token: repToken,
+    body: { targetId: "T-TEAM-SALE", kind: "template", pages: 3, amount: 249, coRepId: "partner", commissionTotal: 999999 },
+  });
+  assert.equal(sharedSale.response.status, 200, JSON.stringify(sharedSale.json));
+  assert.equal(sharedSale.json.sale.commissionTotal, 56.03);
+  assert.equal(sharedSale.json.sale.coCommissionTotal, 56.03);
+  assert.equal(sharedSale.json.sale.commissionPool, 112.06);
+  const partnerSales = await request("/api/sales", { token: partnerToken });
+  assert.equal(partnerSales.json.length, 1);
+  assert.equal(partnerSales.json[0].commissionTotal, 56.03, "partner ledger sees their own computed split, not the primary's row");
+  const partnerLedger = await request("/api/commissions", { token: partnerToken });
+  assert.equal(partnerLedger.json[0].totals.salesCommission, 56.03);
+  const ownLedger = await request("/api/commissions", { token: repToken });
+  assert.equal(ownLedger.json[0].totals.salesCommission, 118.28, "primary sees solo + personal team share");
+  const repMarkSharedPaid = await request(`/api/sales/${sharedSale.json.sale.id}/paid`, { method: "POST", token: partnerToken });
+  assert.equal(repMarkSharedPaid.response.status, 403, "a rep cannot mark either team's share paid");
+  const ownerMarkSharedPaid = await request(`/api/sales/${sharedSale.json.sale.id}/paid`, { method: "POST", token: ownerToken });
+  assert.equal(ownerMarkSharedPaid.response.status, 200);
+  const paidPartnerLedger = await request("/api/commissions", { token: partnerToken });
+  assert.equal(paidPartnerLedger.json[0].totals.paidCommission, 56.03);
+  recordCheck("shared sales validate the active partner, calculate a 45% pool, expose per-rep ledgers, and restrict paid status to the owner");
   const addOn = await request("/api/additions", {
     method: "POST", token: repToken,
     body: { saleId: validSale.json.sale.id, type: "page", description: "One added page", price: 1 },
@@ -365,12 +399,113 @@ try {
   const verified = await request(`/api/applications/verify?code=${encodeURIComponent(application.json.code)}`);
   assert.equal(verified.json.valid, true);
   assert.equal("email" in verified.json.application, false);
+  assert.equal(application.json.application.status, "pending", "a new application awaits review — nothing is auto-approved");
   const duplicateEmail = await request("/api/applications", {
-    method: "POST", body: { name: "Second Privacy Test", email: "privacy-test@example.test", code: application.json.code },
+    method: "POST", body: { name: "Second Privacy Test", email: "privacy-test@example.test", code: application.json.code, status: "onboarded" },
   });
   assert.notEqual(duplicateEmail.json.code, application.json.code, "email alone must not disclose/recover an earlier stamp");
-  assert.equal(duplicateEmail.json.application.status, "approved", "client-supplied status is ignored");
-  recordCheck("application stamps are server-minted, not enumerable by email, and verification omits applicant email");
+  assert.equal(duplicateEmail.json.application.status, "pending", "client-supplied status is ignored");
+  recordCheck("application stamps are server-minted, not enumerable by email, arrive pending, and verification omits applicant email");
+
+  /* ── worldwide hiring: market + language travel with the application ── */
+  const brazilApplication = await request("/api/applications", {
+    method: "POST",
+    body: {
+      name: "Ana Souza", email: "ana.souza@example.test", market: "brazil", location: "São Paulo",
+      language: "pt-BR", workAuthorization: true, source: "forge-mode-careers", status: "approved",
+    },
+  });
+  assert.equal(brazilApplication.response.status, 200, JSON.stringify(brazilApplication.json));
+  assert.equal(brazilApplication.json.application.status, "pending", "the worldwide form cannot self-approve either");
+  const chinaApplication = await request("/api/applications", {
+    method: "POST",
+    body: { name: "李明", email: "li.ming@example.test", market: "china", language: "zh-CN", workAuthorization: true, source: "forge-mode-careers" },
+  });
+  assert.equal(chinaApplication.response.status, 200, JSON.stringify(chinaApplication.json));
+  const norwayApplication = await request("/api/applications", {
+    method: "POST",
+    body: { name: "Ingrid Hansen", email: "ingrid.hansen@example.test", market: "scandinavia", language: "nb", workAuthorization: true },
+  });
+  assert.equal(norwayApplication.response.status, 200, JSON.stringify(norwayApplication.json));
+
+  const badMarket = await request("/api/applications", {
+    method: "POST", body: { name: "Bad Market", email: "bad-market@example.test", market: "moon-base" },
+  });
+  assert.equal(badMarket.response.status, 400);
+  assert.equal(badMarket.json.error, "invalid-market", "an unknown market must not create an unroutable application");
+  const badLanguage = await request("/api/applications", {
+    method: "POST", body: { name: "Bad Language", email: "bad-language@example.test", language: "klingon" },
+  });
+  assert.equal(badLanguage.response.status, 400);
+  assert.equal(badLanguage.json.error, "invalid-language");
+  const dialectFallback = await request("/api/applications", {
+    method: "POST", body: { name: "Lisbon Applicant", email: "lisbon@example.test", market: "southern-europe", language: "pt-PT" },
+  });
+  assert.equal(dialectFallback.response.status, 200, "pt-PT resolves to the Portuguese copy we publish");
+  const legacyJobsSite = await request("/api/applications", {
+    method: "POST", body: { name: "Legacy Jobs Site", email: "legacy-jobs@example.test", "Full Name": "Legacy Jobs Site" },
+  });
+  assert.equal(legacyJobsSite.response.status, 200, "the older jobs-site form still applies without the new fields");
+
+  const options = await request("/api/hiring/options");
+  assert.equal(options.response.status, 200);
+  assert.ok(options.json.languages.some((entry) => entry.code === "pt-BR"), "Brazilian Portuguese must be offered");
+  assert.ok(options.json.languages.some((entry) => entry.code === "zh-CN"), "Simplified Chinese must be offered");
+  assert.ok(options.json.languages.some((entry) => entry.code === "nb"), "Norwegian must be offered");
+  assert.equal(options.json.languages.find((entry) => entry.code === "ar")?.dir, "rtl", "Arabic must render right-to-left");
+  assert.ok(options.json.markets.some((entry) => entry.id === "china") && options.json.markets.some((entry) => entry.id === "brazil"));
+  assert.ok(options.json.markets.some((entry) => entry.id === "anywhere-else"), "nobody is turned away for living in an unlisted country");
+  assert.deepEqual(options.json.statuses, ["pending", "approved", "rejected", "onboarded"]);
+  recordCheck("applications carry a validated market and language, and the public option list matches hiring.json");
+
+  /* ── the hiring decision belongs to the owner alone ── */
+  const anonymousDecision = await request("/api/applications/status", {
+    method: "POST", body: { code: brazilApplication.json.code, status: "approved" },
+  });
+  assert.equal(anonymousDecision.response.status, 401);
+  const repDecision = await request("/api/applications/status", {
+    method: "POST", token: repToken, body: { code: brazilApplication.json.code, status: "approved" },
+  });
+  assert.equal(repDecision.response.status, 403);
+  assert.equal(repDecision.json.error, "owner-only", "a rep cannot hire themselves or anyone else");
+  const badStatus = await request("/api/applications/status", {
+    method: "POST", token: ownerToken, body: { code: brazilApplication.json.code, status: "hired-by-me" },
+  });
+  assert.equal(badStatus.response.status, 400);
+  assert.equal(badStatus.json.error, "invalid-status");
+  const missingApplication = await request("/api/applications/status", {
+    method: "POST", token: ownerToken, body: { code: `FM-APP-${"0".repeat(32)}`, status: "approved" },
+  });
+  assert.equal(missingApplication.response.status, 404);
+  const ownerDecision = await request("/api/applications/status", {
+    method: "POST", token: ownerToken,
+    body: { code: brazilApplication.json.code, status: "approved", notes: "Call scheduled in Portuguese." },
+  });
+  assert.equal(ownerDecision.response.status, 200, JSON.stringify(ownerDecision.json));
+  assert.equal(ownerDecision.json.application.status, "approved");
+
+  const queue = await request("/api/applications", { token: ownerToken });
+  assert.equal(queue.response.status, 200);
+  const savedBrazil = queue.json.find((entry) => entry.code === brazilApplication.json.code);
+  assert.equal(savedBrazil.status, "approved");
+  assert.equal(savedBrazil.statusUpdatedBy, "owner", "the decision records who made it");
+  assert.ok(savedBrazil.statusUpdatedAt, "the decision records when it was made");
+  assert.equal(savedBrazil.market, "brazil");
+  assert.equal(savedBrazil.language, "pt-BR");
+  assert.equal(savedBrazil.location, "São Paulo");
+  assert.equal(savedBrazil.workAuthorization, true);
+  assert.equal(savedBrazil.source, "forge-mode-careers");
+  const savedChina = queue.json.find((entry) => entry.code === chinaApplication.json.code);
+  assert.equal(savedChina.status, "pending", "an application nobody reviewed stays awaiting review");
+  assert.equal(savedChina.market, "china");
+  assert.equal(savedChina.language, "zh-CN");
+  const savedNorway = queue.json.find((entry) => entry.code === norwayApplication.json.code);
+  assert.equal(savedNorway.market, "scandinavia");
+  assert.equal(savedNorway.language, "nb");
+  const savedLegacy = queue.json.find((entry) => entry.code === legacyJobsSite.json.code);
+  assert.equal(savedLegacy.source, "jobs-site", "an unrecognized source falls back to the jobs site");
+  assert.equal(savedLegacy.market, undefined, "a form that never asked for a market does not invent one");
+  recordCheck("only the owner moves an application through hiring; market, language, and eligibility persist");
 
   const oldToken = ownerToken;
   const ownerNextPassword = crypto.randomBytes(24).toString("base64url");

@@ -2,26 +2,28 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
 import Nav from "./components/Nav";
-import About from "./pages/About";
-import Admin from "./pages/Admin";
-import Builder from "./pages/Builder";
-import Contact from "./pages/Contact";
-import Home from "./pages/Home";
-import Headliners from "./pages/Headliners";
-import Playbook from "./pages/Playbook";
-import QuickStart from "./pages/QuickStart";
-import Portal from "./pages/Portal";
-import Pricing from "./pages/Pricing";
-import Pay from "./pages/Pay";
-import Templates from "./pages/Templates";
-import Sentinel from "./pages/Sentinel";
-import SalesIntake from "./pages/SalesIntake";
-import Start from "./pages/Start";
-import Training from "./pages/Training";
-import Queue from "./pages/Queue";
-import AddTarget from "./pages/AddTarget";
-import BuildRequest from "./pages/BuildRequest";
-import Commissions from "./pages/Commissions";
+
+const About = lazyWithRetry(() => import("./pages/About"));
+const Admin = lazyWithRetry(() => import("./pages/Admin"));
+const Builder = lazyWithRetry(() => import("./pages/Builder"));
+const Contact = lazyWithRetry(() => import("./pages/Contact"));
+const Home = lazyWithRetry(() => import("./pages/Home"));
+const Headliners = lazyWithRetry(() => import("./pages/Headliners"));
+const Playbook = lazyWithRetry(() => import("./pages/Playbook"));
+const QuickStart = lazyWithRetry(() => import("./pages/QuickStart"));
+const Portal = lazyWithRetry(() => import("./pages/Portal"));
+const Pricing = lazyWithRetry(() => import("./pages/Pricing"));
+const Pay = lazyWithRetry(() => import("./pages/Pay"));
+const Templates = lazyWithRetry(() => import("./pages/Templates"));
+const Sentinel = lazyWithRetry(() => import("./pages/Sentinel"));
+const SalesIntake = lazyWithRetry(() => import("./pages/SalesIntake"));
+const Start = lazyWithRetry(() => import("./pages/Start"));
+const Training = lazyWithRetry(() => import("./pages/Training"));
+const Queue = lazyWithRetry(() => import("./pages/Queue"));
+const AddTarget = lazyWithRetry(() => import("./pages/AddTarget"));
+const BuildRequest = lazyWithRetry(() => import("./pages/BuildRequest"));
+const Commissions = lazyWithRetry(() => import("./pages/Commissions"));
+const Careers = lazyWithRetry(() => import("./pages/Careers"));
 
 /* ── Resilient lazy loading ──────────────────────────────────────────
  * When a new deploy ships, old chunk hashes disappear from the server.
@@ -164,10 +166,9 @@ function useChunkGuards() {
         // Only prefetch same-origin internal routes — never external or
         // unexpected paths. This also prevents prefetching on crafted hrefs.
         if (resolved.origin !== window.location.origin) return;
-        const path = resolved.pathname;
-        // A failed prefetch must not surface as an unhandled rejection: that would
-        // be read as a chunk error and reload the page on hover.
-        if (lazyPrefetch[path]) lazyPrefetch[path]().catch(() => undefined);
+        /* One helper owns the "never let a failed prefetch look like a chunk
+         * error" rule, so hover-prefetch and any future caller agree. */
+        prefetchLazyRoute(resolved.pathname);
       } catch {
         /* ignore */
       }
@@ -353,6 +354,7 @@ function Shell() {
       <div className="flex min-h-screen flex-col bg-paper text-ink">
         <Nav />
         <main id="main" className="flex-1" role="main">
+          <Suspense fallback={<LazyFallback label="the page" />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/start" element={<Start />} />
@@ -369,6 +371,7 @@ function Shell() {
             <Route path="/account" element={<Portal />} />
             <Route path="/order" element={<Portal />} />
             <Route path="/about" element={<About />} />
+            <Route path="/careers" element={<Careers />} />
             <Route path="/contact" element={<Contact />} />
             <Route
               path="/keep-the-lights-on"
@@ -415,6 +418,7 @@ function Shell() {
             <Route path="/onboard" element={<SalesIntake />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </main>
         <Footer />
       </div>

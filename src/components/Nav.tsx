@@ -14,6 +14,7 @@ const links = [
   { to: "/sentinel", label: "Sentinel" },
   { to: "/pricing", label: "Pricing" },
   { to: "/about", label: "About" },
+  { to: "/careers", label: "Hiring" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and

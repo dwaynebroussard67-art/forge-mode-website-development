@@ -1,7 +1,8 @@
 {
-  "_note": "Single source of truth for customer pricing, feature orderability, and base rep pay. monthlyPlanBonus and its tier thresholds are retained for future planning only: no tiered monthly customer product is offered, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value.",
+  "_note": "Single source of truth for customer pricing, feature orderability, solo and team rep commission rates. monthlyPlanBonus and its tier thresholds are retained for future planning only: no tiered monthly customer product is offered, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value.",
   "customBuildMinimum": 500,
   "commissionRate": 0.25,
+  "teamCommissionRate": 0.45,
   "monthlyPlanBonus": 50,
   "monthlyPlanBonusMinTier": 3,
   "monthlyPlanBonusMaxTier": 4,

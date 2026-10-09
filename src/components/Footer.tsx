@@ -27,6 +27,7 @@ export default function Footer() {
               ["/pricing", "Pricing"],
               ["/portal", "Customer portal"],
               ["/about", "Our story"],
+              ["/careers", "Hiring — worldwide, in your language"],
               ["/keep-the-lights-on", "Keep the Lights On"],
               ["/sponsors", "Open letter to the candy industry"],
     ["/gallery", "Picture library — every photo, unnamed"],

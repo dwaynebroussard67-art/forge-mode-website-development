@@ -15,6 +15,9 @@ for (let pages = 1; pages <= 10; pages++) {
 if (!Number.isInteger(pricing.membershipPrice) || pricing.membershipPrice <= 0) errors.push("Membership price must be a positive integer");
 if (!Number.isInteger(pricing.featureAddonPrice) || pricing.featureAddonPrice <= 0) errors.push("Feature add-on price must be a positive integer");
 if (pricing.featureCustomFloor !== pricing.customBuildMinimum) errors.push("Founder feature floor must match customBuildMinimum");
+if (pricing.commissionRate !== 0.25) errors.push("One-rep commission must match the owner-confirmed 25% rate");
+if (pricing.teamCommissionRate !== 0.45) errors.push("Team commission must match the owner-confirmed 45% combined rate");
+if (Math.round(pricing.teamCommissionRate * 100) / 2 !== 22.5) errors.push("Team commission must split evenly at 22.5% per rep");
 
 const closetRows = new Map();
 for (const line of closet.split(/\r?\n/)) {
