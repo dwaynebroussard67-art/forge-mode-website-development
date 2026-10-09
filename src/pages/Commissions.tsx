@@ -54,6 +54,7 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                 <td className="text-xs text-muted">{new Date(x.closedAt).toLocaleDateString()}</td>
                 <td>
                   <span className="font-display font-bold">{x.business}</span>
+                  {x.coRepId && <span className="ml-2 rounded-full bg-ink/5 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-muted">Team · {x.isSharedPartnerView ? `with ${x.repId}` : `with ${x.coRepId}`}</span>}
                   {x.monthlyTier && <span className="ml-2 rounded-full bg-ember/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-ember">tier {x.monthlyTier} monthly</span>}
                   {x.notes && <p className="mt-0.5 max-w-[240px] truncate text-[11px] text-muted" title={x.notes}>{x.notes}</p>}
                 </td>
@@ -70,7 +71,7 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                         "rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-colors hover:border-ink",
                         x.paidAt ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember"
                       )}
-                      title={x.paidAt ? `Paid out ${new Date(x.paidAt).toLocaleDateString()} — click to undo` : "Mark paid out to the rep"}
+                      title={x.paidAt ? `Paid out ${new Date(x.paidAt).toLocaleDateString()} — click to undo` : x.coRepId ? "Mark both recorded rep shares paid after confirming both payouts" : "Mark paid out to the rep"}
                     >
                       {x.paidAt ? "paid" : "pending"}
                     </button>

@@ -6,9 +6,10 @@ import {
 } from "../config/site";
 import {
   addCode, apiUrl, changePassword, dealProblem, health, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
-  login, logout, markOrderPaid, newDeal, newLead, removeDeal, requiresPasswordChange, saveDeal, saveLead, sessionName, sessionRole, sessionUser, validateSession,
-  type HealthStatus,
+  login, logout, markOrderPaid, newDeal, newLead, notificationStatus, removeDeal, requiresPasswordChange, saveDeal, saveLead, sendNotificationTest, sessionName, sessionRole, sessionUser, setApplicationStatus, validateSession,
+  type HealthStatus, type NotificationStatus,
 } from "../lib/store";
+import { HIRING_LANGUAGES, HIRING_MARKETS } from "../data/hiringLocales";
 import { isAdmin } from "../lib/portal";
 import TeamTab from "./admin/TeamTab";
 import TrainingTab from "./admin/TrainingTab";
@@ -17,6 +18,14 @@ import { cn } from "../utils/cn";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const pct = `${Math.round(COMMISSION_RATE * 100)}%`;
+
+/* The owner reads the intake queue in English, so market and language names
+ * use the config's English labels rather than the applicant's language. */
+const MARKET_LABELS = new Map(HIRING_MARKETS.map((market) => [market.id, market.englishLabel]));
+const LANGUAGE_LABELS = new Map(HIRING_LANGUAGES.map((language) => [language.code, language.englishLabel]));
+const marketEnglishLabel = (id?: string) => (id ? MARKET_LABELS.get(id) || id : "Market not stated");
+const languageEnglishLabel = (code?: string) => (code ? LANGUAGE_LABELS.get(code) || code : "Language not stated");
+const HIRING_DECISIONS = ["approved", "rejected", "onboarded"] as const;
 
 function generateTemporaryPassword(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_!";
@@ -52,6 +61,13 @@ export default function Admin() {
   const [newPct, setNewPct] = useState(10);
   const [newNote, setNewNote] = useState("");
   const [flash, setFlash] = useState("");
+  /* intake — hiring decisions are the owner's alone */
+  const [intakeMsg, setIntakeMsg] = useState("");
+  const [intakeBusy, setIntakeBusy] = useState<string | null>(null);
+  /* application mail — worldwide applicants arrive outside office hours */
+  const [notify, setNotify] = useState<NotificationStatus | null>(null);
+  const [notifyMsg, setNotifyMsg] = useState("");
+  const [notifyBusy, setNotifyBusy] = useState(false);
 
   /* deals — log a close, see the commission before you save it */
   const [deals, setDeals] = useState<DealRecord[]>([]);
@@ -88,7 +104,42 @@ export default function Admin() {
     if (sessionRole() === "owner") {
       setStaff(await listStaff());
       try { setApps(await listApplications()); } catch {}
+      try { setNotify(await notificationStatus()); } catch {}
     }
+  }
+
+  async function testApplicationMail() {
+    setNotifyBusy(true);
+    setNotifyMsg("");
+    const outcome = await sendNotificationTest();
+    setNotifyMsg(outcome.ok
+      ? "Test email sent. Check the inbox — if it is not there in a minute, look at the delivery history below."
+      : outcome.error || "That test email did not go out.");
+    setNotify(await notificationStatus());
+    setNotifyBusy(false);
+  }
+
+  /** Where the worldwide hiring push is actually landing, newest queue first. */
+  const marketCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const application of apps) {
+      const key = application.market || "";
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || marketEnglishLabel(a[0]).localeCompare(marketEnglishLabel(b[0])));
+  }, [apps]);
+
+  async function decideApplication(application: ApplicationRecord, next: ApplicationRecord["status"]) {
+    setIntakeBusy(application.code);
+    setIntakeMsg("");
+    const outcome = await setApplicationStatus(application.code, next);
+    if (!outcome.ok) {
+      setIntakeMsg(outcome.error || "That decision wasn't recorded.");
+    } else {
+      setIntakeMsg(`${application.name} — ${next}.`);
+      await refresh();
+    }
+    setIntakeBusy(null);
   }
 
   /* Owner looked at real money in the Stripe Dashboard (or took cash on the
@@ -847,13 +898,86 @@ export default function Admin() {
               </div>
               <div className="mt-5 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full border border-line bg-white px-3 py-1 font-mono uppercase tracking-widest">Total: {apps.length}</span>
+                <span className="rounded-full border border-amber-500/40 bg-amber-50 px-3 py-1 font-mono uppercase tracking-widest text-amber-900">Pending review: {apps.filter(a=>a.status==="pending").length}</span>
                 <span className="rounded-full border border-go/30 bg-go/10 px-3 py-1 font-mono uppercase tracking-widest text-go">Approved: {apps.filter(a=>a.status==="approved").length}</span>
                 <span className="rounded-full border border-ember/30 bg-ember/5 px-3 py-1 font-mono uppercase tracking-widest text-ember">Trained: {apps.filter(a=>a.trainingAccessedAt).length}</span>
                 <button onClick={() => refresh()} className="rounded-full border border-ink bg-ink px-3 py-1 font-mono uppercase tracking-widest text-white">Refresh</button>
               </div>
+              {apps.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="mlabel">Markets represented</span>
+                  {marketCounts.map(([marketId, count]) => (
+                    <span key={marketId || "unspecified"} className="rounded-full border border-line bg-white px-3 py-1 font-mono">
+                      {marketEnglishLabel(marketId)}: {count}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {intakeMsg && <p className="mt-3 rounded-lg border border-line bg-paper-2 px-3 py-2 text-xs text-ink" role="status">{intakeMsg}</p>}
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Applications arrive <strong className="text-ink">pending</strong>. Nothing in this system approves a person automatically — only the owner can move an application, and the API refuses that call from any other account.
+              </p>
+              {/* ── application mail: worldwide applicants arrive at 3 a.m. ── */}
+              <div className="fm-card mt-4 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="mlabel ember">Application email</p>
+                    <h3 className="font-display mt-1 text-lg font-bold">
+                      {notify?.configured ? "New applications email you the moment they land." : "Application email is not configured."}
+                    </h3>
+                    {notify?.configured ? (
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                        <code className="font-mono">{notify.host}:{notify.port}</code>
+                        {notify.secure ? " · implicit TLS" : " · STARTTLS or plain"}
+                        {" → "}
+                        <span className="font-mono">{(notify.to || []).join(", ")}</span>
+                        {" · "}delivered {notify.delivered ?? 0} · failed {notify.failed ?? 0} · skipped {notify.skipped ?? 0}
+                      </p>
+                    ) : (
+                      <div className="mt-2 max-w-2xl text-xs leading-relaxed text-muted">
+                        <p>{notify?.reason || "The API has no mail settings."} Applications still arrive here — you just have to open this tab to see them.</p>
+                        <pre className="mt-2 overflow-x-auto rounded-lg border border-line bg-paper-2 p-3 font-mono text-[11px] leading-relaxed text-ink">{`FM_SMTP_HOST=smtp.gmail.com
+FM_SMTP_PORT=465
+FM_SMTP_SECURE=true
+FM_SMTP_USER=your-address@gmail.com
+FM_SMTP_PASS=16-character-app-password
+FM_NOTIFY_FROM="Forge Mode Hiring <your-address@gmail.com>"
+FM_NOTIFY_TO=your-address@gmail.com`}</pre>
+                        <p className="mt-2">Put those in <code className="font-mono">server/.env</code> (free — a Gmail app password, no mail service to pay for), restart the API, then run <code className="font-mono">npm run notify:test</code> or use the button here. Steps: <code className="font-mono">docs/GLOBAL_HIRING_ROLLOUT.md</code>.</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <span className={cn(
+                      "rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-widest",
+                      notify?.configured ? "border-go/40 bg-go/10 text-go" : "border-line bg-paper-2 text-muted"
+                    )}>
+                      {notify?.configured ? "Armed" : "Off"}
+                    </span>
+                    <button type="button" onClick={() => testApplicationMail()} disabled={notifyBusy}
+                      className="btn-ghost !py-1.5 !text-xs disabled:opacity-60">
+                      {notifyBusy ? "Sending…" : "Send test email"}
+                    </button>
+                  </div>
+                </div>
+                {notifyMsg && <p className="mt-3 rounded-lg border border-line bg-paper-2 px-3 py-2 text-xs text-ink" role="status">{notifyMsg}</p>}
+                {notify?.history?.length ? (
+                  <ul className="mt-3 space-y-1 border-t border-line pt-3 text-[11px] text-muted">
+                    {notify.history.slice(0, 5).map((entry, index) => (
+                      <li key={`${entry.at}-${index}`} className="flex flex-wrap gap-2">
+                        <span className={entry.ok ? "text-go" : "text-red-600"}>{entry.ok ? "sent" : "failed"}</span>
+                        <span className="font-mono">{new Date(entry.at).toLocaleString()}</span>
+                        <span className="truncate">{entry.subject}</span>
+                        {entry.error && <span className="truncate text-red-600" title={entry.error}>{entry.error}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+
               <div className="fm-card mt-4 overflow-x-auto">
-                <table className="fm-table w-full min-w-[820px]">
-                  <thead><tr><th>Stamp</th><th>Applicant</th><th>Contact</th><th>Avail</th><th>Applied</th><th>Training</th><th>Status</th><th>Link</th></tr></thead>
+                <table className="fm-table w-full min-w-[1020px]">
+                  <thead><tr><th>Stamp</th><th>Applicant</th><th>Contact</th><th>Market</th><th>Avail</th><th>Applied</th><th>Training</th><th>Status</th><th>Decision</th><th>Link</th></tr></thead>
                   <tbody>
                     {apps.map((a) => (
                       <tr key={a.id || a.code}>
@@ -864,19 +988,49 @@ export default function Admin() {
                           {a.why && <p className="mt-0.5 max-w-[280px] truncate text-[11px] text-muted" title={a.why}>{a.why}</p>}
                         </td>
                         <td className="text-xs"><span className="block">{a.email}</span>{a.phone && <span className="text-muted">{a.phone}</span>}</td>
+                        <td className="text-xs">
+                          <span className="block font-semibold text-ink">{marketEnglishLabel(a.market)}</span>
+                          {a.location && <span className="block text-muted">{a.location}</span>}
+                          <span className="block text-muted">{languageEnglishLabel(a.language)}</span>
+                          {a.workAuthorization && <span className="mt-1 block font-mono text-[10px] uppercase tracking-widest text-go">Work eligibility confirmed</span>}
+                        </td>
                         <td className="text-xs text-muted">{a.availability || "—"}</td>
                         <td className="text-xs text-muted">{new Date(a.createdAt).toLocaleString()}</td>
                         <td className="text-xs">{a.trainingAccessedAt ? <span className="rounded-full bg-go/10 px-2 py-0.5 font-mono text-[10px] text-go">{new Date(a.trainingAccessedAt).toLocaleDateString()} · {a.trainingAccessCount || 1}x</span> : <span className="text-muted">—</span>}</td>
-                        <td><span className={"rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase " + (a.status==="approved"?"border-go/30 bg-go/10 text-go":"border-line bg-paper-2 text-muted")}>{a.status}</span></td>
+                        <td>
+                          <span title={a.statusNote || (a.statusUpdatedBy ? `Set by ${a.statusUpdatedBy}${a.statusUpdatedAt ? ` on ${new Date(a.statusUpdatedAt).toLocaleString()}` : ""}` : undefined)}
+                            className={"rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase " + (a.status==="approved"?"border-go/30 bg-go/10 text-go":a.status==="rejected"?"border-red-300 bg-red-50 text-red-600":"border-line bg-paper-2 text-muted")}>{a.status}</span>
+                          {a.statusNote && <span className="mt-1 block max-w-[160px] text-[10px] leading-snug text-amber-700">{a.statusNote}</span>}
+                        </td>
+                        <td>
+                          <div className="flex flex-wrap gap-1">
+                            {HIRING_DECISIONS.map((next) => (
+                              <button
+                                key={next}
+                                type="button"
+                                disabled={intakeBusy === a.code || a.status === next}
+                                onClick={() => decideApplication(a, next)}
+                                className={cn(
+                                  "rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest disabled:opacity-40",
+                                  next === "approved" && "border-go/40 bg-go/10 text-go hover:bg-go/20",
+                                  next === "rejected" && "border-red-300 bg-red-50 text-red-600 hover:bg-red-100",
+                                  next === "onboarded" && "border-ember/40 bg-ember/10 text-ember hover:bg-ember/20"
+                                )}
+                              >
+                                {next}
+                              </button>
+                            ))}
+                          </div>
+                        </td>
                         <td><a href={`/intake?code=${encodeURIComponent(a.code)}`} target="_blank" className="font-mono text-[11px] text-ember hover:underline">/intake?code={a.code}</a></td>
                       </tr>
                     ))}
-                    {apps.length===0 && <tr><td colSpan={8} className="py-8 text-center text-muted">No stamped applications yet. Submit one on forge-mode-jobs or use the API <code className="font-mono">POST /api/applications</code> to mint one.</td></tr>}
+                    {apps.length===0 && <tr><td colSpan={10} className="py-8 text-center text-muted">No stamped applications yet. Apply on <a href="/careers" className="text-ember underline">/careers</a>, submit one on forge-mode-jobs, or use the API <code className="font-mono">POST /api/applications</code> to mint one.</td></tr>}
                   </tbody>
                 </table>
               </div>
               <div className="mt-4 rounded-xl border border-dashed border-line bg-paper-2/60 px-4 py-3 text-xs leading-relaxed text-muted">
-                <strong className="text-ink">Wiring:</strong> forge-mode-jobs form should <code className="font-mono">POST</code> to <code className="font-mono">{apiUrl("/api/applications")}</code> (CORS * allowed, no auth) on submit, take the returned <code className="font-mono">code</code>, and redirect to <code className="font-mono">{window.location.origin}/intake?code=FM-APP-...</code> via the final walkthrough button. The key is the queue position — earliest <code className="font-mono">createdAt</code> is first in line.{" "}
+                <strong className="text-ink">Wiring:</strong> this site's <code className="font-mono">/careers</code> page and the forge-mode-jobs form both <code className="font-mono">POST</code> to <code className="font-mono">{apiUrl("/api/applications")}</code> (CORS * allowed, no auth), take the returned <code className="font-mono">code</code>, and send the applicant to <code className="font-mono">{window.location.origin}/intake?code=FM-APP-...</code>. The key is the queue position — earliest <code className="font-mono">createdAt</code> is first in line. <code className="font-mono">/careers</code> also sends <code className="font-mono">market</code>, <code className="font-mono">location</code>, and <code className="font-mono">language</code>; the server accepts only values from <code className="font-mono">src/config/hiring.json</code>, and any client may read that list at <code className="font-mono">GET /api/hiring/options</code>.{" "}
                 <strong className="text-ink">API host:</strong> <code className="font-mono">{apiUrl("") || window.location.origin}</code>{apiUrl("") ? "" : " (same origin — set VITE_FORGE_API at build time to use a separate API; runtime URL overrides are disabled)"}
               </div>
             </>

@@ -85,13 +85,16 @@ export function priceFor(pages: number): number {
  * same file. Change them there, not here.
  *
  *   • Custom (off-template) sale: $500 minimum; scope and quote require owner approval.
- *   • Rep commission: 25% base of the recorded sale amount → $125 on a $500 deal.
+ *   • One-rep sale commission: 25% of the recorded sale amount → $125 on a $500 deal.
+ *   • Team sale: 45% total split evenly (22.5% per rep), when a second active rep is recorded on the sale.
  *   • The $50 tier 3/4 monthly-plan bonus is retained as a future threshold
  *     only. No tiered monthly customer product is currently offered; the API
  *     ignores client-supplied monthly tiers and awards no such bonus.
  *   • The trainee gift is a public concept preview with no assigned dollar value. */
 export const CUSTOM_MIN = pricing.customBuildMinimum;
 export const COMMISSION_RATE = pricing.commissionRate;
+export const TEAM_COMMISSION_RATE = Number(pricing.teamCommissionRate ?? 0.45);
+export const TEAM_REP_COMMISSION_RATE = TEAM_COMMISSION_RATE / 2;
 
 export interface CommissionBreakdown {
   /** agreed sale amount */

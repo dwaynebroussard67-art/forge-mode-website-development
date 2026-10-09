@@ -1,0 +1,41 @@
+{
+  "_note": "Global hiring configuration. Both the browser (src/data/hiringLocales.ts, src/pages/Careers.tsx) and the API (server/index.mjs) read this file, so an applicant can only pick a language or market the server also accepts. Country names are rendered with the browser's Intl.DisplayNames, which means each market reads in the applicant's own language without a hand-maintained translation list. `englishLabel` exists only for owner-facing tables and fallbacks.",
+  "defaultLanguage": "en",
+  "languages": [
+    { "code": "en", "label": "English", "englishLabel": "English", "htmlLang": "en", "dir": "ltr" },
+    { "code": "es", "label": "Español", "englishLabel": "Spanish", "htmlLang": "es", "dir": "ltr" },
+    { "code": "pt-BR", "label": "Português (Brasil)", "englishLabel": "Portuguese (Brazil)", "htmlLang": "pt-BR", "dir": "ltr" },
+    { "code": "fr", "label": "Français", "englishLabel": "French", "htmlLang": "fr", "dir": "ltr" },
+    { "code": "de", "label": "Deutsch", "englishLabel": "German", "htmlLang": "de", "dir": "ltr" },
+    { "code": "sv", "label": "Svenska", "englishLabel": "Swedish", "htmlLang": "sv", "dir": "ltr" },
+    { "code": "nb", "label": "Norsk (bokmål)", "englishLabel": "Norwegian", "htmlLang": "nb", "dir": "ltr" },
+    { "code": "da", "label": "Dansk", "englishLabel": "Danish", "htmlLang": "da", "dir": "ltr" },
+    { "code": "ar", "label": "العربية", "englishLabel": "Arabic", "htmlLang": "ar", "dir": "rtl" },
+    { "code": "hi", "label": "हिन्दी", "englishLabel": "Hindi", "htmlLang": "hi", "dir": "ltr" },
+    { "code": "zh-CN", "label": "简体中文", "englishLabel": "Chinese (Simplified)", "htmlLang": "zh-CN", "dir": "ltr" },
+    { "code": "ja", "label": "日本語", "englishLabel": "Japanese", "htmlLang": "ja", "dir": "ltr" }
+  ],
+  "markets": [
+    { "id": "us-canada", "englishLabel": "United States & Canada", "countries": ["US", "CA"] },
+    { "id": "mexico-central-america", "englishLabel": "Mexico & Central America", "countries": ["MX", "GT", "HN", "SV", "NI", "CR", "PA"] },
+    { "id": "caribbean", "englishLabel": "Caribbean", "countries": ["CU", "DO", "HT", "JM", "TT", "PR"] },
+    { "id": "brazil", "englishLabel": "Brazil", "countries": ["BR"] },
+    { "id": "south-america", "englishLabel": "South America (Spanish-speaking)", "countries": ["AR", "CL", "CO", "PE", "UY", "PY", "BO", "EC", "VE"] },
+    { "id": "china", "englishLabel": "China", "countries": ["CN", "HK", "MO", "TW"] },
+    { "id": "japan-korea", "englishLabel": "Japan & Korea", "countries": ["JP", "KR"] },
+    { "id": "southeast-asia", "englishLabel": "Southeast Asia", "countries": ["PH", "VN", "TH", "MY", "ID", "SG", "MM", "KH", "LA"] },
+    { "id": "south-asia", "englishLabel": "South Asia", "countries": ["IN", "PK", "BD", "LK", "NP"] },
+    { "id": "scandinavia", "englishLabel": "Scandinavia", "countries": ["NO", "SE", "DK"] },
+    { "id": "nordics-baltic", "englishLabel": "Finland, Iceland & the Baltics", "countries": ["FI", "IS", "EE", "LV", "LT"] },
+    { "id": "western-europe", "englishLabel": "Western Europe", "countries": ["GB", "IE", "FR", "DE", "NL", "BE", "LU", "CH", "AT"] },
+    { "id": "southern-europe", "englishLabel": "Southern Europe", "countries": ["ES", "PT", "IT", "GR", "MT", "CY"] },
+    { "id": "eastern-europe", "englishLabel": "Eastern Europe", "countries": ["PL", "CZ", "SK", "HU", "RO", "BG", "HR", "SI", "RS", "UA", "MD", "BY"] },
+    { "id": "middle-east", "englishLabel": "Middle East & Türkiye", "countries": ["AE", "SA", "QA", "KW", "BH", "OM", "JO", "LB", "IL", "PS", "IQ", "IR", "TR"] },
+    { "id": "north-africa", "englishLabel": "North Africa", "countries": ["MA", "DZ", "TN", "EG", "LY", "SD"] },
+    { "id": "west-africa", "englishLabel": "West Africa", "countries": ["NG", "GH", "SN", "CI", "ML", "BF"] },
+    { "id": "east-southern-africa", "englishLabel": "East & Southern Africa", "countries": ["KE", "TZ", "UG", "ZA", "ZW", "ET", "RW"] },
+    { "id": "central-asia-caucasus", "englishLabel": "Central Asia & the Caucasus", "countries": ["KZ", "UZ", "AZ", "GE", "AM", "KG", "TJ"] },
+    { "id": "oceania", "englishLabel": "Australia, New Zealand & the Pacific", "countries": ["AU", "NZ", "FJ", "PG"] },
+    { "id": "anywhere-else", "englishLabel": "Anywhere else — worldwide", "countries": [] }
+  ]
+}
