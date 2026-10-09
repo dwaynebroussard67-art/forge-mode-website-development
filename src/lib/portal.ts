@@ -436,6 +436,22 @@ export async function logTargetOutcome(
   return post(`/api/targets/${encodeURIComponent(id)}/outcome`, { outcome, note });
 }
 
+/** Rep copilot: drafts for a rep to review. Nothing is sent by the server.
+ *  The drafts never include contact details or pitch notes. */
+export interface CopilotDrafts {
+  notice: string;
+  placeholders: string[];
+  callOpener: string;
+  voicemail: string;
+  email: { subject: string; body: string };
+  objections: { say: string; reply: string }[];
+  checklist: string[];
+}
+
+export async function getCopilotDrafts(id: string): Promise<{ ok: boolean; drafts?: CopilotDrafts; error?: string }> {
+  return post(`/api/targets/${encodeURIComponent(id)}/copilot`, {});
+}
+
 export async function runPipeline(): Promise<{
   ok: boolean;
   built?: number;

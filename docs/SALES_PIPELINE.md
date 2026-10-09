@@ -43,6 +43,8 @@ Runs are serialized, so overlapping triggers never build the same target twice. 
 
 **Owner digest.** After a scheduled run that did any work, and after an automatic run that parks a target, the owner gets one email through the existing SMTP settings (`FM_SMTP_HOST`, `FM_NOTIFY_TO`, `FM_NOTIFY_FROM`). It lists what is ready for review and what needs attention. It says nothing was contacted, offered, or paid.
 
+**Sales bots.** The public website assistant answers visitors and captures a lead only with explicit consent. The rep copilot drafts call and email text for a rep to review. Neither one sends anything. See `docs/SALES_BOTS.md`.
+
 **Still manual, by design.** Outreach and calls, payouts and commission paid status, rep promotions, hiring decisions, and any sale are owner or rep actions. Automation does not perform them.
 
 A manual owner-triggered run is also available. `FM_TARGET_TTL_HOURS` controls how long a ready/downloaded target without an outcome remains active (default 24 hours). Expired items are marked `no_contact` for the owner; that is a capacity/status signal, not a rep-facing strike or automated discipline.

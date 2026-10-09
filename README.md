@@ -54,6 +54,7 @@ The offline content engine still works without a model; one-time live checkout a
 | Hiring languages & markets (single source of truth for site **and** API) | `src/config/hiring.json`, `src/data/hiringLocales.ts`, `GET /api/hiring/options` |
 | Translation guard — every locale complete, pay numbers unchanged by translating, no country claimed twice | `scripts/audit-hiring.mjs` (`npm run audit:hiring`) |
 | **Application email** — the owner is emailed the moment anybody applies anywhere, with market, city, language and the applicant's stamp; hand-rolled SMTP, no vendor and no bill | `server/notify.mjs`, `npm run notify:test`, `npm run test:api-notify`, `docs/GLOBAL_HIRING_ROLLOUT.md` |
+| **Sales bots** — public website assistant (AI-labelled, consent-gated leads) and the rep copilot (drafts only, nothing sent); see `docs/SALES_BOTS.md` | `server/salesBots.mjs`, `src/components/SalesAssistant.tsx`, `src/pages/Queue.tsx` (Draft help) |
 | **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |
 | Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
 | **The library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |

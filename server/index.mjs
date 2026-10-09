@@ -31,10 +31,13 @@ import {
   researchConfigured, requestsConfigured,
 } from "./research.mjs";
 import {
+  ASSISTANT_DISCLOSURE, CONSENT_VERSION, assistantReply, captureAssistantLead, copilotDrafts,
+} from "./salesBots.mjs";
+import {
   runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView, scheduleAutoBuild, AUTO_BUILD_ENABLED,
 } from "./pipeline.mjs";
 import {
-  configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification,
+  configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification, notifyAssistantLead,
 } from "./notify.mjs";
 import { loadEnvFile } from "./envfile.mjs";
 
@@ -2278,6 +2281,52 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       t.outcomeNote = str(rec.note, 500);
       writeJson("targets.json", arr);
       return send(res, 200, { ok: true, target: queueView(t, { admin: true }) });
+    }
+
+    /* ── sales bots (server/salesBots.mjs) ───────────────────────────
+     * The website assistant is public and rate-limited. It answers, and it
+     * captures a lead only with explicit consent. The rep copilot drafts
+     * messages for a rep to review; it never sends anything.          */
+    if (p === "/api/assistant/chat" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "assistant-chat", 30, 10 * 60 * 1000)) return;
+      const payload = await body(req);
+      const out = await assistantReply(payload?.messages, { pricing: PRICING, membershipAvailable: membershipCheckoutAvailable() });
+      if (out.error) return send(res, 400, { ok: false, error: out.error });
+      return send(res, 200, { ok: true, disclosure: ASSISTANT_DISCLOSURE, ...out });
+    }
+    if (p === "/api/assistant/lead" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "assistant-lead", 5, 60 * 60 * 1000)) return;
+      const payload = await body(req);
+      const out = captureAssistantLead(payload && typeof payload === "object" ? payload : {});
+      if (!out.ok) return send(res, 400, { ok: false, error: out.error });
+      void notifyAssistantLead(out.lead).catch(() => undefined);
+      return send(res, 200, { ok: true, id: out.lead.id, consent: { version: CONSENT_VERSION, recorded: true } });
+    }
+    if (p === "/api/assistant/leads" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rows = readJson("assistant_leads.json", []);
+      return send(res, 200, Array.isArray(rows) ? rows : []);
+    }
+    if (p.startsWith("/api/targets/") && p.endsWith("/copilot") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (enforceRateLimit(req, res, `copilot:${who.user}`, 60, 60 * 60 * 1000)) return;
+      const id = decodeURIComponent(p.slice("/api/targets/".length, -"/copilot".length));
+      const list = readJson("targets.json", []);
+      const t = (Array.isArray(list) ? list : []).find((x) => x.id === id);
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (t.source === "demo") return send(res, 403, { ok: false, error: "demo-target-not-contactable" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (!["ready", "downloaded", "declined"].includes(t.status)) return send(res, 400, { ok: false, error: `not-draftable-${t.status}` });
+      const drafts = copilotDrafts(t, {
+        repName: who.account?.name || who.name || "",
+        pricing: PRICING,
+        siteUrl: t.specSiteUrl || "",
+      });
+      return send(res, 200, { ok: true, drafts, includesContact: false });
     }
 
     /* ── the overnight pipeline ──────────────────────────────────── */

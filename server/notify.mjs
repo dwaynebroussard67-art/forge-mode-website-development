@@ -455,3 +455,31 @@ export function notifyPipelineRun(run, gaveUp = []) {
   );
   return enqueue(subject, lines.join("\r\n"), "pipeline");
 }
+
+/**
+ * Owner email for a website-assistant lead. The visitor ticked a consent box
+ * that is recorded on the lead. Nothing was sent to the visitor, and the
+ * assistant made no promise about a sale, price, or timing.
+ */
+export function notifyAssistantLead(lead) {
+  const subject = `Website assistant lead — ${label(lead?.name)} — consent recorded`;
+  const lines = [
+    "A visitor asked the website assistant to be contacted and ticked the consent box.",
+    "",
+    `Name:       ${label(lead?.name)}`,
+    `Email:      ${label(lead?.email)}`,
+    `Phone:      ${label(lead?.phone)}`,
+    `Page:       ${label(lead?.sourcePage)}`,
+    `Consent:    ${label(lead?.consent?.version)} given at ${label(lead?.consent?.at)}`,
+    `Received:   ${label(lead?.createdAt)}`,
+    "",
+    "What they asked:",
+    ...wrap(lead?.note).map((entry) => `  ${entry}`),
+    "",
+    "Status: new. The assistant made no promise of a sale, price, or timing.",
+    "Contact them once, only in the way they asked, and honor any request to stop.",
+    "Nothing in this system contacted them automatically.",
+    "",
+  ];
+  return enqueue(subject, lines.join("\r\n"), "assistant-lead");
+}
