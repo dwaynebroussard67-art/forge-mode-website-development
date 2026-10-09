@@ -364,10 +364,17 @@ export default function Builder() {
       const qsVibe = params.get("vibe") || "";
       const qsPages = Number(params.get("pages") || "3");
       const patch: Partial<Brief> = {};
-      if (qsName) patch.businessName = qsName;
-      if (qsPhone) patch.phone = qsPhone;
-      if (qsTagline) patch.words = qsTagline;
-      if (qsAbout || qsCity) patch.notes = [qsAbout, qsCity ? `Serving ${qsCity}.` : ""].filter(Boolean).join(" ");
+      // Apply length-limited, non-empty values only.
+      if (qsName.trim().length > 0 && qsName.trim().length <= 120) patch.businessName = qsName.trim();
+      if (qsPhone.trim().length > 0 && qsPhone.trim().length <= 30) patch.phone = qsPhone.trim();
+      if (qsTagline.trim().length > 0 && qsTagline.trim().length <= 200) patch.words = qsTagline.trim();
+      if (qsAbout.trim().length > 0 || qsCity.trim().length > 0) {
+        const parts: string[] = [];
+        if (qsAbout.trim().length > 0 && qsAbout.trim().length <= 500) parts.push(qsAbout.trim());
+        if (qsCity.trim().length > 0 && qsCity.trim().length <= 100) parts.push(`Serving ${qsCity.trim()}.`);
+        if (parts.length) patch.notes = parts.join(" ");
+      }
+      // Whitelist-validate vibe — never pass through an unrecognized value.
       if (qsVibe) {
         const vibeMap: Record<string, string> = {
           sharp: "Sharp, classic, no-nonsense",
@@ -375,10 +382,15 @@ export default function Builder() {
           bold: "Bold, modern, high-energy",
           moody: "Moody, private, appointment-only",
         };
-        patch.vibe = vibeMap[qsVibe] || qsVibe;
+        if (vibeMap[qsVibe]) patch.vibe = vibeMap[qsVibe];
       }
       if (Object.keys(patch).length) setBrief((b) => ({ ...b, ...patch }));
-      if (qsPages && Number.isFinite(qsPages)) setPages(Math.min(10, Math.max(1, Math.round(qsPages))));
+      // Explicit range check — clamp pages to [1, 10].
+      if (Number.isFinite(qsPages) && qsPages >= 1 && qsPages <= 10) {
+        setPages(Math.round(qsPages));
+      } else if (Number.isFinite(qsPages)) {
+        setPages(qsPages < 1 ? 1 : 10);
+      }
       // Ask for generation through state, not a timer: the effect below runs
       // after the brief and page count above have committed, so generate()
       // sees the quick-start values instead of the first-render closure.

@@ -76,17 +76,15 @@ function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
   return lazy(() =>
     factory().catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
+      // Specific chunk-load signatures only — avoid false-positive reloads
+      // from unrelated import or network errors.
       const isChunkError =
-        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
-          message,
-        );
+        /Loading chunk \d+ failed/i.test(message) ||
+        /Failed to fetch dynamically imported module/i.test(message) ||
+        /ChunkLoadError/i.test(message);
       if (isChunkError && canReloadForChunk()) {
         markReloadForChunk();
-        // Cache-bust all module scripts by reloading once. The new HTML
-        // ships fresh chunk URLs so the next navigation works.
         window.location.reload();
-        // Return a never-resolving promise so Suspense shows the fallback
-        // until the reload tears the page down.
         return new Promise<T>(() => {});
       }
       throw err;
@@ -132,10 +130,11 @@ function useChunkGuards() {
     function onRejection(event: PromiseRejectionEvent) {
       const reason = event.reason;
       const message = reason instanceof Error ? reason.message : String(reason ?? "");
+      // Specific chunk-load signatures only.
       const isChunkError =
-        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(
-          message,
-        );
+        /Loading chunk \d+ failed/i.test(message) ||
+        /Failed to fetch dynamically imported module/i.test(message) ||
+        /ChunkLoadError/i.test(message);
       if (!isChunkError) return;
       if (!canReloadForChunk()) return;
       event.preventDefault();
@@ -145,9 +144,9 @@ function useChunkGuards() {
     function onError(event: ErrorEvent) {
       const message = event.message || "";
       if (
-        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
-          message,
-        ) &&
+        (/Loading chunk \d+ failed/i.test(message) ||
+          /Failed to fetch dynamically imported module/i.test(message) ||
+          /ChunkLoadError/i.test(message)) &&
         canReloadForChunk()
       ) {
         markReloadForChunk();
@@ -161,8 +160,14 @@ function useChunkGuards() {
       const href = anchor.getAttribute("href");
       if (!href || href.startsWith("http") || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
       try {
-        const path = new URL(href, window.location.origin).pathname;
-        prefetchLazyRoute(path);
+        const resolved = new URL(href, window.location.origin);
+        // Only prefetch same-origin internal routes — never external or
+        // unexpected paths. This also prevents prefetching on crafted hrefs.
+        if (resolved.origin !== window.location.origin) return;
+        const path = resolved.pathname;
+        // A failed prefetch must not surface as an unhandled rejection: that would
+        // be read as a chunk error and reload the page on hover.
+        if (lazyPrefetch[path]) lazyPrefetch[path]().catch(() => undefined);
       } catch {
         /* ignore */
       }
@@ -226,7 +231,11 @@ class AppErrorBoundary extends Component<
 
   render() {
     if (this.state.err) {
-      const msg = this.state.err.message || "Something broke while drawing this page.";
+      // Sanitize error message before rendering — strip any HTML tags and
+      // truncate to a safe length. React escapes by default but we defend
+      // in depth against crafted error messages from untrusted sources.
+      const raw = this.state.err.message || "Something broke while drawing this page.";
+      const msg = raw.replace(/<[^>]*>/g, "").slice(0, 500);
       return (
         <div className="grid min-h-screen place-items-center bg-paper px-5 py-24 text-ink">
           <div className="mx-auto max-w-lg text-center">
