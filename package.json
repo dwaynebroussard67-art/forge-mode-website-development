@@ -28,7 +28,8 @@
     "test:stripe-e2e": "node scripts/stripe-e2e.mjs",
     "test:research-bridge": "node scripts/test-research-bridge.mjs",
     "library:build": "node scripts/build-library.mjs",
-    "audit:library": "node scripts/build-library.mjs --check"
+    "audit:library": "node scripts/build-library.mjs --check",
+    "test:api-payment": "node scripts/api-payment-guard.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

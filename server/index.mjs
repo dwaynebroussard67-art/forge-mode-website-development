@@ -2619,10 +2619,26 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const hit = list.find((o) => o.id === id || o.orderId === id);
       if (!hit) return send(res, 404, { error: "not-found" });
       if (hit.status === "paid") return send(res, 200, { ok: true, already: true, id: hit.id });
+      /* Money-in guardrails. Marking an order paid is the moment a build is
+       * released, so it must be tied to real money: the exact amount that
+       * arrived and a unique payment reference (Cash App payment ID, etc.).
+       * One payment reference can only ever settle one order. */
+      const received = Math.round(Number(input.amountReceived) * 100) / 100;
+      if (!Number.isFinite(received) || Math.round(received * 100) !== Math.round(Number(hit.amount) * 100)) {
+        return send(res, 400, { error: "amount-mismatch", expected: Number(hit.amount) });
+      }
+      const reference = str(input.reference, 80).trim();
+      if (reference.length < 3) return send(res, 400, { error: "reference-required" });
+      const referenceKey = reference.toLowerCase();
+      if (list.some((o) => o !== hit && String(o.paidReference || "").toLowerCase() === referenceKey)) {
+        return send(res, 409, { error: "reference-already-used" });
+      }
       hit.status = "paid";
       hit.paidAt = new Date().toISOString();
       hit.paidVia = "manual";
       hit.paidBy = str(who.name || who.user, 80);
+      hit.paidAmount = received;
+      hit.paidReference = reference;
       writeJson("orders.json", list);
       return send(res, 200, { ok: true, id: hit.id });
     }

@@ -95,10 +95,17 @@ export default function Admin() {
    * phone) and now writes it on the books. Only unpaid orders grow a button. */
   async function confirmOrderPaid(o: OrderRecord) {
     if (orderBusy) return;
+    /* Money in must match the order before anything is released: the amount
+     * that actually arrived and the payment reference from Cash App / Stripe. */
+    const amountInput = window.prompt(`Amount actually received for ${o.id} (order total $${o.amount}):`, String(o.amount));
+    if (amountInput === null) return;
+    const amountReceived = Number(amountInput.trim());
+    const reference = window.prompt(`Payment reference for ${o.id} (Cash App payment ID, or Stripe ID). One reference can only settle one order:`, "");
+    if (reference === null) return;
     setOrderBusy(o.id);
     setOrderMsg("");
     try {
-      const r = await markOrderPaid(o.id);
+      const r = await markOrderPaid(o.id, amountReceived, reference.trim());
       setOrders(await listOrders());
       setOrderMsg(r.ok
         ? `Order ${o.id} marked paid — $${o.amount} on the books.`
