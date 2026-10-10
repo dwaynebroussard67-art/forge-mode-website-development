@@ -32,7 +32,8 @@
     "test:research-bridge": "node scripts/test-research-bridge.mjs",
     "library:build": "node scripts/build-library.mjs",
     "audit:library": "node scripts/build-library.mjs --check",
-    "test:api-payment": "node scripts/api-payment-guard.mjs"
+    "test:api-payment": "node scripts/api-payment-guard.mjs",
+    "test:pipeline": "node scripts/test-pipeline-merge.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

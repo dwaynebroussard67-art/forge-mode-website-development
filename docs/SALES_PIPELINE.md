@@ -70,7 +70,8 @@ Forge Sentinel is not the prospect pipeline. The currently available Sentinel ex
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `FM_PIPELINE_TIME` | `01:00` | Daily prospect-pipeline run time (API process must be running) |
-| `FM_TARGET_TTL_HOURS` | `24` | Ready/downloaded target expiry window |
+| `FM_TARGET_TTL_HOURS` | `24` | Ready target expiry window (no outcome by the next run rolls it to `no_contact`) |
+| `FM_DOWNLOAD_TTL_DAYS` | `7` | Downloaded packet expiry window, measured from the download. A rep can still log the sale inside this window. |
 | `FM_MODEL_URL` / `FM_MODEL_NAME` | unset | Optional local text-drafting model; not web research |
 
 Run the application locally with `npm start`. Relevant checks include `npm run smoke`, `npm run test:api-security`, `npm run test:api-stripe-webhook`, `npm run test:api-production`, and `npm run test:api-host`. Local tests do not configure DNS, Stripe Dashboard settings, production accounts, or a live deployment.

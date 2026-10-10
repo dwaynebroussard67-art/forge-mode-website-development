@@ -11,6 +11,9 @@
  * the next morning's run rolls to no_contact — a private capacity
  * signal for D, never a rep-facing strike. Default window 24h from
  * readyAt; FM_TARGET_TTL_HOURS changes it (48 = the dossier's alternate).
+ * A packet a rep has downloaded is not on that clock. It rolls only after
+ * FM_DOWNLOAD_TTL_DAYS (default 7) from downloadedAt, so a rep can still
+ * log the sale.
  *
  * Self-sourced targets skip the research step; same build pipeline.   */
 import { readJson, writeJson, uid } from "./db.mjs";
@@ -104,64 +107,83 @@ export async function buildTarget(t, { useModel = true } = {}) {
 }
 
 /* ── the nightly run ──────────────────────────────────────────────── */
-export async function runPipeline({ trigger = "scheduled" } = {}) {
-  const targets = readJson("targets.json", []);
-  const list = Array.isArray(targets) ? targets : [];
-  const now = Date.now();
-  const ttl = TARGET_TTL_MS();
-  let built = 0;
+/** Downloaded packets get a longer window: a rep may still be working them. */
+export const DOWNLOAD_TTL_MS = () => Math.max(1, Number(process.env.FM_DOWNLOAD_TTL_DAYS) || 7) * 24 * 60 * 60 * 1000;
+
+/** The soft mark. Pure: mutates `list` and returns how many rows rolled.
+ *  - `ready` with no outcome after the ready window rolls to no_contact.
+ *  - `downloaded` (a packet a rep pulled) rolls only after the download
+ *    window, measured from downloadedAt. Rolling it after 24h would hide a
+ *    lead the rep is still working and block their sale.                  */
+export function rollStaleTargets(list, now, { readyTtlMs = TARGET_TTL_MS(), downloadTtlMs = DOWNLOAD_TTL_MS() } = {}) {
   let rolled = 0;
-  let recovered = 0;
-
-  // crash recovery — a run that died mid-build leaves stale `building` rows
   for (const t of list) {
-    if (t.status === "building" && t.buildStartedAt && now - new Date(t.buildStartedAt).getTime() > 30 * 60 * 1000) {
-      t.status = "queued";
-      delete t.buildStartedAt;
-      recovered++;
-    }
-  }
-
-  // the soft mark — ready/downloaded with no outcome by this morning rolls off.
-  // Private to D: the rep-facing queue simply stops showing it.
-  for (const t of list) {
-    if ((t.status === "ready" || t.status === "downloaded") && t.readyAt && now - new Date(t.readyAt).getTime() > ttl) {
+    if (t.status === "ready" && t.readyAt && now - new Date(t.readyAt).getTime() > readyTtlMs) {
+      t.status = "no_contact";
+      t.rolledAt = new Date(now).toISOString();
+      rolled++;
+    } else if (t.status === "downloaded" && (t.downloadedAt || t.readyAt) && now - new Date(t.downloadedAt || t.readyAt).getTime() > downloadTtlMs) {
       t.status = "no_contact";
       t.rolledAt = new Date(now).toISOString();
       rolled++;
     }
   }
+  return rolled;
+}
 
-  // build every queued target
-  for (const t of list) {
-    if (t.status !== "queued") continue;
-    t.status = "building";
-    t.buildStartedAt = new Date(now).toISOString();
+/** Apply finished builds to a freshly read list. Only rows still `queued`
+ *  take a result. Anything a rep or the owner changed during the run wins.
+ *  Returns how many rows became ready.                                     */
+export function applyBuildPatches(list, patches) {
+  let ready = 0;
+  for (const [id, fields] of patches) {
+    const row = list.find((x) => x.id === id);
+    if (!row || row.status !== "queued") continue;
+    Object.assign(row, fields);
+    if (fields.status === "ready") ready++;
+  }
+  return ready;
+}
+
+export async function runPipeline({ trigger = "scheduled" } = {}) {
+  const now = Date.now();
+  // Snapshot only to pick work. Builds take real time, so the API can write
+  // during them. Results are merged into a fresh read, never this snapshot.
+  const snapshot = readJson("targets.json", []);
+  const work = (Array.isArray(snapshot) ? snapshot : []).filter((t) => t.status === "queued");
+  const patches = new Map();
+
+  for (const t of work) {
     try {
       const out = await buildTarget(t);
-      t.research = out.research;
-      t.specSiteUrl = out.specSiteUrl;
-      t.pitchNotes = out.pitchNotes;
-      t.contactInfo = {
-        owner: t.owner || "",
-        phone: t.phone || "",
-        email: t.email || "",
-        address: t.address || "",
-        // Presence of operator-supplied contact details is not verification.
-        verified: false,
-      };
-      t.builtAt = new Date(now).toISOString();
-      t.readyAt = t.builtAt;
-      t.status = "ready";
-      built++;
+      patches.set(t.id, {
+        research: out.research,
+        specSiteUrl: out.specSiteUrl,
+        pitchNotes: out.pitchNotes,
+        contactInfo: {
+          owner: t.owner || "",
+          phone: t.phone || "",
+          email: t.email || "",
+          address: t.address || "",
+          // Presence of operator-supplied contact details is not verification.
+          verified: false,
+        },
+        builtAt: new Date(now).toISOString(),
+        readyAt: new Date(now).toISOString(),
+        status: "ready",
+      });
     } catch (e) {
-      // never leave a rep staring at a half-built row — back it into tonight's retry
-      t.status = "queued";
-      delete t.buildStartedAt;
-      t.lastBuildError = String(e?.message || e).slice(0, 300);
+      // never leave a rep staring at a half-built row; retry on the next run
+      patches.set(t.id, { status: "queued", lastBuildError: String(e?.message || e).slice(0, 300) });
     }
   }
 
+  // Read, change, and write with no await in between. The API cannot
+  // interleave with this block, so nothing it wrote is lost.
+  const fresh = readJson("targets.json", []);
+  const list = Array.isArray(fresh) ? fresh : [];
+  const built = applyBuildPatches(list, patches);
+  const rolled = rollStaleTargets(list, now);
   writeJson("targets.json", list);
 
   const run = {
@@ -169,7 +191,7 @@ export async function runPipeline({ trigger = "scheduled" } = {}) {
     trigger,
     built,
     rolled,
-    recovered,
+    recovered: 0,
   };
   const runs = readJson("pipeline_runs.json", []);
   const runList = Array.isArray(runs) ? runs : [];
