@@ -6,7 +6,6 @@ import { tierOf } from "../lib/portal";
 import { cn } from "../utils/cn";
 
 const links = [
-  { to: "/keep-the-lights-on", label: "Keep the Lights On" },
   { to: "/", label: "Home" },
   { to: "/quickstart", label: "Fast start" },
   { to: "/templates", label: "Templates" },
@@ -16,6 +15,7 @@ const links = [
   { to: "/pricing", label: "Pricing" },
   { to: "/about", label: "About" },
   { to: "/careers", label: "Hiring" },
+  { to: "/keep-the-lights-on", label: "Keep the Lights On" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and

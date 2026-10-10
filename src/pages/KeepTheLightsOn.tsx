@@ -31,7 +31,7 @@ function DonateButton({ className = "klo-cta" }: { className?: string }) {
       <p className="klo-cta-pending" role="note">
         <strong>The donation link isn’t connected yet.</strong>
         <span>
-          When {CAMPAIGN.organizer}’s fundraiser is live, the link lands here —
+          When the fundraiser is live, the link lands here —
           and this page will say so plainly.
         </span>
       </p>
@@ -106,7 +106,7 @@ export default function KeepTheLightsOn() {
 
           <p className="klo-credit">
             <span className="klo-hair" aria-hidden="true" />
-            An initiative by <b>{CAMPAIGN.organizer}</b>
+            An initiative by <b>{CAMPAIGN.organizer}</b> and <b>{CAMPAIGN.coOrganizer}</b>
             <br />
             Donations collected through <b>{FUNDRAISER.platform}</b>
             <br />
@@ -283,7 +283,7 @@ export default function KeepTheLightsOn() {
         alt="Two people sitting across a kitchen table at night, a notebook open between them, working through a plan"
         kicker="Six — the table"
         title="Two people. One kitchen table. One notebook."
-        body={`${CAMPAIGN.organizer} brought it up. Her brother had lived it. Neither of them can fix poverty — that was never the plan, and this page will not pretend otherwise. They just did not want one more kid walking home in the dark.`}
+        body={`${CAMPAIGN.coOrganizer} brought it up. Her brother had lived it. Neither of them can fix poverty — that was never the plan, and this page will not pretend otherwise. They just did not want one more kid walking home in the dark.`}
       />
 
       {/* ── VII. the plan ─────────────────────────────────────────── */}
@@ -464,8 +464,8 @@ export default function KeepTheLightsOn() {
             <DonateButton />
           </div>
           <p className="klo-gratitude">
-            {CAMPAIGN.hostShort} says thank you. <b>{CAMPAIGN.organizer}</b> says
-            thank you.{" "}
+            {CAMPAIGN.hostShort} says thank you. <b>{CAMPAIGN.organizer}</b> and{" "}
+            <b>{CAMPAIGN.coOrganizer}</b> say thank you.{" "}
             <span className="klo-big">
               But the children are the ones who will be grateful.
             </span>
@@ -482,7 +482,7 @@ export default function KeepTheLightsOn() {
         <div className="klo-wrap">
           <p className="klo-footer-head">
             <strong>{CAMPAIGN.title}</strong> — hosted by {CAMPAIGN.host}. An
-            initiative by {CAMPAIGN.organizer}.
+            initiative by {CAMPAIGN.organizer} and {CAMPAIGN.coOrganizer}.
           </p>
           <div className="klo-disc">
             <p>

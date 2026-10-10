@@ -139,7 +139,7 @@ export const REASONS: readonly { n: string; title: string; body: string }[] = [
  * Kept as an array of paragraphs so the page and the clipboard get the
  * exact same words. `{{date}}` is filled at render time.              */
 export const LETTER_PARAGRAPHS: readonly string[] = [
-  `My name is ${FOUNDER}. I run a small company called ${CAMPAIGN.host}. I am writing on behalf of a fundraiser organized by my sister, ${CAMPAIGN.organizer}, and I am going to make this short, because you are busy and the ask is simple.`,
+  `My name is ${FOUNDER}. I run a small company called ${CAMPAIGN.host}. I am writing about a fundraiser I set up, which my sister, ${CAMPAIGN.coOrganizer}, is co-organizing, and I am going to make this short, because you are busy and the ask is simple.`,
 
   "Beginning in 2026, a growing list of states stopped allowing candy to be purchased with SNAP benefits. The rules differ state to state and a few have been paused in court, but the direction is clear. In most of those states the benefit amount did not change — only what it can buy did.",
 
@@ -174,7 +174,7 @@ export function letterText(): string {
     `Founder, ${CAMPAIGN.host}`,
     `${SITE.email} · ${SITE.phone}`,
     "",
-    `${CAMPAIGN.title} — an initiative by ${CAMPAIGN.organizer}. ${IS_PREVIEW_TEXT()}`,
+    `${CAMPAIGN.title} — an initiative by ${CAMPAIGN.organizer} and ${CAMPAIGN.coOrganizer}. ${IS_PREVIEW_TEXT()}`,
   ].join("\n\n");
 }
 

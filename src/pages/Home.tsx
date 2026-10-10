@@ -6,6 +6,7 @@ import HeadlinerGrid from "../components/HeadlinerGrid";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { industryList, templates } from "../data/templates";
+import { CAMPAIGN } from "../data/keepTheLightsOn";
 
 const marquee = [
   "Project-specific timing", "Build manifest", "Manual site audit", "Exportable site files", "You choose hosting",
@@ -110,9 +111,6 @@ export default function Home() {
             ongoing customer-site monitoring.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link to="/keep-the-lights-on" className="btn-ghost on-dark border-white/35 text-white hover:border-ember hover:bg-ember hover:text-white">
-              Keep the Lights On
-            </Link>
             <Link to="/quickstart" className="btn-ember">
               Start your site — under 2 minutes <ArrowRight size={16} />
             </Link>
@@ -303,6 +301,21 @@ export default function Home() {
               </Link>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* ── KEEP THE LIGHTS ON — one quiet mention, mid-page ── */}
+      <section className="border-y border-line bg-paper-2/60">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-12 md:flex-row md:items-center md:justify-between md:px-8">
+          <div>
+            <MLabel>A Halloween candy fund</MLabel>
+            <p className="mt-2 max-w-2xl text-muted">
+              {CAMPAIGN.subtitle} Organized by {CAMPAIGN.organizer} and {CAMPAIGN.coOrganizer}.
+            </p>
+          </div>
+          <Link to="/keep-the-lights-on" className="btn-ghost shrink-0">
+            Read about Keep the Lights On <ArrowRight size={16} />
+          </Link>
         </div>
       </section>
 

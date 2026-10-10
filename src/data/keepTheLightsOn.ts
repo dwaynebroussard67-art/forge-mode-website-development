@@ -26,7 +26,10 @@ export const CAMPAIGN = {
   title: "Keep the Lights On",
   subtitle: "A Halloween candy fund for the streets that can’t afford one.",
   tagline: "#KeepHalloweenHappy",
-  organizer: "Jodi Suire",
+  /** Lead organizer. Holds the GoFundMe campaign. */
+  organizer: "Dwayne Broussard",
+  /** Co-organizer. Brought the idea up; co-organizes the campaign. */
+  coOrganizer: "Jodi Suire",
   host: "Forge Mode Website Development Incorporated",
   hostShort: "Forge Mode",
 } as const;
@@ -68,7 +71,7 @@ export const VOICES: readonly {
   {
     id: "organizer-close",
     who: "Jodi Suire",
-    role: "Organizer",
+    role: "Co-organizer",
     blurb: "Jodi closes it out in her own words.",
     src: "",
   },

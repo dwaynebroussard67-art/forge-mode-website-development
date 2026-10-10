@@ -416,7 +416,7 @@ function OutreachInner() {
       </section>
 
       <p className="out-foot">
-        {CAMPAIGN.title} is an initiative by {CAMPAIGN.organizer}, hosted by {CAMPAIGN.hostShort}.
+        {CAMPAIGN.title} is an initiative by {CAMPAIGN.organizer} and {CAMPAIGN.coOrganizer}, hosted by {CAMPAIGN.hostShort}.
         Nothing on this page is public, and nothing here collects donations.
       </p>
     </div>

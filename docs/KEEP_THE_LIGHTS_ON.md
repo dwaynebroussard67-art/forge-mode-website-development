@@ -3,7 +3,7 @@
 **Route:** `/keep-the-lights-on`
 **Content source:** `src/data/keepTheLightsOn.ts`
 **Presented by:** Forge Mode Website Development Incorporated
-**Organized by:** Jodi Suire
+**Organized by:** Dwayne Broussard (lead organizer; holds the GoFundMe) and Jodi Suire (co-organizer)
 **Status:** Written, built, and launched with live GoFundMe link. Awaiting three videos.
 
 ---
