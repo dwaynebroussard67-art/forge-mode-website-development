@@ -6,6 +6,7 @@ import { tierOf } from "../lib/portal";
 import { cn } from "../utils/cn";
 
 const links = [
+  { to: "/keep-the-lights-on", label: "Keep the Lights On" },
   { to: "/", label: "Home" },
   { to: "/quickstart", label: "Fast start" },
   { to: "/templates", label: "Templates" },

@@ -21,6 +21,7 @@ export default function Footer() {
           <div className="space-y-3 text-sm">
             <p className="mlabel on-dark mb-4">Explore</p>
             {[
+              ["/keep-the-lights-on", "Keep the Lights On"],
               ["/templates", "Template gallery"],
               ["/builder", "Build your site"],
               ["/sentinel", "Forge Sentinel"],
@@ -28,7 +29,6 @@ export default function Footer() {
               ["/portal", "Customer portal"],
               ["/about", "Our story"],
               ["/careers", "Hiring — worldwide, in your language"],
-              ["/keep-the-lights-on", "Keep the Lights On"],
               ["/sponsors", "Open letter to the candy industry"],
     ["/gallery", "Picture library — every photo, unnamed"],
               ["/playbook", "Staff playbook"],
