@@ -7,6 +7,20 @@
 - **Working branch:** `arena/7f05fb44-forge-mode-website-development`. All fixes below are on this branch.
 - **Scope:** what PR #34 built, what it claims, what is still not built, and every crack found in what should work. Product, pricing, and policy items are routed to the owner (section 5), not changed.
 
+## 0. Status 2026-10-10 — merged with master (addendum)
+
+Master moved three PRs after `35f9782`: **#35** (money-in guardrails), **#38** ("Red-team fixes on PR #34" — an overlapping repair of RT-01/RT-02 by another session), and **#37** (worldwide hiring: 12-language careers, 21 markets, owner-only hiring decisions, application email). This branch merged master (`a0cd837`) in `a9d5e5d`; resolution choices:
+
+- **RT-01 (reload loop):** kept master/PR #38's refined guard (timestamp-windowed, tighter chunk-error signatures) and added back the WebKit signature `Importing a module script failed` from this branch's fix. Harness: loop bounded, 1 reload over 2 loads.
+- **RT-02 (hand-off):** kept master/PR #38's state-driven `quickForge` effect and the pages clamp; verified the typed name and phone still reach the preview (harness 10/10). `generate()` keeps its optional override params as an escape hatch.
+- **RT-06 (fundraiser unlink):** kept this branch's unlink over master's inherited live URL — master's copy predated the owner decision, and its own retained comment says the url "stays empty until the fundraiser is actually live". Smoke now asserts the unconnected state, with flip instructions in `scripts/smoke.mjs`.
+- **Nav:** kept both the restored `/playbook` link and master's new `/careers` link.
+- Journey field matcher kept "the feel" (merged Builder renders "The feel you want"; "vibe" matched nothing).
+
+Post-merge verification: `tsc` PASS, `npm run build` PASS, smoke **173/0**, journey **0 blocker · 0 high · 0 medium**, reload-loop and Quick Start hand-off harnesses PASS, invented-facts probe shows placeholders only (trades "Licensed, insured" remains an owner decision), `test:api-proxy` (RT-03), `test:api-security`, `test:api-production`, `test:api-host`, `test:api-stripe-webhook`, `test:research-bridge`, `security:render`, and all audits (`variety`, `industries`, `pricing`, `stack`, `library`, master's `audit:hiring`) PASS. Stripe live checks still need keys.
+
+Master also brought `server/notify.mjs` (SMTP application email, `FM_SMTP_*` env) — the transport RT-07 planned to add. RT-07 should now build on that instead of a new client.
+
 ## 1. Bottom line
 
 - PR #34 is not safe as merged. Two of its headline fixes do not work: the chunk-retry guard reloads on every load, and the Quick Start hand-off drops the customer's brief from the generated preview. Its own smoke run was red (three new failures) and its "placeholder purge" claim was false.

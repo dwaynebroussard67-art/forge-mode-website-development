@@ -376,14 +376,17 @@ await waitFor(".klo-plate");
   check("the page refuses to claim a nationwide ban", lower.includes("louisiana only"));
 
   const ctas = all(".klo-cta");
-  // The GoFundMe campaign is connected: the donate button is live, points at
-  // the campaign, and the draft banner and unconnected notice are both gone.
-  const expectedFundraiser = "https://gofund.me/05b9e2c41";
-  check("a donate button renders once the fundraiser is connected", ctas.length >= 1, `${ctas.length} live CTAs`);
-  check("every configured donation link uses the fundraiser destination", ctas.every((cta) => cta.getAttribute("href") === expectedFundraiser), `${ctas.length} links`);
-  check("configured state does not show the unconnected notice", all(".klo-cta-pending").length === 0);
-  check("the working-draft banner is gone once connected", !find(".klo-draftbar"));
-  check("the footer discloses the fundraiser platform and no-host-portion promise", lower.includes("gofundme") && lower.includes("does not collect, hold, process, or receive"));
+  // The fundraiser is deliberately unlinked until the launch gates close
+  // (RT-06, owner decision). While FUNDRAISER.url is "" the page must never
+  // render something that looks like a working donate button. When the gates
+  // close and https://gofund.me/05b9e2c41 is restored, flip these assertions:
+  // ctas.length >= 1, every href === the campaign, no .klo-cta-pending, no
+  // .klo-draftbar, footer discloses the platform and the no-host-portion
+  // promise.
+  check("no donate button renders while the fundraiser is unconnected", ctas.length === 0, `${ctas.length} live CTAs`);
+  check("the unconnected state is stated, not hidden", all(".klo-cta-pending").length >= 1);
+  check("the working-draft banner is visible", !!find(".klo-draftbar"));
+  check("the page still says it collects nothing", lower.includes("does not accept donations"));
 
   const videos = all(".klo-vempty");
   check("video slots are shown as empty rather than as fake players", videos.length === 3 && all(".klo-vframe").length === 0, `${videos.length} slots`);
