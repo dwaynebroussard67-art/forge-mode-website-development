@@ -110,6 +110,9 @@ export default function Home() {
             ongoing customer-site monitoring.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
+            <Link to="/keep-the-lights-on" className="btn-ghost on-dark border-white/35 text-white hover:border-ember hover:bg-ember hover:text-white">
+              Keep the Lights On
+            </Link>
             <Link to="/quickstart" className="btn-ember">
               Start your site — under 2 minutes <ArrowRight size={16} />
             </Link>
