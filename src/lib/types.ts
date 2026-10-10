@@ -299,8 +299,25 @@ export interface ApplicationRecord {
   selfEvaluation?: string[];
   availability?: string;
   why?: string;
+  /** Market id from src/config/hiring.json — where the applicant wants to sell. */
+  market?: string;
+  /** Free-text city/country the applicant typed. */
+  location?: string;
+  /** Language code from src/config/hiring.json for contacting them. */
+  language?: string;
+  /** Applicant confirmed they may legally work where they live. */
+  workAuthorization?: boolean;
   createdAt: string;
+  /**
+   * Hiring decisions belong to the owner. Applications are created "pending"
+   * and only POST /api/applications/status (owner-only) can move them; the
+   * server ignores any status a caller supplies.
+   */
   status: "pending" | "approved" | "rejected" | "onboarded";
+  statusUpdatedAt?: string;
+  statusUpdatedBy?: string;
+  /** Set when an older auto-assigned approval was corrected back to pending. */
+  statusNote?: string;
   source?: string;
   trainingAccessedAt?: string;
   trainingAccessCount?: number;

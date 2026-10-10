@@ -2,26 +2,28 @@ import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
 import Nav from "./components/Nav";
-import About from "./pages/About";
-import Admin from "./pages/Admin";
-import Builder from "./pages/Builder";
-import Contact from "./pages/Contact";
-import Home from "./pages/Home";
-import Headliners from "./pages/Headliners";
-import Playbook from "./pages/Playbook";
-import QuickStart from "./pages/QuickStart";
-import Portal from "./pages/Portal";
-import Pricing from "./pages/Pricing";
-import Pay from "./pages/Pay";
-import Templates from "./pages/Templates";
-import Sentinel from "./pages/Sentinel";
-import SalesIntake from "./pages/SalesIntake";
-import Start from "./pages/Start";
-import Training from "./pages/Training";
-import Queue from "./pages/Queue";
-import AddTarget from "./pages/AddTarget";
-import BuildRequest from "./pages/BuildRequest";
-import Commissions from "./pages/Commissions";
+
+const About = lazyWithRetry(() => import("./pages/About"));
+const Admin = lazyWithRetry(() => import("./pages/Admin"));
+const Builder = lazyWithRetry(() => import("./pages/Builder"));
+const Contact = lazyWithRetry(() => import("./pages/Contact"));
+const Home = lazyWithRetry(() => import("./pages/Home"));
+const Headliners = lazyWithRetry(() => import("./pages/Headliners"));
+const Playbook = lazyWithRetry(() => import("./pages/Playbook"));
+const QuickStart = lazyWithRetry(() => import("./pages/QuickStart"));
+const Portal = lazyWithRetry(() => import("./pages/Portal"));
+const Pricing = lazyWithRetry(() => import("./pages/Pricing"));
+const Pay = lazyWithRetry(() => import("./pages/Pay"));
+const Templates = lazyWithRetry(() => import("./pages/Templates"));
+const Sentinel = lazyWithRetry(() => import("./pages/Sentinel"));
+const SalesIntake = lazyWithRetry(() => import("./pages/SalesIntake"));
+const Start = lazyWithRetry(() => import("./pages/Start"));
+const Training = lazyWithRetry(() => import("./pages/Training"));
+const Queue = lazyWithRetry(() => import("./pages/Queue"));
+const AddTarget = lazyWithRetry(() => import("./pages/AddTarget"));
+const BuildRequest = lazyWithRetry(() => import("./pages/BuildRequest"));
+const Commissions = lazyWithRetry(() => import("./pages/Commissions"));
+const Careers = lazyWithRetry(() => import("./pages/Careers"));
 
 /* ── Resilient lazy loading ──────────────────────────────────────────
  * When a new deploy ships, old chunk hashes disappear from the server.
@@ -41,10 +43,34 @@ import Commissions from "./pages/Commissions";
  *      recovery button instead.
  */
 
-const CHUNK_RETRY_FLAG = "fm_chunk_reloaded";
-const didRetry = () => sessionStorage.getItem(CHUNK_RETRY_FLAG) === "1";
-const markRetried = () => sessionStorage.setItem(CHUNK_RETRY_FLAG, "1");
-const clearRetry = () => sessionStorage.removeItem(CHUNK_RETRY_FLAG);
+/* A stale-chunk reload is allowed at most once per window. A timestamp, not
+ * a boolean flag: nothing clears it on mount, so the page that loads after
+ * the reload can't re-arm the guard and loop. */
+const RELOAD_KEY = "fm_chunk_reload_at";
+const RELOAD_WINDOW_MS = 15_000;
+function canReloadForChunk(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) || "0");
+    return !(last && Date.now() - last < RELOAD_WINDOW_MS);
+  } catch {
+    // Storage unavailable: we can't prove a reload won't loop, so don't reload.
+    return false;
+  }
+}
+function markReloadForChunk() {
+  try {
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+}
+function clearReloadMark() {
+  try {
+    sessionStorage.removeItem(RELOAD_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
   factory: () => Promise<T>,
@@ -54,24 +80,26 @@ function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
   // behaviour) let a persistently missing chunk reload the page on every load
   // and on every hover prefetch (C1). Now: at most one automatic reload per tab.
   return lazy(() =>
-    factory()
-      .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err);
-        const isChunkError =
-          /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
-            message,
-          );
-        if (isChunkError && !didRetry()) {
-          markRetried();
-          // Cache-bust all module scripts by reloading once. The new HTML
-          // ships fresh chunk URLs so the next navigation works.
-          window.location.reload();
-          // Return a never-resolving promise so Suspense shows the fallback
-          // until the reload tears the page down.
-          return new Promise<T>(() => {});
-        }
-        throw err;
-      }),
+    factory().catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      // Specific chunk-load signatures only — avoid false-positive reloads
+      // from unrelated import or network errors.
+      const isChunkError =
+        /Loading chunk \d+ failed/i.test(message) ||
+        /Failed to fetch dynamically imported module/i.test(message) ||
+        /ChunkLoadError/i.test(message) ||
+        /Importing a module script failed/i.test(message);
+      if (isChunkError && canReloadForChunk()) {
+        markReloadForChunk();
+        // Cache-bust all module scripts by reloading once. The new HTML
+        // ships fresh chunk URLs so the next navigation works.
+        window.location.reload();
+        // Return a never-resolving promise so Suspense shows the fallback
+        // until the reload tears the page down.
+        return new Promise<T>(() => {});
+      }
+      throw err;
+    }),
   );
 }
 
@@ -89,7 +117,7 @@ const Sponsors = lazyWithRetry(prefetchSponsors);
 const Outreach = lazyWithRetry(prefetchOutreach);
 const Gallery = lazyWithRetry(prefetchGallery);
 
-const lazyPrefetch: Record<string, () => unknown> = {
+const lazyPrefetch: Record<string, () => Promise<unknown>> = {
   "/keep-the-lights-on": prefetchKeepTheLightsOn,
   "/sponsors": prefetchSponsors,
   "/outreach": prefetchOutreach,
@@ -98,7 +126,9 @@ const lazyPrefetch: Record<string, () => unknown> = {
 
 function prefetchLazyRoute(path: string) {
   const fn = lazyPrefetch[path];
-  if (fn) void fn();
+  // A failed prefetch must not surface as an unhandled rejection: that would
+  // be read as a chunk error and reload the page on hover.
+  if (fn) fn().catch(() => undefined);
 }
 
 /* Catch chunk errors that escape lazy() (e.g. the first retry already
@@ -111,27 +141,28 @@ function useChunkGuards() {
     function onRejection(event: PromiseRejectionEvent) {
       const reason = event.reason;
       const message = reason instanceof Error ? reason.message : String(reason ?? "");
+      // Specific chunk-load signatures only.
       const isChunkError =
-        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(
-          message,
-        );
+        /Loading chunk \d+ failed/i.test(message) ||
+        /Failed to fetch dynamically imported module/i.test(message) ||
+        /ChunkLoadError/i.test(message);
       if (!isChunkError) return;
-      // Already reloaded once this session: leave the error to the boundary.
+      // Already reloaded once this tab: leave the error to the boundary.
       // Do not clear the flag here, or the next failure reloads again.
-      if (didRetry()) return;
+      if (!canReloadForChunk()) return;
       event.preventDefault();
-      markRetried();
+      markReloadForChunk();
       window.location.reload();
     }
     function onError(event: ErrorEvent) {
       const message = event.message || "";
       if (
-        /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
-          message,
-        ) &&
-        !didRetry()
+        (/Loading chunk \d+ failed/i.test(message) ||
+          /Failed to fetch dynamically imported module/i.test(message) ||
+          /ChunkLoadError/i.test(message)) &&
+        canReloadForChunk()
       ) {
-        markRetried();
+        markReloadForChunk();
         window.location.reload();
       }
     }
@@ -142,8 +173,13 @@ function useChunkGuards() {
       const href = anchor.getAttribute("href");
       if (!href || href.startsWith("http") || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
       try {
-        const path = new URL(href, window.location.origin).pathname;
-        prefetchLazyRoute(path);
+        const resolved = new URL(href, window.location.origin);
+        // Only prefetch same-origin internal routes — never external or
+        // unexpected paths. This also prevents prefetching on crafted hrefs.
+        if (resolved.origin !== window.location.origin) return;
+        /* One helper owns the "never let a failed prefetch look like a chunk
+         * error" rule, so hover-prefetch and any future caller agree. */
+        prefetchLazyRoute(resolved.pathname);
       } catch {
         /* ignore */
       }
@@ -207,7 +243,11 @@ class AppErrorBoundary extends Component<
 
   render() {
     if (this.state.err) {
-      const msg = this.state.err.message || "Something broke while drawing this page.";
+      // Sanitize error message before rendering — strip any HTML tags and
+      // truncate to a safe length. React escapes by default but we defend
+      // in depth against crafted error messages from untrusted sources.
+      const raw = this.state.err.message || "Something broke while drawing this page.";
+      const msg = raw.replace(/<[^>]*>/g, "").slice(0, 500);
       return (
         <div className="grid min-h-screen place-items-center bg-paper px-5 py-24 text-ink">
           <div className="mx-auto max-w-lg text-center">
@@ -221,7 +261,8 @@ class AppErrorBoundary extends Component<
                 type="button"
                 className="btn-ember"
                 onClick={() => {
-                  clearRetry();
+                  // A deliberate reload is always allowed.
+                  clearReloadMark();
                   window.location.reload();
                 }}
               >
@@ -324,6 +365,7 @@ function Shell() {
       <div className="flex min-h-screen flex-col bg-paper text-ink">
         <Nav />
         <main id="main" className="flex-1" role="main">
+          <Suspense fallback={<LazyFallback label="the page" />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/start" element={<Start />} />
@@ -340,6 +382,7 @@ function Shell() {
             <Route path="/account" element={<Portal />} />
             <Route path="/order" element={<Portal />} />
             <Route path="/about" element={<About />} />
+            <Route path="/careers" element={<Careers />} />
             <Route path="/contact" element={<Contact />} />
             <Route
               path="/keep-the-lights-on"
@@ -386,6 +429,7 @@ function Shell() {
             <Route path="/onboard" element={<SalesIntake />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </main>
         <Footer />
       </div>

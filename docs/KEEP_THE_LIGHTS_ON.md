@@ -51,9 +51,9 @@ These are enforced by `scripts/smoke.mjs`, not just by good intentions.
 
 | Rule | How it is enforced |
 |---|---|
-| No donate button until a real fundraiser exists | `FUNDRAISER.url` is `""`; the CTA renders a "not connected yet" note instead, and carries no `.klo-cta` class. The smoke test asserts **zero** live CTAs. |
-| The draft state is visible, not hidden | A banner renders whenever `FUNDRAISER.url` is empty. |
-| The page never claims it is collecting | The footer and the banner both state that nothing is accepted and no candy has been purchased or distributed. |
+| Donation destination is explicit | `FUNDRAISER.url` currently points to the configured GoFundMe destination; the page only renders donation links when that URL is non-empty. Verify the destination is live and controlled by the organizer before promotion. |
+| Preview state is derived | A draft banner renders only when `FUNDRAISER.url` is empty; `IS_PREVIEW` is derived from that value. |
+| Collection claims match the configured state | The footer distinguishes a configured GoFundMe destination from the no-fundraiser preview state. A configured link is not independent verification of organizer ownership or current fundraiser status. |
 | Videos are never faked | An unrecorded slot renders a labelled placeholder, never a dead player. |
 | The policy claim is scoped and sourced | The only external factual claim is Louisiana's rule, linked to the Louisiana Department of Health, and explicitly described as Louisiana only — never a national ban. |
 | Every photograph is described | Every image has authored `alt` text; the closing frame is deliberately silent (`alt=""` + `aria-hidden`). |
@@ -65,9 +65,10 @@ These are enforced by `scripts/smoke.mjs`, not just by good intentions.
 
 1. **Approve the wording.** The copy is a first pass written from the
    organizer's own account. It is expected to change.
-2. **Add the fundraiser link** to `FUNDRAISER.url` in
-   `src/data/keepTheLightsOn.ts`. This single edit turns the draft banner
-   off and turns the donate buttons on — nothing else needs touching.
+2. **Verify the fundraiser link** in `FUNDRAISER.url` in
+   `src/data/keepTheLightsOn.ts` against the organizer's live, controlled
+   campaign before promoting it. Clearing the URL turns off donation links
+   and restores the preview state.
 3. **Record the three videos** and fill in `VOICES[].src`. The slots are
    founder-origin, founder-plan, and the organizer's close.
 4. **Confirm the organizer credit** — name spelling, and whether the

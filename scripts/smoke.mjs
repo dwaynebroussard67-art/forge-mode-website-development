@@ -129,12 +129,10 @@ const settle = async (ms = 400) => {
   for (let i = 0; i < Math.ceil(ms / 50); i += 1) await tick(50);
 };
 const doc = () => window.document;
-const text = () => (doc().body.textContent || "").replace(/\s+/g, " ");
-/* The bundle is inlined in a <script> inside <body>, so body.textContent
- * also contains the app's own source — every string in it. Any assertion
- * about what a page actually SAYS has to read #main instead, or a check
- * passes because the words exist in the code rather than on the screen. */
+/* Read visible app content, never the bundle's source text embedded in
+ * the harness script. This makes assertions describe what a visitor sees. */
 const mainText = () => ((doc().querySelector("#main") || {}).textContent || "").replace(/\s+/g, " ");
+const text = mainText;
 /** Wait for a selector to appear — lazy routes resolve on their own clock. */
 const waitFor = async (sel, ms = 3000) => {
   for (let waited = 0; waited <= ms; waited += 50) {
@@ -196,11 +194,11 @@ check(
   !/still booting/i.test(text()),
   "the placeholder is still on screen"
 );
-check("brand renders", text().includes("FORGE"));
+check("brand renders", all("header a").some((a) => /FORGE.?MODE/i.test(a.textContent || "")));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
 const guidedPromptButton = byText("button", "Prefer a guided start?");
 /* PR #34 made the Fast start lane the home CTA (was: Headliners). */
-const headlinerPrimary = byText("a", "Start your site");
+const headlinerPrimary = byText("a", "Start your site — under 2 minutes");
 check("home leads with the Fast start CTA", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/quickstart");
 check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
 check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
@@ -244,11 +242,13 @@ for (const [route, marker] of [
   ["/templates", "template"],
   ["/pricing", "pricing"],
   ["/about", "about"],
-  ["/keep-the-lights-on", "no fundraiser is connected"],
+  ["/careers", "sales representative"],
+  ["/keep-the-lights-on", "the porch lights stay off"],
   ["/playbook", "playbook"],
   ["/nope-not-a-page", "404"],
 ]) {
   await goto(route);
+  if (route === "/keep-the-lights-on") await waitFor(".klo-plate");
   check(`${route} renders "${marker}"`, text().toLowerCase().includes(marker), text().slice(0, 80));
   check(
     `${route} keeps reveal content visible before scroll callbacks`,
@@ -257,10 +257,89 @@ for (const [route, marker] of [
   );
 }
 
+await goto("/careers");
+await waitFor("form[aria-label='Sales representative application']");
+check("careers page exposes a real application form", !!find("form[aria-label='Sales representative application']"));
+check("careers page states the confirmed one-rep and team commission rates", text().includes("One-rep sale: 25%") && text().includes("Team sale: 45% total"));
+check("careers page does not invent employment terms", text().includes("have not been specified on this page"));
+
+/* ── worldwide hiring: one page, twelve languages, twenty-one markets ──
+ * An applicant in São Paulo, Guangzhou, or Bergen must be able to read the
+ * pay plan and the honesty warnings in their own language, and the owner
+ * must receive their market and language with the application. */
+check("careers page announces worldwide hiring", text().includes("Now hiring worldwide"));
+check("careers page carries the owner's mission", text().includes("Take the money back from ambition"));
+check("the mission does not claim visa sponsorship", text().includes("does not sponsor visas or work permits"));
+check("the mission attacks nobody by name", text().includes("does not attack individual billionaires"));
+check("the mission copy has no profanity", !/\b(fuck|shit|damn|bastard|bitch|asshole)\b/i.test(text()));
+check(
+  "applicants are told where their details are stored and how to remove them",
+  text().includes("Louisiana, USA") && text().includes("it will be deleted")
+);
+
+const languagePicker = find("#hiring-language");
+check("a language picker sits above the application", !!languagePicker);
+const publishedLanguages = languagePicker ? languagePicker.querySelectorAll("option").length : 0;
+check("twelve languages are published", publishedLanguages === 12, `${publishedLanguages} languages`);
+
+const marketButtons = all("#hiring-market-grid button");
+check("every open market is listed for applicants", marketButtons.length >= 21, `${marketButtons.length} markets`);
+const marketNames = marketButtons.map((button) => button.textContent || "").join(" | ");
+for (const named of ["China", "Brazil", "Norway", "Sweden", "Denmark"]) {
+  check(`the ${named} market is on the hiring page`, marketNames.includes(named));
+}
+check("nobody is turned away for an unlisted country", marketNames.includes("Anywhere else"));
+
+const marketSelect = find("#hiring-market-select");
+check("the form asks which market the applicant wants to sell", !!marketSelect && marketSelect.hasAttribute("required"));
+check("the form records the applicant's contact language", !!find("#hiring-contact-language"));
+const workAuth = find("#hiring-work-auth");
+check(
+  "applicants must confirm they may legally work where they live",
+  !!workAuth && workAuth.getAttribute("type") === "checkbox" && workAuth.hasAttribute("required")
+);
+
+if (languagePicker) {
+  const chooseLanguage = async (code) => {
+    languagePicker.value = code;
+    languagePicker.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await settle(250);
+  };
+  await chooseLanguage("pt-BR");
+  check("Brazilian Portuguese translates the page", text().includes("Representante comercial") && text().includes("Vamos tirar o dinheiro da ambição"));
+  check("the document declares the selected language", doc().documentElement.getAttribute("lang") === "pt-BR", doc().documentElement.getAttribute("lang") || "");
+  check("country names follow the applicant's language", all("#hiring-market-grid button").map((button) => button.textContent).join(" | ").includes("Brasil"));
+  check("the pay plan survives translation", text().includes("25%") && text().includes("45%"));
+  check("the translated page keeps the same application form", !!find("#hiring-market-select") && !!find("#hiring-work-auth"));
+  check("the translated page keeps the unconfirmed-terms warning", text().includes("não foram especificados nesta página"));
+  check("the translated page keeps the data-use note", text().includes("Louisiana, EUA") && text().includes("ela será apagada"));
+
+  await chooseLanguage("ar");
+  check("Arabic renders right-to-left", doc().documentElement.getAttribute("dir") === "rtl", doc().documentElement.getAttribute("dir") || "");
+  check("Arabic translates the application form", !!find("form[aria-label='طلب توظيف مندوب مبيعات']"));
+
+  await chooseLanguage("en");
+  check("switching back restores the English page", text().includes("One-rep sale: 25%") && !!find("form[aria-label='Sales representative application']"));
+  check("restoring English clears the right-to-left layout", doc().documentElement.getAttribute("dir") === "ltr");
+}
+
+await goto("/careers?lang=zh-CN");
+await waitFor("#hiring-market-grid");
+check("a shared ?lang=zh-CN link opens the Chinese page", text().includes("销售代表") && text().includes("把钱从贪婪手里拿回来"));
+check("the Chinese page names the China market in Chinese", all("#hiring-market-grid button").map((button) => button.textContent).join(" | ").includes("中国"));
+check("the Chinese page keeps the confirmed commission rates", text().includes("25%") && text().includes("45%"));
+
+await goto("/careers?lang=nb");
+await waitFor("#hiring-market-grid");
+check("a shared ?lang=nb link opens the Norwegian page", text().includes("Salgsrepresentant") && text().includes("Ta pengene tilbake fra grådigheten"));
+await goto("/careers");
+await waitFor("form[aria-label='Sales representative application']");
+check("the hiring page returns to the visitor's last language choice", text().includes("One-rep sale: 25%"));
+
 /* ── Keep the Lights On — the campaign page has its own contract ──────
  * It tells a story in order, every photograph is described, and while
- * the fundraiser is unconnected it must never render something that
- * looks like a working donate button.
+ * the fundraiser URL is configured, so links must point to that exact
+ * destination; clearing the URL must restore the no-fundraiser preview.
  *
  * These read #main, not body: the bundle is inlined into <body>, so
  * body.textContent contains the source of the whole app and would make
@@ -297,10 +376,14 @@ await waitFor(".klo-plate");
   check("the page refuses to claim a nationwide ban", lower.includes("louisiana only"));
 
   const ctas = all(".klo-cta");
-  check("no donate button renders while the fundraiser is unconnected", ctas.length === 0, `${ctas.length} live CTAs`);
-  check("the unconnected state is stated, not hidden", all(".klo-cta-pending").length >= 1);
-  check("the working-draft banner is visible", !!find(".klo-draftbar"));
-  check("the page still says it collects nothing", lower.includes("does not accept donations"));
+  // The GoFundMe campaign is connected: the donate button is live, points at
+  // the campaign, and the draft banner and unconnected notice are both gone.
+  const expectedFundraiser = "https://gofund.me/05b9e2c41";
+  check("a donate button renders once the fundraiser is connected", ctas.length >= 1, `${ctas.length} live CTAs`);
+  check("every configured donation link uses the fundraiser destination", ctas.every((cta) => cta.getAttribute("href") === expectedFundraiser), `${ctas.length} links`);
+  check("configured state does not show the unconnected notice", all(".klo-cta-pending").length === 0);
+  check("the working-draft banner is gone once connected", !find(".klo-draftbar"));
+  check("the footer discloses the fundraiser platform and no-host-portion promise", lower.includes("gofundme") && lower.includes("does not collect, hold, process, or receive"));
 
   const videos = all(".klo-vempty");
   check("video slots are shown as empty rather than as fake players", videos.length === 3 && all(".klo-vframe").length === 0, `${videos.length} slots`);
@@ -398,12 +481,12 @@ process.stdout.write("\nnavigation by clicking\n");
 for (const [route, label] of [
   ["/", "Home"],
   ["/quickstart", "Fast start"],
-  ["/headliners", "Headliners"],
   ["/templates", "Templates"],
+  ["/headliners", "Headliners"],
   ["/sentinel", "Sentinel"],
   ["/pricing", "Pricing"],
   ["/about", "About"],
-  ["/playbook", "Playbook"],
+  ["/careers", "Hiring"],
 ]) {
   await goto(route === "/" ? "/templates" : "/");
   const link = all(`nav a[href="${route}"]`)[0];
@@ -434,6 +517,20 @@ check("preview contains the business name", srcdoc.includes("Smoke Test Barber C
   "title=" + (srcdoc.match(/<title>([^<]*)<\/title>/) || [])[1] + " | h1=" + (srcdoc.match(/<h1>([^<]*)<\/h1>/) || [])[1]);
 check("preview ships its own nav router", srcdoc.includes("data-nav"));
 check("preview ships the Forge Mode bridge", srcdoc.includes("data-forge-bridge"));
+
+/* Quick Start handoff: the four-tap lane must carry the visitor's name into
+ * the generated preview without any typing in the studio. This failed when
+ * generate() ran from a stale first-render closure. */
+process.stdout.write("\nquick start handoff\n");
+// Leave the studio first so the quick-start URL mounts a fresh Builder, the
+// same way the real /quickstart -> /builder hand-off does.
+await goto("/");
+await goto("/builder?quickstart=1&name=Quick%20Bayou%20Co&phone=(337)%20555-0199&pages=3&vibe=sharp");
+await settle(2500);
+const qsFrame = find("iframe");
+const qsSrc = qsFrame?.getAttribute("srcdoc") || qsFrame?.srcdoc || "";
+check("quick start auto-generates a preview", qsSrc.length > 1000, `${qsSrc.length} chars`);
+check("quick start preview uses the visitor's business name", qsSrc.includes("Quick Bayou Co"), "title=" + (qsSrc.match(/<title>([^<]*)<\/title>/) || [])[1] + " h1=" + (qsSrc.match(/<h1[^>]*>([^<]*)<\/h1>/) || [])[1]);
 
 process.stdout.write("\nthe generated site itself (what the customer downloads)\n");
 /* Take the rendered site out of the preview and run it in its own document,

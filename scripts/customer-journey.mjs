@@ -155,6 +155,7 @@ const nativeSetter = (el) => {
   return Object.getOwnPropertyDescriptor(proto, "value").set;
 };
 const type = async (el, value) => {
+  if (!el) throw new Error(`type target missing for value: ${String(value).slice(0, 32)}`);
   el.focus();
   nativeSetter(el).call(el, value);
   el.dispatchEvent(new window.Event("input", { bubbles: true }));
@@ -230,17 +231,18 @@ await settle(600);
   const prices = [...new Set([...t.matchAll(/\$\d[\d,]*/g)].map((m) => m[0]))];
   process.stdout.write(`  prices on cards: ${prices.slice(0, 8).join(", ") || "NONE"}\n`);
   if (!prices.length) note("templates", "MED", "Template cards show no price", "Ray can't judge affordability until he opens each one.");
-  /* the real industry list lives in the theme catalog — read it rather than
-     hard-coding names, or this check drifts the moment a template is added */
-  const INDUSTRIES = [...new Set(
-    [...fs.readFileSync(path.join(ROOT, "src", "data", "templates.ts"), "utf8")
-      .matchAll(/industry:\s*"([^"]+)"/g)].map((m) => m[1])
-  )];
-  const chipTexts = new Set(all("button").map((b) => (b.textContent || "").replace(/\s+/g, " ").trim()));
-  const found = INDUSTRIES.filter((ind) => chipTexts.has(ind));
-  process.stdout.write(`  industry filter chips: ${found.length}/${INDUSTRIES.length}\n`);
-  if (found.length < INDUSTRIES.length) {
-    note("templates", "MED", `Only ${found.length} of ${INDUSTRIES.length} industries have a filter chip`, "missing: " + INDUSTRIES.filter((i) => !found.includes(i)).join(", "));
+  /* This library is intentionally browsed as department shelves → category
+     books, not as filter chips. Verify the actual category-book workflow. */
+  const categoryCards = all("article.fm-card");
+  const openBook = byText("button", "open the book");
+  process.stdout.write(`  category books: ${categoryCards.length} · open-book controls: ${all("button").filter((b) => /open the book/i.test(b.textContent || "")).length}\n`);
+  if (!categoryCards.length || !openBook) note("templates", "HIGH", "The category library has no usable book-opening path", "");
+  else {
+    await click(openBook, "open first template category");
+    const bookPreview = doc().querySelector("iframe");
+    if (!bookPreview?.getAttribute("srcdoc")) note("templates", "HIGH", "Opening a category does not show a real template preview", "");
+    else process.stdout.write(`  first book opens a live HTML preview (${bookPreview.getAttribute("srcdoc").length} chars)\n`);
+    await goto("/builder");
   }
 }
 

@@ -43,13 +43,17 @@ The offline content engine still works without a model; one-time live checkout a
 
 | Piece | Where |
 | ----- | ----- |
-| Public site (home, Headliners, templates, pricing, about, contact) | `src/pages/*` |
+| Public site (home, Headliners, templates, pricing, about, contact, **hiring/application form**) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
 | Template themes — 132 original templates across 50 categories (base 44, five catalog waves, plus four South Louisiana headliners in `templatesExpansion4.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion*.ts` |
 | **Headliners** — four featured, ready-to-personalize starting points; Big Dog (10), Big (7), Stout (4), and Stocky (3) page presets link directly to the Builder | `src/data/headliners.ts`, `src/components/HeadlinerGrid.tsx`, `src/pages/Headliners.tsx` |
 | **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
 | **The book reader** — flip through a category with arrows, keys or a swipe; every page opens as the real, clickable site | `src/components/TemplateBook.tsx` |
+| **Careers** — live sales-rep application form in 12 languages across 21 markets (123 countries), server-issued applicant stamp, transparent commission terms, the owner-directed five-year ownership incentive, and owner-only hiring decisions | `src/pages/Careers.tsx`, `/careers?lang=pt-BR`, `POST /api/applications`, `docs/GLOBAL_HIRING_ROLLOUT.md` |
+| Hiring languages & markets (single source of truth for site **and** API) | `src/config/hiring.json`, `src/data/hiringLocales.ts`, `GET /api/hiring/options` |
+| Translation guard — every locale complete, pay numbers unchanged by translating, no country claimed twice | `scripts/audit-hiring.mjs` (`npm run audit:hiring`) |
+| **Application email** — the owner is emailed the moment anybody applies anywhere, with market, city, language and the applicant's stamp; hand-rolled SMTP, no vendor and no bill | `server/notify.mjs`, `npm run notify:test`, `npm run test:api-notify`, `docs/GLOBAL_HIRING_ROLLOUT.md` |
 | **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |
 | Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
 | **The library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
@@ -88,10 +92,12 @@ The offline content engine still works without a model; one-time live checkout a
 - **The coding system.** Staff logins, lead codes (`FM-XXXX`) that follow a lead
   from entry to close, and discount codes minted by the owner.
 - **Custom builds + rep pay.** Off-template work starts at a **$500 minimum**; the owner
-  approves scope, price, and timing. Reps earn **25% base commission** on the recorded
-  sale amount (a $500 sale yields $125). The former $50 tier-3/4 monthly-plan bonus is
-  inactive for new sales; client-supplied tiers are ignored. Historical records may retain
-  legacy values. The server recomputes commission and the owner controls paid status.
+  approves scope, price, and timing. A one-rep sale or addition pays **25%** of the recorded
+  amount (a $500 sale yields $125). Team sales pay **45% total, split evenly**
+  (22.5% per rep); reps choose a second active rep when logging a shared close, and the API
+  computes both ledger shares. The owner controls paid status for the sale. The former $50
+  tier-3/4 monthly-plan bonus is inactive for new sales; client-supplied tiers are ignored.
+  Historical records may retain legacy values.
 - **Forge Sentinel (manual beta).** The app can run a 9-check audit on pasted
   HTML and preview safe local repairs. Public URL scans require the separately
   hosted API. Scheduled customer-site monitoring, alerts, paid plans, and

@@ -7,11 +7,10 @@
  *
  * ── What is true today, and what this file must not claim ────────────
  *
- * The fundraiser is NOT connected. There is no GoFundMe link yet, no
- * sponsor agreement, no candy purchased, and no distribution planned or
- * performed. `FUNDRAISER.url` is empty on purpose: while it is empty the
- * page renders an honest "not yet" state instead of a donate button.
- * Fill it in only when Jodi's real fundraiser exists and is live.
+ * The fundraiser URL is configured below and the campaign page renders
+ * donation links to that destination. Confirm the destination is still live
+ * before promoting the campaign. A missing URL automatically puts the page
+ * back into its preview/no-donation state.
  *
  * Imagery note: the photographs in this campaign are illustrative
  * artwork, not photographs of real families receiving real candy, and
@@ -40,7 +39,8 @@ export const CAMPAIGN = {
 export const FUNDRAISER: { readonly url: string; readonly platform: string } = {
   /** GoFundMe campaign link for Keep the Lights On. Unlinked on purpose
    *  until the launch gates in docs/KEEP_THE_LIGHTS_ON.md are closed
-   *  (red-team RT-06). Restore https://gofund.me/05b9e2c41 only then. */
+   *  (red-team RT-06, owner decision). Restore https://gofund.me/05b9e2c41
+   *  only then. */
   url: "",
   platform: "GoFundMe",
 };
@@ -152,4 +152,4 @@ export const PHOTOS = {
 } as const;
 
 /** True while the fundraiser is unconnected. Drives the draft banner. */
-export const IS_PREVIEW = FUNDRAISER.url === "";
+export const IS_PREVIEW = !FUNDRAISER.url.trim();

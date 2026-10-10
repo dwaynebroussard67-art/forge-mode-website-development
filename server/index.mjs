@@ -33,20 +33,16 @@ import {
 import {
   runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView,
 } from "./pipeline.mjs";
+import {
+  configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification,
+} from "./notify.mjs";
+import { loadEnvFile } from "./envfile.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
 
-/* .env loader */
-try {
-  const envFile = path.join(__dirname, ".env");
-  if (fs.existsSync(envFile)) {
-    for (const line of fs.readFileSync(envFile, "utf8").split("\n")) {
-      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/i);
-      if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
-    }
-  }
-} catch {}
+/* .env loader — shared with the operator scripts so both read settings alike */
+loadEnvFile(process.env);
 
 const PORT = Number(process.env.PORT || 8787);
 const DEFAULT_SECRET = "forge-dev-secret-change-me";
@@ -80,7 +76,7 @@ for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "ap
         availability: "Immediately",
         why: "Local development seed only.",
         createdAt: new Date().toISOString(),
-        status: "approved",
+        status: "pending",
         source: "seed",
       },
     ]);
@@ -96,7 +92,7 @@ for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "ap
  * client can't book a below-floor custom job or pay itself a bigger cut. */
 const PRICING = (() => {
   const fallback = {
-    customBuildMinimum: 500, commissionRate: 0.25, monthlyPlanBonus: 50,
+    customBuildMinimum: 500, commissionRate: 0.25, teamCommissionRate: 0.45, monthlyPlanBonus: 50,
     monthlyPlanBonusMinTier: 3, monthlyPlanBonusMaxTier: 4,
     additionPagePrice: 75, additionFeaturePrice: 150,
     pagePricing: { "1": 149, "2": 149, "3": 249, "4": 329, "5": 399, "6": 469, "7": 539, "8": 609, "9": 679, "10": 749 },
@@ -123,6 +119,14 @@ function commissionFor(amount, monthlyTier, custom) {
   const base = round2(sale * PRICING.commissionRate);
   const bonus = qualifiesForMonthlyPlanBonus(monthlyTier) ? PRICING.monthlyPlanBonus : 0;
   return { amount: sale, base, bonus, total: round2(base + bonus) };
+}
+function teamCommissionFor(amount) {
+  const paid = Math.max(0, Number(amount) || 0);
+  const rate = Math.min(1, Math.max(0, Number(PRICING.teamCommissionRate) || 0));
+  const each = round2(paid * rate / 2);
+  // Commission is rounded to cents per rep; the recorded pool equals both
+  // posted shares, so the ledger never promises an unallocated penny.
+  return { pool: round2(each * 2), each };
 }
 /* API sanity ceiling: sales and custom additions over $1,000,000 are rejected.
  * Larger quotes require an alternate, owner-approved handling path. */
@@ -207,6 +211,86 @@ function whoWithRole(req) {
 // New stamps carry 128 random bits. Accept stored short legacy stamps so
 // applicants from older deployments can still verify; never mint that format.
 const APP_CODE_RE = /^FM-APP-(?:[A-F0-9]{32}|[A-Z0-9]{4,10})$/i;
+
+/* ── global hiring config — the same file the Careers page reads ──────
+ *   src/config/hiring.json lists the languages and markets an applicant
+ *   may pick. The API validates against that list so a hand-written
+ *   request cannot file somebody under a market that does not exist and
+ *   quietly sort a real applicant into a bucket nobody reads.
+ */
+const HIRING = (() => {
+  const fallback = {
+    defaultLanguage: "en",
+    languages: [{ code: "en", label: "English", englishLabel: "English", htmlLang: "en", dir: "ltr" }],
+    markets: [{ id: "anywhere-else", englishLabel: "Anywhere else — worldwide", countries: [] }],
+  };
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(ROOT, "src", "config", "hiring.json"), "utf8"));
+    const languages = Array.isArray(parsed.languages) ? parsed.languages.filter((entry) => entry && typeof entry.code === "string" && entry.code) : [];
+    const markets = Array.isArray(parsed.markets) ? parsed.markets.filter((entry) => entry && typeof entry.id === "string" && entry.id) : [];
+    if (!languages.length || !markets.length) return fallback;
+    return { defaultLanguage: String(parsed.defaultLanguage || "en"), languages, markets };
+  } catch {
+    return fallback;
+  }
+})();
+
+/** English labels for the owner's inbox and queue — applicants see their own language. */
+const hiringMarketLabel = (id) => HIRING.markets.find((market) => market.id === id)?.englishLabel || "";
+const hiringLanguageLabel = (code) => HIRING.languages.find((entry) => entry.code === code)?.englishLabel || "";
+/** Where the owner reviews applications, when the deployment says so. */
+const hiringOrigin = () => {
+  const configured = process.env.FM_PUBLIC_ORIGIN || process.env.FM_SITE_ORIGIN || "";
+  if (!configured) return process.env.NODE_ENV === "production" ? "" : "http://localhost:5173";
+  return String(configured).replace(/\/+$/, "");
+};
+
+/* Hiring decisions belong to a person, not to the server. Every public
+ * application lands as "pending" and only the owner can move it. */
+const APPLICATION_STATUSES = ["pending", "approved", "rejected", "onboarded"];
+const PUBLIC_APPLICATION_SOURCES = new Set(["jobs-site", "forge-mode-careers", "seed"]);
+/** Only these two doors exist today; anything else is recorded as the jobs site. */
+const APPLICATION_SOURCES = new Set(["jobs-site", "forge-mode-careers"]);
+
+function resolveHiringMarketId(value) {
+  const raw = str(value, 60).trim();
+  if (!raw) return "";
+  const hit = HIRING.markets.find((market) => String(market.id).toLowerCase() === raw.toLowerCase());
+  return hit ? String(hit.id) : "";
+}
+
+/** pt-PT → pt-BR and zh → zh-CN rather than rejecting an applicant over casing. */
+function resolveHiringLanguageCode(value) {
+  const raw = str(value, 20).trim().replace(/_/g, "-");
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  const exact = HIRING.languages.find((entry) => String(entry.code).toLowerCase() === lower);
+  if (exact) return String(exact.code);
+  const base = lower.split("-")[0];
+  const sameBase = HIRING.languages.find((entry) => String(entry.code).split("-")[0].toLowerCase() === base);
+  return sameBase ? String(sameBase.code) : "";
+}
+
+/* One-time correction: earlier builds stamped every incoming application
+ * "approved" without anybody deciding anything. Records no person has touched
+ * are returned to "pending" so the owner's intake queue reports the truth. A
+ * decision an owner actually made (statusUpdatedAt/statusUpdatedBy) is never
+ * rewritten, and the migration is idempotent. Runs after the constants above. */
+{
+  const storedApplications = readJson("applications.json", []);
+  if (Array.isArray(storedApplications) && storedApplications.length) {
+    let corrected = 0;
+    const migrated = storedApplications.map((application) => {
+      const autoApproved = application?.status === "approved" && !application?.statusUpdatedAt && !application?.statusUpdatedBy;
+      const fromPublicForm = PUBLIC_APPLICATION_SOURCES.has(String(application?.source || ""));
+      if (!autoApproved || !fromPublicForm) return application;
+      corrected += 1;
+      return { ...application, status: "pending", statusNote: "Corrected from an automatically assigned approval; no hiring decision was made." };
+    });
+    if (corrected) writeJson("applications.json", migrated);
+  }
+}
+
 const normalizeAppCode = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
 function genAppCode(existing) {
   const set = new Set((Array.isArray(existing) ? existing : []).map((a) => String(a.code || "").toUpperCase()));
@@ -224,12 +308,24 @@ function normalizeApplication(rec, existing) {
   const availability = str(rec.availability || rec.Availability || rec.avail, 120);
   const why = str(rec.why || rec["Why This Job"] || rec.whyThisJob, 2000);
   const salesExperience = str(rec.salesExperience || rec["Sales Experience"], 40);
+  /* Worldwide hiring fields. Market decides who gets contacted first and in
+   * which language, so an unrecognized value is rejected rather than stored
+   * as free text. A legacy "region" string that matches a real market is
+   * accepted so older forms keep working. */
+  const rawMarket = str(rec.market || rec.Region, 60);
+  const market = resolveHiringMarketId(rawMarket || rec.region);
+  const rawLanguage = str(rec.language || rec.preferredLanguage, 20);
+  const language = resolveHiringLanguageCode(rawLanguage);
+  const location = str(rec.location || rec.city || rec.Location, 120);
+  const workAuthorization = rec.workAuthorization === true || /^(true|on|yes|1)$/i.test(String(rec.workAuthorization ?? ""));
   let selfEval = rec.selfEvaluation || rec["Self-Evaluation"] || rec.selfEval || [];
   if (typeof selfEval === "string") selfEval = selfEval.split(/,\s*/);
   if (!Array.isArray(selfEval)) selfEval = [String(selfEval)];
   selfEval = selfEval.map((s) => str(s, 60)).filter(Boolean).slice(0, 10);
   if (!name) return { error: "name-required" };
   if (!email || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return { error: "email-required" };
+  if (rawMarket && !market) return { error: "invalid-market" };
+  if (rawLanguage && !language) return { error: "invalid-language" };
   // The code and queue metadata are server-owned. Never honor a caller's
   // chosen stamp, application status, creation time, or access history.
   const all = Array.isArray(existing) ? existing : readJson("applications.json", []);
@@ -246,9 +342,15 @@ function normalizeApplication(rec, existing) {
       selfEvaluation: selfEval.length ? selfEval : undefined,
       availability: availability || undefined,
       why: why || undefined,
+      market: market || undefined,
+      location: location || undefined,
+      language: language || undefined,
+      workAuthorization: workAuthorization || undefined,
       createdAt: now,
-      status: "approved",
-      source: "jobs-site",
+      /* An application is a request to be considered, not a hiring decision.
+       * It stays "pending" until the owner moves it via /api/applications/status. */
+      status: "pending",
+      source: APPLICATION_SOURCES.has(str(rec.source, 40)) ? str(rec.source, 40) : "jobs-site",
     },
   };
 }
@@ -1361,6 +1463,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       "GET /api/health", "GET /api/pricing", "POST /api/login",
       "GET /api/me", "POST /api/me", "POST /api/change-password",
       "POST /api/applications", "GET /api/applications/verify", "POST /api/applications/verify",
+      "GET /api/hiring/options",
       "GET /api/intake/verify", "POST /api/intake/verify", "POST /api/training/access",
       "GET /api/training/manifest", "POST /api/generate", "POST /api/checkout",
       "POST /api/stripe-webhook", "GET /api/codes/validate", "GET /api/orders/lookup",
@@ -1380,6 +1483,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         membershipPrice: Number.isFinite(Number(PRICING.membershipPrice)) && Number(PRICING.membershipPrice) > 0,
         membershipAvailable: membershipCheckoutAvailable(),
         webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+        notify: notifierConfigured(),
         sentinel: true,
         pricing: PRICING,
       });
@@ -1388,9 +1492,55 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
     /* public: the pay structure, so anyone can sanity-check the numbers */
     if (p === "/api/pricing" && req.method === "GET") return send(res, 200, PRICING);
 
+    /* public: the languages and markets the hiring page offers, so the
+     * separate jobs site builds the same pickers instead of guessing. */
+    if (p === "/api/hiring/options" && req.method === "GET") {
+      if (enforceRateLimit(req, res, "hiring-options", 60, 15 * 60 * 1000)) return;
+      return send(res, 200, {
+        ok: true,
+        defaultLanguage: HIRING.defaultLanguage,
+        languages: HIRING.languages.map((entry) => ({
+          code: String(entry.code),
+          label: String(entry.label || entry.code),
+          englishLabel: String(entry.englishLabel || entry.label || entry.code),
+          htmlLang: String(entry.htmlLang || entry.code),
+          dir: entry.dir === "rtl" ? "rtl" : "ltr",
+        })),
+        markets: HIRING.markets.map((entry) => ({
+          id: String(entry.id),
+          englishLabel: String(entry.englishLabel || entry.id),
+          countries: Array.isArray(entry.countries) ? entry.countries.map((code) => String(code)) : [],
+        })),
+        statuses: APPLICATION_STATUSES,
+      });
+    }
+
+    /* owner-only: is the application mail armed, and did the last one land?
+     * The password is never part of this response. */
+    if (p === "/api/notifications/status" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { ok: false, error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { ok: false, error: "owner-only" });
+      return send(res, 200, { ok: true, ...notifierStatus() });
+    }
+    if (p === "/api/notifications/test" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { ok: false, error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { ok: false, error: "owner-only" });
+      if (enforceRateLimit(req, res, "notification-test", 5, 60 * 60 * 1000)) return;
+      const result = await sendTestNotification(`Requested by ${who.user}.`);
+      return result.ok
+        ? send(res, 200, { ok: true })
+        : send(res, 502, { ok: false, error: String(result.error || "delivery-failed").slice(0, 300) });
+    }
+
     /* ── Sales applications — public create + verify, owner list ── */
     if (p === "/api/applications" && req.method === "POST") {
-      if (enforceRateLimit(req, res, "application-create", 5, 60 * 60 * 1000)) return;
+      /* Hiring is worldwide now, and applicants often share one address behind
+       * a carrier NAT, a campus, or a café router. Twelve an hour still stops
+       * a script from filling the queue, but it no longer turns away the
+       * fourth real applicant behind one mobile network. */
+      if (enforceRateLimit(req, res, "application-create", 12, 60 * 60 * 1000)) return;
       const rec = await body(req);
       // allow CORS from forge-mode-jobs static site; no token needed to apply
       const existing = readJson("applications.json", []);
@@ -1404,7 +1554,16 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       all.unshift(n.app);
       if (all.length > 2000) all.splice(2000);
       writeJson("applications.json", all);
-      return send(res, 200, { ok: true, code: n.app.code, application: { code: n.app.code, name: n.app.name, createdAt: n.app.createdAt, status: n.app.status } });
+      send(res, 200, { ok: true, code: n.app.code, application: { code: n.app.code, name: n.app.name, createdAt: n.app.createdAt, status: n.app.status } });
+      /* Tell the owner somebody applied — after the applicant already has
+       * their stamp, so a mail server that is down can never cost us an
+       * application. Worldwide applicants arrive outside office hours. */
+      void notifyApplication(n.app, {
+        marketLabel: hiringMarketLabel(n.app.market),
+        languageLabel: hiringLanguageLabel(n.app.language),
+        origin: hiringOrigin(),
+      }).catch(() => {});
+      return;
     }
     if ((p === "/api/applications/verify" || p === "/api/intake/verify") && (req.method === "GET" || req.method === "POST")) {
       if (enforceRateLimit(req, res, "application-verify", 20, 15 * 60 * 1000)) return;
@@ -1426,6 +1585,34 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         code: hit.code,
         application: { code: hit.code, name: hit.name, createdAt: hit.createdAt, status: hit.status },
       });
+    }
+    /* Owner-only: the hiring decision. Public applications arrive "pending";
+     * nothing else in this system may approve, reject, or onboard a person. */
+    if (p === "/api/applications/status" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { ok: false, error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { ok: false, error: "owner-only" });
+      if (enforceRateLimit(req, res, "application-status", 200, 60 * 60 * 1000)) return;
+      const rec = await body(req);
+      const code = normalizeAppCode(rec.code || rec.key || rec.stamp).slice(0, 48);
+      const status = str(rec.status, 20).toLowerCase();
+      if (!code) return send(res, 400, { ok: false, error: "code-required" });
+      if (!APPLICATION_STATUSES.includes(status)) return send(res, 400, { ok: false, error: "invalid-status" });
+      const stored = readJson("applications.json", []);
+      const all = Array.isArray(stored) ? stored : [];
+      const idx = all.findIndex((application) => String(application.code || "").toUpperCase() === code);
+      if (idx < 0) return send(res, 404, { ok: false, error: "not-found" });
+      const notes = str(rec.notes, 500);
+      all[idx] = {
+        ...all[idx],
+        status,
+        statusUpdatedAt: new Date().toISOString(),
+        statusUpdatedBy: who.user,
+        notes: notes || all[idx].notes,
+      };
+      delete all[idx].statusNote;
+      writeJson("applications.json", all);
+      return send(res, 200, { ok: true, application: { code: all[idx].code, name: all[idx].name, status } });
     }
     if (p === "/api/applications" && req.method === "GET") {
       const who = whoWithRole(req);
@@ -2129,7 +2316,10 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const rep = isAdmin(who.role) ? repParam || undefined : who.user;
       const list = readJson("sales.json", []);
       const rows = (Array.isArray(list) ? list : [])
-        .filter((s) => (rep ? s.repId === rep : true))
+        .filter((s) => (rep ? s.repId === rep || s.coRepId === rep : true))
+        .map((s) => rep && s.coRepId === rep && s.repId !== rep
+          ? { ...s, commissionBase: s.coCommissionTotal, commissionTotal: s.coCommissionTotal, isSharedPartnerView: true }
+          : s)
         .sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
       return send(res, 200, rows);
     }
@@ -2161,22 +2351,34 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       if (!custom && suppliedAmount !== amount) return send(res, 400, { ok: false, error: "template-price-mismatch" });
       if (custom && amount < PRICING.customBuildMinimum) return send(res, 400, { ok: false, error: `custom-minimum-${PRICING.customBuildMinimum}` });
       // The current customer offer has no tiered monthly plans. Ignore
-      // client-supplied monthly tiers so a rep cannot create a bonus claim.
+      // client-supplied monthly tiers. Shared sales require a second active
+      // representative account; partner commission is calculated server-side.
       const monthlyTier = null;
+      const coRepId = str(rec.coRepId, 40).toLowerCase();
+      if (coRepId && !isRepOrAbove(who.role)) return send(res, 403, { ok: false, error: "team-sales-rep-account-required" });
+      if (coRepId && coRepId === t.repId) return send(res, 400, { ok: false, error: "team-partner-must-be-another-rep" });
+      if (coRepId && !users().some((account) => account.user === coRepId && account.role === "rep")) {
+        return send(res, 400, { ok: false, error: "team-partner-not-active-rep" });
+      }
       const c = commissionFor(amount, monthlyTier, custom);
+      const teamCut = coRepId ? teamCommissionFor(amount) : null;
+      const personalCommission = teamCut?.each ?? c.total;
       const now = new Date().toISOString();
       const sale = {
         id: uid("S"),
         repId: t.repId,
+        coRepId: coRepId || null,
         targetId: t.id,
         business: t.businessName,
         amount: c.amount,
         kind: custom ? "custom" : "template",
         pages,
         monthlyTier,
-        commissionBase: c.base,
-        commissionBonus: c.bonus,
-        commissionTotal: c.total,
+        commissionBase: personalCommission,
+        commissionBonus: teamCut ? 0 : c.bonus,
+        commissionTotal: personalCommission,
+        commissionPool: teamCut?.pool ?? c.total,
+        coCommissionTotal: teamCut?.each ?? null,
         closedAt: now,
         paidAt: null,
         notes: str(rec.notes, 1000),
@@ -2338,10 +2540,15 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const sales = Array.isArray(readJson("sales.json", [])) ? readJson("sales.json", []) : [];
       const additions = Array.isArray(readJson("additions.json", [])) ? readJson("additions.json", []) : [];
       const reps = isAdmin(who.role)
-        ? (repParam ? [repParam] : [...new Set([...sales.map((s) => s.repId), ...additions.map((a) => a.repId)])].filter(Boolean))
+        ? (repParam ? [repParam] : [...new Set([...sales.flatMap((s) => [s.repId, s.coRepId]), ...additions.map((a) => a.repId)])].filter(Boolean))
         : [who.user];
       const out = reps.map((rep) => {
-        const mySales = sales.filter((s) => s.repId === rep).sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
+        const mySales = sales
+          .filter((s) => s.repId === rep || s.coRepId === rep)
+          .map((s) => s.coRepId === rep && s.repId !== rep
+            ? { ...s, commissionBase: s.coCommissionTotal, commissionTotal: s.coCommissionTotal, isSharedPartnerView: true }
+            : s)
+          .sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
         const myAdditions = additions.filter((a) => a.repId === rep).sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
         const sum = (xs, k) => round2(xs.reduce((s, x) => s + (Number(x[k]) || 0), 0));
         const shippedAdditions = myAdditions.filter((a) => a.buildStatus === "shipped");
@@ -2390,7 +2597,11 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
           const declined = recent.filter((t) => t.status === "declined").length;
           const noContact = recent.filter((t) => t.status === "no_contact").length;
           const decided = sold + declined;
-          const mySales = sArr.filter((s) => s.repId === a.user);
+          const mySales = sArr
+            .filter((s) => s.repId === a.user || s.coRepId === a.user)
+            .map((s) => s.coRepId === a.user && s.repId !== a.user
+              ? { ...s, commissionTotal: s.coCommissionTotal }
+              : s);
           return {
             user: a.user,
             targetsToday: mine.filter((t) => t.readyAt && new Date(t.readyAt).getTime() >= startOfDay.getTime()).length,
@@ -2413,6 +2624,16 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
      * sends the credentials himself — no email service is wired, the
      * UI shows them once for copy/paste. No account exists for anyone
      * D doesn't approve.                                               */
+    if (p === "/api/team/commission-partners" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      const partners = users()
+        .filter((account) => account.role === "rep" && account.user !== who.user)
+        .map((account) => ({ user: account.user, name: account.name }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return send(res, 200, partners);
+    }
     if (p === "/api/team" && req.method === "GET") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
@@ -2628,10 +2849,26 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const hit = list.find((o) => o.id === id || o.orderId === id);
       if (!hit) return send(res, 404, { error: "not-found" });
       if (hit.status === "paid") return send(res, 200, { ok: true, already: true, id: hit.id });
+      /* Money-in guardrails. Marking an order paid is the moment a build is
+       * released, so it must be tied to real money: the exact amount that
+       * arrived and a unique payment reference (Cash App payment ID, etc.).
+       * One payment reference can only ever settle one order. */
+      const received = Math.round(Number(input.amountReceived) * 100) / 100;
+      if (!Number.isFinite(received) || Math.round(received * 100) !== Math.round(Number(hit.amount) * 100)) {
+        return send(res, 400, { error: "amount-mismatch", expected: Number(hit.amount) });
+      }
+      const reference = str(input.reference, 80).trim();
+      if (reference.length < 3) return send(res, 400, { error: "reference-required" });
+      const referenceKey = reference.toLowerCase();
+      if (list.some((o) => o !== hit && String(o.paidReference || "").toLowerCase() === referenceKey)) {
+        return send(res, 409, { error: "reference-already-used" });
+      }
       hit.status = "paid";
       hit.paidAt = new Date().toISOString();
       hit.paidVia = "manual";
       hit.paidBy = str(who.name || who.user, 80);
+      hit.paidAmount = received;
+      hit.paidReference = reference;
       writeJson("orders.json", list);
       return send(res, 200, { ok: true, id: hit.id });
     }
@@ -2727,5 +2964,9 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`forge api on :${PORT} — manual sentinel endpoints enabled`);
+  const mail = configureNotifier(process.env);
+  console.log(mail.configured
+    ? `[notify] application mail armed — ${mail.host}:${mail.port} → ${mail.to.join(", ")}`
+    : `[notify] application mail OFF (${mail.reason}) — set FM_SMTP_HOST, FM_NOTIFY_TO, FM_NOTIFY_FROM; see docs/GLOBAL_HIRING_ROLLOUT.md`);
   startPipelineScheduler();
 });

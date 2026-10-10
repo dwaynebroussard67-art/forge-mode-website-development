@@ -17,7 +17,10 @@
     "audit:variety": "node scripts/auditVariety.mjs --strict",
     "preview:variety": "node scripts/previewVariety.mjs --serve",
     "audit:pricing": "node scripts/audit-pricing.mjs",
+    "audit:hiring": "node scripts/audit-hiring.mjs",
     "test:api-security": "node scripts/api-security.mjs",
+    "test:api-notify": "node scripts/api-notify.mjs",
+    "notify:test": "node scripts/notify-test.mjs",
     "test:api-stripe-webhook": "node scripts/api-stripe-webhook.mjs",
     "test:api-production": "node scripts/api-production-guards.mjs",
     "test:api-host": "node scripts/api-host-security.mjs",
@@ -29,7 +32,8 @@
     "test:stripe-e2e": "node scripts/stripe-e2e.mjs",
     "test:research-bridge": "node scripts/test-research-bridge.mjs",
     "library:build": "node scripts/build-library.mjs",
-    "audit:library": "node scripts/build-library.mjs --check"
+    "audit:library": "node scripts/build-library.mjs --check",
+    "test:api-payment": "node scripts/api-payment-guard.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

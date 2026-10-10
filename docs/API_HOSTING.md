@@ -29,6 +29,7 @@ The installer creates a systemd service on port 8787. Put HTTPS in front of it w
 - **Main site**: set `VITE_FORGE_API=https://api.forgemodedevelopment.com` in Vercel's project environment variables, then redeploy. Runtime `?api=` and `localStorage` API-host overrides are ignored because the browser sends staff bearer tokens to the configured API.
 - **Jobs funnel**: set `FORGE_API` to the same API origin in its three HTML files; `FORGE_INTAKE` should point to `https://forgemodedevelopment.com/intake`. Add the exact HTTPS origin where those HTML pages are deployed to `FM_CORS_ORIGINS` in `server/.env` (comma-separated if more than one). The API allows `FM_PUBLIC_ORIGIN` plus these explicitly listed origins in production; it does not use wildcard CORS.
 - **Stripe return URLs**: set `FM_PUBLIC_ORIGIN=https://forgemodedevelopment.com` in `server/.env`.
+- **Application email** (worldwide hiring): set `FM_SMTP_HOST`, `FM_SMTP_PORT`, `FM_SMTP_SECURE`, `FM_SMTP_USER`, `FM_SMTP_PASS`, `FM_NOTIFY_FROM`, `FM_NOTIFY_TO` in `server/.env` so the owner is emailed the moment somebody applies. Free — a Gmail app password works; no mail vendor is required. Verify with `npm run notify:test` and confirm `"notify": true` in `GET /api/health`. Many VPS providers block outbound 465/587, so test this on the host rather than locally. Details: `docs/GLOBAL_HIRING_ROLLOUT.md` §2.1. `FM_PUBLIC_ORIGIN` also feeds the "review the queue" links inside those emails.
 
 ### Stripe webhook
 

@@ -18,6 +18,7 @@ const links = [
   { to: "/pay", label: "Pay" },
   { to: "/about", label: "About" },
   { to: "/playbook", label: "Playbook" },
+  { to: "/careers", label: "Hiring" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and

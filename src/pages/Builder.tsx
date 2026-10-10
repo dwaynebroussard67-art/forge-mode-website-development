@@ -331,8 +331,21 @@ export default function Builder() {
   const [discount, setDiscount] = useState(0);
   const [codeMsg, setCodeMsg] = useState("");
   const [orderResult, setOrderResult] = useState<string | null>(null);
+  /* Downloads unlock only when the server says this order is paid. */
+  const [releaseState, setReleaseState] = useState<"locked" | "checking" | "released" | "unpaid">("locked");
+  const filesUnlocked = releaseState === "released";
 
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const [quickForge, setQuickForge] = useState(false);
+
+  /* Runs once the quick-start brief has committed, so generate() reads the
+     fresh brief/pages from the render it was created in. */
+  useEffect(() => {
+    if (!quickForge) return;
+    setQuickForge(false);
+    void generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quickForge]);
 
   useEffect(() => {
     /* a quiz answer set is a brief: generate the site on arrival instead
@@ -350,12 +363,18 @@ export default function Builder() {
       const qsAbout = params.get("about") || "";
       const qsVibe = params.get("vibe") || "";
       const qsPages = Number(params.get("pages") || "3");
-      const nextPages = qsPages && Number.isFinite(qsPages) ? Math.min(10, Math.max(1, Math.round(qsPages))) : pages;
       const patch: Partial<Brief> = {};
-      if (qsName) patch.businessName = qsName;
-      if (qsPhone) patch.phone = qsPhone;
-      if (qsTagline) patch.words = qsTagline;
-      if (qsAbout || qsCity) patch.notes = [qsAbout, qsCity ? `Serving ${qsCity}.` : ""].filter(Boolean).join(" ");
+      // Apply length-limited, non-empty values only.
+      if (qsName.trim().length > 0 && qsName.trim().length <= 120) patch.businessName = qsName.trim();
+      if (qsPhone.trim().length > 0 && qsPhone.trim().length <= 30) patch.phone = qsPhone.trim();
+      if (qsTagline.trim().length > 0 && qsTagline.trim().length <= 200) patch.words = qsTagline.trim();
+      if (qsAbout.trim().length > 0 || qsCity.trim().length > 0) {
+        const parts: string[] = [];
+        if (qsAbout.trim().length > 0 && qsAbout.trim().length <= 500) parts.push(qsAbout.trim());
+        if (qsCity.trim().length > 0 && qsCity.trim().length <= 100) parts.push(`Serving ${qsCity.trim()}.`);
+        if (parts.length) patch.notes = parts.join(" ");
+      }
+      // Whitelist-validate vibe — never pass through an unrecognized value.
       if (qsVibe) {
         const vibeMap: Record<string, string> = {
           sharp: "Sharp, classic, no-nonsense",
@@ -363,14 +382,19 @@ export default function Builder() {
           bold: "Bold, modern, high-energy",
           moody: "Moody, private, appointment-only",
         };
-        patch.vibe = vibeMap[qsVibe] || qsVibe;
+        if (vibeMap[qsVibe]) patch.vibe = vibeMap[qsVibe];
       }
-      const nextBrief: Brief = { ...brief, ...patch };
       if (Object.keys(patch).length) setBrief((b) => ({ ...b, ...patch }));
-      setPages(nextPages);
-      // generate() is the first render's closure, so it cannot see the patch
-      // above. Pass the patched brief and page count in explicitly (C2).
-      window.setTimeout(() => void generate(nextBrief, nextPages), 60);
+      // Explicit range check — clamp pages to [1, 10].
+      if (Number.isFinite(qsPages) && qsPages >= 1 && qsPages <= 10) {
+        setPages(Math.round(qsPages));
+      } else if (Number.isFinite(qsPages)) {
+        setPages(qsPages < 1 ? 1 : 10);
+      }
+      // Ask for generation through state, not a timer: the effect below runs
+      // after the brief and page count above have committed, so generate()
+      // sees the quick-start values instead of the first-render closure (C2).
+      setQuickForge(true);
     }
 
     const checkout = params.get("checkout");
@@ -570,8 +594,30 @@ export default function Builder() {
     }
   }
 
+  /* Ask the order desk whether this order is paid. Uses the same order-ID +
+   * contact check as the customer portal, so a guessed ID alone gets nothing. */
+  async function checkPaymentStatus() {
+    const email = customerEmail.trim().toLowerCase();
+    if (!portalOrderId || !email) {
+      setReleaseState("unpaid");
+      return;
+    }
+    setReleaseState("checking");
+    try {
+      const r = await fetch(apiUrl(`/api/orders/lookup?id=${encodeURIComponent(portalOrderId)}&email=${encodeURIComponent(email)}`));
+      if (!r.ok) {
+        setReleaseState("unpaid");
+        return;
+      }
+      const j = await r.json();
+      setReleaseState(j.status === "paid" ? "released" : "unpaid");
+    } catch {
+      setReleaseState("unpaid");
+    }
+  }
+
   function exportHtml() {
-    if (!factsReviewed) return;
+    if (!factsReviewed || !filesUnlocked) return;
     const d = doc();
     if (!d) return;
     const clone = d.documentElement.cloneNode(true) as HTMLElement;
@@ -589,7 +635,7 @@ export default function Builder() {
     downloadText(`${(content?.businessName || "site").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`, html);
   }
   function exportZip() {
-    if (!content || !factsReviewed || hasPreviewEdits) return;
+    if (!content || !factsReviewed || hasPreviewEdits || !filesUnlocked) return;
     let files = renderMulti(theme, content, pages, {
       title: socialTitle, description: socialDescription, image: socialImage, canonicalUrl, campaign,
     }, factsReviewed);
@@ -959,10 +1005,35 @@ export default function Builder() {
             {content && (
               <div className="fm-card space-y-3 p-6">
                 <p className="mlabel">Take it with you — now with proof</p>
-                <button onClick={exportHtml} disabled={!factsReviewed} className="btn-ghost w-full justify-center !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50">
+                {!filesUnlocked && (
+                  <div className="rounded-lg border border-ember/30 bg-ember/5 p-3 text-xs leading-relaxed text-ink">
+                    <p className="font-semibold">Your files unlock when payment is confirmed.</p>
+                    {portalOrderId ? (
+                      <>
+                        <p className="mt-1 text-muted">
+                          Put order <strong className="font-mono">{portalOrderId}</strong> in your payment note, then check status.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void checkPaymentStatus()}
+                          disabled={releaseState === "checking"}
+                          className="btn-ghost mt-2 w-full justify-center !py-2 !text-xs disabled:opacity-50"
+                        >
+                          {releaseState === "checking" ? "Checking…" : "Check payment status"}
+                        </button>
+                        {releaseState === "unpaid" && (
+                          <p className="mt-2 text-muted">Not confirmed yet. Payment can take a few minutes to show up on our side.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="mt-1 text-muted">Place your order below first. Your order ID appears there.</p>
+                    )}
+                  </div>
+                )}
+                <button onClick={exportHtml} disabled={!factsReviewed || !filesUnlocked} className="btn-ghost w-full justify-center !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50">
                   <Download size={14} /> Download page + build manifest
                 </button>
-                <button onClick={exportZip} disabled={!factsReviewed || hasPreviewEdits} className="btn-ghost w-full justify-center !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50">
+                <button onClick={exportZip} disabled={!factsReviewed || hasPreviewEdits || !filesUnlocked} className="btn-ghost w-full justify-center !py-2.5 !text-xs disabled:cursor-not-allowed disabled:opacity-50">
                   <FileArchive size={14} /> Download full site .zip + manifest.json ({pages} page{pages > 1 ? "s" : ""})
                 </button>
                 <button onClick={() => setCheckoutOpen(true)} disabled={!factsReviewed} className="btn-ember w-full justify-center disabled:cursor-not-allowed disabled:opacity-50">
@@ -1238,6 +1309,11 @@ export default function Builder() {
                   <p className="mt-1 text-xs leading-relaxed text-muted">
                     Send <strong>${amount}</strong> with your name in the note, then text the screenshot
                     to {SITE.phone} — we confirm scope and timing right after.
+                  </p>
+                )}
+                {portalOrderId && (
+                  <p className="mt-3 rounded-lg border border-line bg-paper-2 p-3 text-xs leading-relaxed text-ink">
+                    Put your order ID <strong className="font-mono">{portalOrderId}</strong> in the payment note so we can match your money to your order.
                   </p>
                 )}
                 {(MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) && (

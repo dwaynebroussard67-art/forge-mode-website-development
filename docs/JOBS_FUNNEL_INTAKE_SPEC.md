@@ -18,7 +18,8 @@ Customer prices are read from `src/config/pricing.json`; the frontend and API us
 | 9 pages | $679 |
 | 10 pages | $749 |
 | Custom build | $500 minimum; portal maximum $1,000,000; owner-approved scope and quote required |
-| Rep commission | 25% base on the recorded sale amount |
+| One-rep sales and additions | 25% of the recorded sale amount |
+| Shared sale | 45% combined commission, split evenly (22.5% of sale per rep), recorded through `/queue` with a second active rep account |
 | Forge Membership | $49/month reference price; recurring checkout is disabled by default and must not be offered until production fulfillment, renewal, payment, and cancellation handling are verified |
 | Forge Sentinel | Free manual audit and local repair preview; proposed $29/$79/$199 plans are not available for purchase |
 
