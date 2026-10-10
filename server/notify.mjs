@@ -421,3 +421,65 @@ export function sendTestNotification(detail = "") {
   ];
   return enqueue(subject, lines.join("\r\n"), "test");
 }
+
+/**
+ * Owner digest after an automatic pipeline run. It reports what was built and
+ * what needs attention. It never reports contact, outreach, or payment: those
+ * stay manual by design, and the email says so.
+ */
+export function notifyPipelineRun(run, gaveUp = []) {
+  const built = Number(run?.built) || 0;
+  const failed = Number(run?.failed) || 0;
+  const stuck = gaveUp.length;
+  const subject = `Forge Mode pipeline — ${built} ready for review${stuck ? `, ${stuck} need attention` : ""}`;
+  const lines = [
+    `Pipeline run (${label(run?.trigger, "scheduled")}) finished at ${label(run?.at)}.`,
+    "",
+    `Concept sites built and ready for rep review: ${built}`,
+    `Build attempts that failed (will retry):       ${failed}`,
+    `Targets parked after exhausting retries:       ${stuck}`,
+    `Ready targets rolled off without an outcome:   ${label(run?.rolled, "0")}`,
+    "",
+  ];
+  if (stuck) {
+    lines.push("Needs attention (build_failed):");
+    for (const t of gaveUp.slice(0, 20)) {
+      lines.push(`  • ${label(t.businessName)}${t.city ? ` (${t.city})` : ""} — ${label(t.error, "no error recorded")}`);
+    }
+    lines.push("");
+  }
+  lines.push(
+    "Nothing in this run contacted a prospect, sent an offer, paid anyone, or",
+    "promoted anyone. Outreach, payouts, and promotions stay manual.",
+    ""
+  );
+  return enqueue(subject, lines.join("\r\n"), "pipeline");
+}
+
+/**
+ * Owner email for a website-assistant lead. The visitor ticked a consent box
+ * that is recorded on the lead. Nothing was sent to the visitor, and the
+ * assistant made no promise about a sale, price, or timing.
+ */
+export function notifyAssistantLead(lead) {
+  const subject = `Website assistant lead — ${label(lead?.name)} — consent recorded`;
+  const lines = [
+    "A visitor asked the website assistant to be contacted and ticked the consent box.",
+    "",
+    `Name:       ${label(lead?.name)}`,
+    `Email:      ${label(lead?.email)}`,
+    `Phone:      ${label(lead?.phone)}`,
+    `Page:       ${label(lead?.sourcePage)}`,
+    `Consent:    ${label(lead?.consent?.version)} given at ${label(lead?.consent?.at)}`,
+    `Received:   ${label(lead?.createdAt)}`,
+    "",
+    "What they asked:",
+    ...wrap(lead?.note).map((entry) => `  ${entry}`),
+    "",
+    "Status: new. The assistant made no promise of a sale, price, or timing.",
+    "Contact them once, only in the way they asked, and honor any request to stop.",
+    "Nothing in this system contacted them automatically.",
+    "",
+  ];
+  return enqueue(subject, lines.join("\r\n"), "assistant-lead");
+}

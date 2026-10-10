@@ -241,7 +241,7 @@ export interface OrderRecord {
   amount: number;
   discountCode?: string;
   form: { customerName: string; customerEmail: string; customerPhone?: string } & Partial<Brief> & { manual?: ManualBrief };
-  status: "pending" | "paid" | "demo";
+  status: "pending" | "paid" | "demo" | "refunded";
   createdAt: string;
   manifestId?: string;
   chainRoot?: string;

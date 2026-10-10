@@ -4,7 +4,7 @@ import PortalGate from "../components/PortalGate";
 import { MLabel } from "../components/ui";
 import { COMMISSION_RATE } from "../config/site";
 import {
-  commissions, isAdmin, listTeam, markSalePaid,
+  commissions, isAdmin, listTeam, markSalePaid, reverseSale,
   type CommissionSummary,
 } from "../lib/portal";
 import { cn } from "../utils/cn";
@@ -64,14 +64,29 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                 <td className="text-right">{x.commissionBonus ? <span className="text-go">+{money(x.commissionBonus)}</span> : <span className="text-muted">—</span>}</td>
                 <td className="text-right font-display font-bold text-ember">{money(x.commissionTotal)}</td>
                 <td>
-                  {admin ? (
+                  {x.reversedAt ? (
+                    <span className="rounded-full border border-ink/30 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-muted">
+                      reversed · {x.reversedKind}{x.clawbackAmount ? ` · recover ${money(x.clawbackAmount)}` : ""}
+                    </span>
+                  ) : admin ? (
                     <button
-                      onClick={async () => { await markSalePaid(x.id); onPaid(); }}
+                      onClick={async () => {
+                        if (x.paidAt) return;
+                        const amt = window.prompt(`Amount actually received for ${x.business} (list was $${x.amount}):`, String(x.amount));
+                        if (amt === null) return;
+                        const ref = window.prompt("Payment reference (Cash App ID, Stripe ID, check #). Must be unique:");
+                        if (ref === null) return;
+                        const res = await markSalePaid(x.id, Number(amt), ref);
+                        if (!res.ok) window.alert(res.error === "w9-missing"
+                          ? "Not marked paid: the rep's W-9 isn't on file. Record it under Team first."
+                          : `Not marked paid: ${res.error ?? "error"}`);
+                        onPaid();
+                      }}
                       className={cn(
                         "rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-colors hover:border-ink",
                         x.paidAt ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember"
                       )}
-                      title={x.paidAt ? `Paid out ${new Date(x.paidAt).toLocaleDateString()} — click to undo` : x.coRepId ? "Mark both recorded rep shares paid after confirming both payouts" : "Mark paid out to the rep"}
+                      title={x.paidAt ? `Paid out ${new Date(x.paidAt).toLocaleDateString()}` : x.coRepId ? "Mark both recorded rep shares paid after confirming both payouts" : "Mark paid out to the rep"}
                     >
                       {x.paidAt ? "paid" : "pending"}
                     </button>
@@ -79,6 +94,25 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                     <span className={cn("rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase", x.paidAt ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember")}>
                       {x.paidAt ? "paid" : "pending"}
                     </span>
+                  )}
+                  {admin && !x.reversedAt && (
+                    <button
+                      onClick={async () => {
+                        const kind = window.prompt("Reverse this sale. Type: refund, chargeback, or void", "refund");
+                        if (kind === null) return;
+                        const k = kind.trim().toLowerCase();
+                        if (!["refund", "chargeback", "void"].includes(k)) return window.alert("Type refund, chargeback, or void.");
+                        const ref = window.prompt(x.paidAt ? "Refund or dispute reference (required, unique):" : "Reference (optional):", "");
+                        if (ref === null) return;
+                        const note = window.prompt("Note (optional):", "") ?? "";
+                        const res = await reverseSale(x.id, k as "refund" | "chargeback" | "void", ref, note);
+                        if (!res.ok) window.alert(`Not reversed: ${res.error ?? "error"}`);
+                        onPaid();
+                      }}
+                      className="ml-2 rounded-full border border-ink/20 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-muted transition-colors hover:border-ink hover:text-ink"
+                    >
+                      reverse
+                    </button>
                   )}
                 </td>
               </tr>

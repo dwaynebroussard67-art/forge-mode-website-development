@@ -1,5 +1,5 @@
 import {
-  Check, ChevronDown, Clock, ExternalLink, Hammer, Loader2, PhoneCall, Play, Plus,
+  Bot, Check, ChevronDown, Clock, Copy, ExternalLink, Hammer, Loader2, PhoneCall, Play, Plus,
   Target as TargetIcon, ThumbsDown, TrendingUp, Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -12,9 +12,9 @@ import {
 } from "../config/site";
 import { targetToIntelText } from "../lib/intel";
 import {
-  downloadPacket, isAdmin, listCommissionPartners, listSales, listTargets, listTeam, logSale, logTargetOutcome,
+  downloadPacket, getCopilotDrafts, isAdmin, listCommissionPartners, listSales, listTargets, listTeam, logSale, logTargetOutcome,
   pipelineStatus, runPipeline, teamStats,
-  type CommissionPartner, type PipelineStatus, type SaleRecord, type TargetRecord, type TeamStats,
+  type CommissionPartner, type CopilotDrafts, type PipelineStatus, type SaleRecord, type TargetRecord, type TeamStats,
 } from "../lib/portal";
 import { cn } from "../utils/cn";
 
@@ -222,6 +222,7 @@ function DownloadedCard({ t, onChanged }: { t: TargetRecord; onChanged: () => vo
         </button>
       </div>
 
+      <CopilotPanel id={t.id} />
       {showSale && <SaleForm target={t} onDone={onChanged} />}
       {declineOpen && (
         <div className="mt-3 rounded-xl border border-line bg-white p-4">
@@ -290,6 +291,109 @@ function ReadyCard({ t, onPulled }: { t: TargetRecord; onPulled: () => void }) {
           The packet is contact info + pitch notes + the site. Pull it <strong>when you're about to dial</strong> — that download is
           the record that you worked this target, and every pulled target needs an outcome today.
         </p>
+      )}
+      <CopilotPanel id={t.id} demo={t.source === "demo"} />
+    </div>
+  );
+}
+
+/** Rep copilot: drafts only. Nothing is sent from here. The rep edits the
+ *  {{placeholders}}, checks the contact against an approved source, and sends
+ *  from their own phone or mailbox. */
+function CopilotPanel({ id, demo = false }: { id: string; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [drafts, setDrafts] = useState<CopilotDrafts | null>(null);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+
+  if (demo) return null;
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && !drafts && !loading) {
+      setLoading(true);
+      setError("");
+      const r = await getCopilotDrafts(id);
+      setLoading(false);
+      if (r.ok && r.drafts) setDrafts(r.drafts);
+      else setError(r.error === "not-draftable-queued" ? "This target isn't built yet." : "Couldn't load drafts right now. Try again in a moment.");
+    }
+  }
+
+  async function copy(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      setTimeout(() => setCopied(""), 1500);
+    } catch {
+      setCopied("failed");
+      setTimeout(() => setCopied(""), 2000);
+    }
+  }
+
+  const block = "mt-2 whitespace-pre-wrap rounded-xl border border-line bg-white p-3 text-xs leading-relaxed";
+  const copyBtn = (key: string, text: string) => (
+    <button onClick={() => void copy(key, text)} className="btn-ghost mt-2 !py-1 !px-2.5 !text-[10px]">
+      {copied === key ? <><Check size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
+    </button>
+  );
+
+  return (
+    <div className="mt-4">
+      <button onClick={() => void toggle()} className="btn-ghost !py-2 !text-xs" aria-expanded={open}>
+        <Bot size={12} /> {open ? "Hide drafts" : "Draft help (copilot)"}
+      </button>
+      {open && (
+        <div className="mt-3 rounded-xl border border-line bg-paper-2/40 p-4">
+          {loading && <p className="flex items-center gap-2 text-xs text-muted"><Loader2 size={12} className="animate-spin" /> Drafting from the target's notes…</p>}
+          {error && <p className="text-xs text-red-700">{error}</p>}
+          {drafts && (
+            <div className="space-y-4 text-sm">
+              <p className="rounded-lg border border-ember/30 bg-ember/5 px-3 py-2 text-xs leading-relaxed text-ink/80">{drafts.notice}</p>
+              {drafts.placeholders.length > 0 && (
+                <p className="text-xs text-muted">Fill in before you use: {drafts.placeholders.map((p) => `{{${p}}}`).join(" ")}</p>
+              )}
+
+              <div>
+                <p className="font-display text-xs font-bold">Call opener</p>
+                <div className={block}>{drafts.callOpener}</div>
+                {copyBtn("opener", drafts.callOpener)}
+              </div>
+
+              <div>
+                <p className="font-display text-xs font-bold">Voicemail (a person leaves it)</p>
+                <div className={block}>{drafts.voicemail}</div>
+                {copyBtn("voicemail", drafts.voicemail)}
+              </div>
+
+              <div>
+                <p className="font-display text-xs font-bold">Email</p>
+                <div className={block}><strong>Subject:</strong> {drafts.email.subject}{"\n\n"}{drafts.email.body}</div>
+                {copyBtn("email", `Subject: ${drafts.email.subject}\n\n${drafts.email.body}`)}
+              </div>
+
+              <div>
+                <p className="font-display text-xs font-bold">If they push back</p>
+                <ul className="mt-2 space-y-2">
+                  {drafts.objections.map((o) => (
+                    <li key={o.say} className="rounded-lg border border-line bg-white px-3 py-2 text-xs">
+                      <span className="font-semibold">“{o.say}”</span> → {o.reply}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <p className="font-display text-xs font-bold">Before you contact anyone</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-ink/80">
+                  {drafts.checklist.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

@@ -19,6 +19,7 @@ It serves:
 | `GET/POST /api/orders` `/api/leads` `/api/codes` | Token-protected data for the staff portal. |
 | `GET/POST /api/deals` · `DELETE /api/deals/:id` | Closed sales with rep commission. The server recomputes the math from `src/config/pricing.json` on every write ($500 custom floor, 25% base); the former monthly-plan bonus is inactive and client-supplied tiers are ignored for new deals. **Reps** can only log deals under their own name, edit/delete their own *unpaid* deals, and never mark anything paid. **Owner** can log for any rep, mark paid/unpaid, and edit or delete anything. |
 | `GET /api/pricing` | Public read of the pay structure — handy for sanity-checking the numbers. |
+| `GET /api/pipeline/status` · `POST /api/pipeline/run` | Owner-only. Auto-build settings, queue counts, and the last run; manual run trigger. Queued targets build automatically (`FM_PIPELINE_AUTO_BUILD`, `FM_PIPELINE_AUTO_DELAY_SECONDS`, `FM_PIPELINE_MAX_ATTEMPTS`). See `docs/SALES_PIPELINE.md`. |
 
 In production it also serves the built frontend from `dist/`.
 

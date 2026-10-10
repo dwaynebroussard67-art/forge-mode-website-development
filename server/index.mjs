@@ -31,10 +31,13 @@ import {
   researchConfigured, requestsConfigured,
 } from "./research.mjs";
 import {
-  runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView,
+  ASSISTANT_DISCLOSURE, CONSENT_VERSION, assistantReply, captureAssistantLead, copilotDrafts,
+} from "./salesBots.mjs";
+import {
+  runPipeline, startPipelineScheduler, pipelineStatus, newTarget, buildTarget, queueView, scheduleAutoBuild, AUTO_BUILD_ENABLED,
 } from "./pipeline.mjs";
 import {
-  configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification,
+  configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification, notifyAssistantLead,
 } from "./notify.mjs";
 import { loadEnvFile } from "./envfile.mjs";
 
@@ -127,6 +130,26 @@ function teamCommissionFor(amount) {
   // Commission is rounded to cents per rep; the recorded pool equals both
   // posted shares, so the ledger never promises an unallocated penny.
   return { pool: round2(each * 2), each };
+}
+/* Reverse a sale's commission. The sale stays on the books for audit, but
+ * zeroed commission drops it from every pending and payable total. If the
+ * commission was already paid out, the amount is recorded as a clawback the
+ * owner must recover from the rep. */
+function reverseSale(sale, { kind, reference, note, by, now }) {
+  const clawback = sale.paidAt ? round2(Number(sale.commissionPool ?? sale.commissionTotal) || 0) : 0;
+  sale.commissionBeforeReversal = sale.commissionTotal;
+  sale.reversedAt = now;
+  sale.reversedKind = kind;
+  sale.reversalReference = reference || null;
+  sale.reversalNote = str(note, 300);
+  sale.reversedBy = str(by, 80);
+  sale.clawbackAmount = clawback;
+  sale.commissionTotal = 0;
+  sale.commissionBase = 0;
+  sale.commissionBonus = 0;
+  sale.commissionPool = 0;
+  if (sale.coCommissionTotal != null) sale.coCommissionTotal = 0;
+  return sale;
 }
 /* API sanity ceiling: sales and custom additions over $1,000,000 are rejected.
  * Larger quotes require an alternate, owner-approved handling path. */
@@ -2243,7 +2266,8 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       if (existingForRep + rows.length > 1000 || out.length + rows.length > 10_000) return send(res, 409, { ok: false, error: "target-queue-capacity" });
       out.push(...rows);
       writeJson("targets.json", out);
-      return send(res, 200, { ok: true, queued: rows.length, source });
+      scheduleAutoBuild(); // builds within FM_PIPELINE_AUTO_DELAY_SECONDS instead of waiting for the nightly run
+      return send(res, 200, { ok: true, queued: rows.length, source, autoBuild: AUTO_BUILD_ENABLED() });
     }
     if (p.startsWith("/api/targets/") && p.endsWith("/packet") && req.method === "POST") {
       const who = whoWithRole(req);
@@ -2286,6 +2310,52 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       t.outcomeNote = str(rec.note, 500);
       writeJson("targets.json", arr);
       return send(res, 200, { ok: true, target: queueView(t, { admin: true }) });
+    }
+
+    /* ── sales bots (server/salesBots.mjs) ───────────────────────────
+     * The website assistant is public and rate-limited. It answers, and it
+     * captures a lead only with explicit consent. The rep copilot drafts
+     * messages for a rep to review; it never sends anything.          */
+    if (p === "/api/assistant/chat" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "assistant-chat", 30, 10 * 60 * 1000)) return;
+      const payload = await body(req);
+      const out = await assistantReply(payload?.messages, { pricing: PRICING, membershipAvailable: membershipCheckoutAvailable() });
+      if (out.error) return send(res, 400, { ok: false, error: out.error });
+      return send(res, 200, { ok: true, disclosure: ASSISTANT_DISCLOSURE, ...out });
+    }
+    if (p === "/api/assistant/lead" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "assistant-lead", 5, 60 * 60 * 1000)) return;
+      const payload = await body(req);
+      const out = captureAssistantLead(payload && typeof payload === "object" ? payload : {});
+      if (!out.ok) return send(res, 400, { ok: false, error: out.error });
+      void notifyAssistantLead(out.lead).catch(() => undefined);
+      return send(res, 200, { ok: true, id: out.lead.id, consent: { version: CONSENT_VERSION, recorded: true } });
+    }
+    if (p === "/api/assistant/leads" && req.method === "GET") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rows = readJson("assistant_leads.json", []);
+      return send(res, 200, Array.isArray(rows) ? rows : []);
+    }
+    if (p.startsWith("/api/targets/") && p.endsWith("/copilot") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isRepOrAbove(who.role)) return send(res, 403, { error: "rep-only" });
+      if (enforceRateLimit(req, res, `copilot:${who.user}`, 60, 60 * 60 * 1000)) return;
+      const id = decodeURIComponent(p.slice("/api/targets/".length, -"/copilot".length));
+      const list = readJson("targets.json", []);
+      const t = (Array.isArray(list) ? list : []).find((x) => x.id === id);
+      if (!t) return send(res, 404, { ok: false, error: "no-such-target" });
+      if (t.source === "demo") return send(res, 403, { ok: false, error: "demo-target-not-contactable" });
+      if (!isAdmin(who.role) && t.repId !== who.user) return send(res, 403, { ok: false, error: "not-your-target" });
+      if (!["ready", "downloaded", "declined"].includes(t.status)) return send(res, 400, { ok: false, error: `not-draftable-${t.status}` });
+      const drafts = copilotDrafts(t, {
+        repName: who.account?.name || who.name || "",
+        pricing: PRICING,
+        siteUrl: t.specSiteUrl || "",
+      });
+      return send(res, 200, { ok: true, drafts, includesContact: false });
     }
 
     /* ── the overnight pipeline ──────────────────────────────────── */
@@ -2406,11 +2476,92 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const arr = Array.isArray(sales) ? sales : [];
       const sale = arr.find((s) => s.id === id);
       if (!sale) return send(res, 404, { ok: false, error: "no-such-sale" });
-      if (!sale.paidAt) {
-        sale.paidAt = new Date().toISOString();
-        writeJson("sales.json", arr);
+      if (sale.paidAt) return send(res, 200, { ok: true, already: true, sale });
+      /* Money-in guardrails (same discipline as /api/orders/mark-paid).
+       * A sale is self-logged at catalog list price, so it cannot be trusted
+       * as money. Paying it out requires the amount that actually arrived and
+       * a unique payment reference. Commission is then recomputed on what was
+       * received, so a discount never inflates a rep's payout. */
+      const input = await body(req);
+      const received = Math.round(Number(input.amountReceived) * 100) / 100;
+      const listAmount = Math.round(Number(sale.amount) * 100) / 100;
+      if (!Number.isFinite(received) || received <= 0 || received > listAmount) {
+        return send(res, 400, { ok: false, error: "amount-invalid", max: listAmount });
       }
+      const reference = str(input.reference, 80).trim();
+      if (reference.length < 3) return send(res, 400, { ok: false, error: "reference-required" });
+      const referenceKey = reference.toLowerCase();
+      const storedOrders = readJson("orders.json", []);
+      const orderList = Array.isArray(storedOrders) ? storedOrders : [];
+      /* Optional link to the customer order this money came from. That order
+       * must already be paid with this exact reference and amount, and it can
+       * back only one live sale. */
+      const linkId = str(input.orderId, 48).trim().toUpperCase();
+      const linked = linkId
+        ? orderList.find((o) => String(o.id || "").toUpperCase() === linkId || String(o.orderId || "").toUpperCase() === linkId)
+        : null;
+      if (linkId) {
+        if (!linked || linked.status !== "paid") return send(res, 400, { ok: false, error: "order-not-paid" });
+        if (String(linked.paidReference || "").toLowerCase() !== referenceKey) return send(res, 400, { ok: false, error: "reference-does-not-match-order" });
+        if (Math.round(Number(linked.paidAmount) * 100) !== Math.round(received * 100)) return send(res, 400, { ok: false, error: "amount-does-not-match-order" });
+        if (arr.some((s) => s !== sale && s.orderId === linked.id && !s.reversedAt)) return send(res, 409, { ok: false, error: "order-already-linked" });
+      }
+      const usedElsewhere =
+        arr.some((s) => s !== sale && String(s.paidReference || "").toLowerCase() === referenceKey) ||
+        orderList.some((o) => o !== linked && String(o.paidReference || "").toLowerCase() === referenceKey);
+      if (usedElsewhere) return send(res, 409, { ok: false, error: "reference-already-used" });
+      /* 1099 gate: every rep who would receive money needs a W-9 on file. A
+       * rep with no account is also refused, so the default is "no payout". */
+      const payees = [...new Set([sale.repId, sale.coRepId].filter(Boolean))];
+      const noW9 = payees.filter((u) => findUser(u)?.w9OnFile !== true);
+      if (noW9.length) return send(res, 409, { ok: false, error: "w9-missing", users: noW9 });
+      const cut = sale.coRepId ? teamCommissionFor(received) : null;
+      const base = cut ? cut.each : round2(received * PRICING.commissionRate);
+      const bonus = cut ? 0 : Number(sale.commissionBonus) || 0;
+      sale.projectedCommissionTotal = sale.commissionTotal;
+      sale.amountReceived = received;
+      sale.commissionBase = base;
+      sale.commissionBonus = bonus;
+      sale.commissionTotal = round2(base + bonus);
+      sale.commissionPool = cut ? cut.pool : sale.commissionTotal;
+      if (cut) sale.coCommissionTotal = cut.each;
+      sale.paidReference = reference;
+      sale.orderId = linked ? linked.id : null;
+      sale.paidBy = str(who.name || who.user, 80);
+      sale.paidAt = new Date().toISOString();
+      writeJson("sales.json", arr);
       checkTrainingGate(sale.repId); // first verified sale opens the gate
+      return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── reversals: refunds, chargebacks, voided sales ──────────────
+     * Owner-only. A reversal zeroes the commission. Money already paid out to
+     * the rep stays on the record as a clawback to recover. */
+    if (p.startsWith("/api/sales/") && p.endsWith("/reverse") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/sales/".length, -"/reverse".length));
+      const sales = readJson("sales.json", []);
+      const arr = Array.isArray(sales) ? sales : [];
+      const sale = arr.find((s) => s.id === id);
+      if (!sale) return send(res, 404, { ok: false, error: "no-such-sale" });
+      if (sale.reversedAt) return send(res, 200, { ok: true, already: true, sale });
+      const input = await body(req);
+      const kind = str(input.kind, 20).trim().toLowerCase();
+      if (!["refund", "chargeback", "void"].includes(kind)) return send(res, 400, { ok: false, error: "kind-invalid" });
+      const reference = str(input.reference, 80).trim();
+      if (sale.paidAt && reference.length < 3) return send(res, 400, { ok: false, error: "reference-required" });
+      if (reference) {
+        const key = reference.toLowerCase();
+        const storedOrders = readJson("orders.json", []);
+        const used =
+          arr.some((s) => String(s.reversalReference || "").toLowerCase() === key) ||
+          (Array.isArray(storedOrders) ? storedOrders : []).some((o) => String(o.refundReference || "").toLowerCase() === key);
+        if (used) return send(res, 409, { ok: false, error: "reference-already-used" });
+      }
+      reverseSale(sale, { kind, reference, note: input.note, by: who.name || who.user, now: new Date().toISOString() });
+      writeJson("sales.json", arr);
       return send(res, 200, { ok: true, sale });
     }
 
@@ -2557,7 +2708,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
           sales: mySales,
           additions: myAdditions,
           totals: {
-            salesVolume: sum(mySales, "amount"),
+            salesVolume: sum(mySales.filter((s) => !s.reversedAt), "amount"),
             salesCommission: sum(mySales, "commissionTotal"),
             paidCommission: round2(
               sum(mySales.filter((s) => s.paidAt), "commissionTotal") +
@@ -2611,7 +2762,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
             declined,
             noContact,
             engagement: decided + noContact > 0 ? Math.round((decided / (decided + noContact)) * 100) : null,
-            salesVolume: round2(mySales.reduce((s, x) => s + (Number(x.amount) || 0), 0)),
+            salesVolume: round2(mySales.filter((x) => !x.reversedAt).reduce((s, x) => s + (Number(x.amount) || 0), 0)),
             commissionTotal: round2(mySales.reduce((s, x) => s + (Number(x.commissionTotal) || 0), 0)),
           };
         });
@@ -2699,6 +2850,25 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       acct.role = role;
       if (role === "rep" && !acct.promotedToRepAt) acct.promotedToRepAt = new Date().toISOString();
       if (role !== "rep") acct.promotedToRepAt = null;
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, account: publicUser(acct) });
+    }
+
+    /* Owner records that a rep's W-9 is on file. Commission cannot be marked
+     * paid to a rep without it. Only a boolean is stored; the form itself,
+     * which holds a taxpayer ID, stays with the owner's tax records. */
+    if (p === "/api/team/w9" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const accounts = users();
+      const acct = accounts.find((a) => a.user === String(rec.user || "").trim().toLowerCase());
+      if (!acct) return send(res, 404, { ok: false, error: "no-such-user" });
+      if (acct.role !== "rep") return send(res, 400, { ok: false, error: "not-a-rep" });
+      acct.w9OnFile = rec.onFile === true;
+      acct.w9RecordedAt = acct.w9OnFile ? new Date().toISOString() : null;
+      acct.w9RecordedBy = str(who.name || who.user, 80);
       saveUsers(accounts);
       return send(res, 200, { ok: true, account: publicUser(acct) });
     }
@@ -2849,6 +3019,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const hit = list.find((o) => o.id === id || o.orderId === id);
       if (!hit) return send(res, 404, { error: "not-found" });
       if (hit.status === "paid") return send(res, 200, { ok: true, already: true, id: hit.id });
+      if (hit.status === "refunded") return send(res, 409, { ok: false, error: "order-refunded" });
       /* Money-in guardrails. Marking an order paid is the moment a build is
        * released, so it must be tied to real money: the exact amount that
        * arrived and a unique payment reference (Cash App payment ID, etc.).
@@ -2871,6 +3042,50 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       hit.paidReference = reference;
       writeJson("orders.json", list);
       return send(res, 200, { ok: true, id: hit.id });
+    }
+
+    /* Refund a paid order (owner-only). The order leaves "paid", so the build
+     * stays locked, and every sale linked to it is reversed in the same step.
+     * Refunds are recorded here; the money itself moves in Stripe or the bank. */
+    if (p === "/api/orders/refund" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const input = await body(req);
+      const id = str(input.id, 48).toUpperCase();
+      if (!/^FM-[A-F0-9]{32}$/.test(id)) return send(res, 400, { error: "invalid-order-id" });
+      const stored = readJson("orders.json", []);
+      const list = Array.isArray(stored) ? stored : [];
+      const hit = list.find((o) => o.id === id || o.orderId === id);
+      if (!hit) return send(res, 404, { error: "not-found" });
+      if (hit.status === "refunded") return send(res, 200, { ok: true, already: true, id: hit.id });
+      if (hit.status !== "paid") return send(res, 400, { error: "order-not-paid" });
+      const reference = str(input.reference, 80).trim();
+      if (reference.length < 3) return send(res, 400, { error: "reference-required" });
+      const key = reference.toLowerCase();
+      const salesStored = readJson("sales.json", []);
+      const salesList = Array.isArray(salesStored) ? salesStored : [];
+      const used =
+        list.some((o) => o !== hit && String(o.refundReference || "").toLowerCase() === key) ||
+        salesList.some((s) => s.orderId !== hit.id && String(s.reversalReference || "").toLowerCase() === key);
+      if (used) return send(res, 409, { error: "reference-already-used" });
+      const now = new Date().toISOString();
+      const by = str(who.name || who.user, 80);
+      hit.status = "refunded";
+      hit.refundedAt = now;
+      hit.refundReference = reference;
+      hit.refundNote = str(input.note, 300);
+      hit.refundedBy = by;
+      writeJson("orders.json", list);
+      let reversed = 0;
+      for (const sale of salesList) {
+        if (sale.orderId === hit.id && !sale.reversedAt) {
+          reverseSale(sale, { kind: "refund", reference, note: `order ${hit.id} refunded`, by, now });
+          reversed += 1;
+        }
+      }
+      if (reversed) writeJson("sales.json", salesList);
+      return send(res, 200, { ok: true, id: hit.id, status: "refunded", salesReversed: reversed });
     }
 
     /* authenticated collections */

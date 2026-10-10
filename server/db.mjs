@@ -113,6 +113,9 @@ export function publicUser(a, extra = {}) {
     promotedToRepAt: a.promotedToRepAt || null,
     notApprovedAt: a.notApprovedAt || null,
     applicationCode: a.applicationCode || null,
+    /* A boolean only. The W-9 itself (it holds a TIN) is never stored here. */
+    w9OnFile: a.w9OnFile === true,
+    w9RecordedAt: a.w9RecordedAt || null,
     ...extra,
   };
 }

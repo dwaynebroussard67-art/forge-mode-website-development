@@ -54,6 +54,7 @@ The offline content engine still works without a model; one-time live checkout a
 | Hiring languages & markets (single source of truth for site **and** API) | `src/config/hiring.json`, `src/data/hiringLocales.ts`, `GET /api/hiring/options` |
 | Translation guard — every locale complete, pay numbers unchanged by translating, no country claimed twice | `scripts/audit-hiring.mjs` (`npm run audit:hiring`) |
 | **Application email** — the owner is emailed the moment anybody applies anywhere, with market, city, language and the applicant's stamp; hand-rolled SMTP, no vendor and no bill | `server/notify.mjs`, `npm run notify:test`, `npm run test:api-notify`, `docs/GLOBAL_HIRING_ROLLOUT.md` |
+| **Sales bots** — public website assistant (AI-labelled, consent-gated leads) and the rep copilot (drafts only, nothing sent); see `docs/SALES_BOTS.md` | `server/salesBots.mjs`, `src/components/SalesAssistant.tsx`, `src/pages/Queue.tsx` (Draft help) |
 | **The five questions** — the landing intake that picks template, size and headline with zero AI | `src/lib/intake.ts`, `src/components/IntakeQuiz.tsx`, `docs/FIVE_QUESTIONS.md` |
 | Sample business names used by every preview | `src/data/sampleBusinesses.ts` |
 | **The library roadmap & how to add a template** | `docs/TEMPLATE_LIBRARY.md` |
@@ -150,7 +151,7 @@ the API host. See `server/README.md` for details.
 The **sales portal** (what an approved applicant's key opens):
 
 - `/training` — the 60-day program. Completing the gate permits a request for an owner review call; it does not promote a trainee. A neutral, public concept preview may be requested separately, with no assigned dollar value or Builder-editor access.
-- `/queue` — the rep's daily call queue. The nightly pipeline processes operator-supplied notes into an unofficial concept preview and draft pitch notes; it does not independently research or verify businesses. Contact details stay hidden until the rep requests the packet. Demo targets are non-contactable. Outcomes and quiet roll-offs are workflow states, not evidence of customer contact or a sale.
+- `/queue` — the rep's daily call queue. The pipeline builds each queued target shortly after it is queued (nightly as a backstop), turning operator-supplied notes into an unofficial concept preview and draft pitch notes; failed builds retry and then park for the owner; it does not independently research or verify businesses. Contact details stay hidden until the rep requests the packet. Demo targets are non-contactable. Outcomes and quiet roll-offs are workflow states, not evidence of customer contact or a sale.
 - `/build-request` — additions on sold sites ($75 page / $150 feature; custom owner quote up to $1M). The owner records confirmed payment before build and handles rep payout separately; no automatic payout.
 - `/commissions` — the rep's ledger; the owner flips lines to paid here.
 

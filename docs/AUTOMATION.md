@@ -23,7 +23,7 @@ The scan/heal endpoints have API rate limits. See the rate-limit summary in the 
 
 ## Separate system: sales-prospecting draft pipeline
 
-- `server/pipeline.mjs` schedules a daily run (default 01:00; configurable with `FM_PIPELINE_TIME`) and also supports an admin-triggered run. This is an internal sales-operations feature, not Sentinel.
+- `server/pipeline.mjs` builds queued targets automatically: shortly after a rep queues them (`FM_PIPELINE_AUTO_DELAY_SECONDS`, default 30), in a nightly run (default 01:00; `FM_PIPELINE_TIME`), and on an owner-triggered run. Failed builds retry up to `FM_PIPELINE_MAX_ATTEMPTS` (default 3), then park as `build_failed`. The owner gets an email digest. Outreach, payouts, promotions, and hiring stay manual. This is an internal sales-operations feature, not Sentinel. See `docs/SALES_PIPELINE.md`.
 - The pipeline turns operator-supplied target details into an unofficial concept site and draft call notes. An optional local model can draft text from those details, but the server does **not** search the web or verify ownership, tenure, contact details, services, prices, or current web presence.
 - Qualification checkboxes are rep assertions. The operator must verify every fact and contact method, disclose that a concept is unofficial, and honor opt-outs before outreach.
 - Development-only seed targets are illustrative demo data, not researched prospects. Demo rows cannot be pulled as contact packets or logged as sales. Production seeding is disabled.

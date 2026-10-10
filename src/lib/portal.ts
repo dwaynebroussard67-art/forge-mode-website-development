@@ -27,6 +27,9 @@ export interface PortalUser {
   promotedToRepAt: string | null;
   notApprovedAt: string | null;
   applicationCode: string | null;
+  /** Rep payout gate: the owner has recorded a W-9 on file. Boolean only. */
+  w9OnFile?: boolean;
+  w9RecordedAt?: string | null;
   mustChangePassword?: boolean;
 }
 
@@ -116,6 +119,14 @@ export interface SaleRecord {
   closedAt: string;
   paidAt: string | null;
   notes: string;
+  /** Set when the customer order this sale was linked to is paid. */
+  orderId?: string | null;
+  paidReference?: string | null;
+  amountReceived?: number | null;
+  /** Set when a refund, chargeback, or void reverses the sale. */
+  reversedAt?: string | null;
+  reversedKind?: "refund" | "chargeback" | "void" | null;
+  clawbackAmount?: number | null;
 }
 
 export type AdditionType = "page" | "feature" | "custom";
@@ -436,6 +447,22 @@ export async function logTargetOutcome(
   return post(`/api/targets/${encodeURIComponent(id)}/outcome`, { outcome, note });
 }
 
+/** Rep copilot: drafts for a rep to review. Nothing is sent by the server.
+ *  The drafts never include contact details or pitch notes. */
+export interface CopilotDrafts {
+  notice: string;
+  placeholders: string[];
+  callOpener: string;
+  voicemail: string;
+  email: { subject: string; body: string };
+  objections: { say: string; reply: string }[];
+  checklist: string[];
+}
+
+export async function getCopilotDrafts(id: string): Promise<{ ok: boolean; drafts?: CopilotDrafts; error?: string }> {
+  return post(`/api/targets/${encodeURIComponent(id)}/copilot`, {});
+}
+
 export async function runPipeline(): Promise<{
   ok: boolean;
   built?: number;
@@ -484,8 +511,31 @@ export async function logSale(
   return post("/api/sales", input);
 }
 
-export async function markSalePaid(id: string): Promise<{ ok: boolean; error?: string }> {
-  return post(`/api/sales/${encodeURIComponent(id)}/paid`, {});
+/* Owner-only. The server requires the amount that actually arrived and a
+ * unique payment reference; commission is recomputed on that amount. */
+/* Owner-only. Refunds, chargebacks, and voids zero the commission. Money already
+ * paid to the rep comes back as a clawback the owner must recover. */
+export async function reverseSale(
+  id: string,
+  kind: "refund" | "chargeback" | "void",
+  reference: string,
+  note: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post(`/api/sales/${encodeURIComponent(id)}/reverse`, { kind, reference, note });
+}
+
+/* Owner-only. Records that a rep's W-9 is on file. Commission cannot be marked
+ * paid to a rep until it is. Stores a flag, never the form itself. */
+export async function setRepW9(user: string, onFile: boolean): Promise<{ ok: boolean; error?: string }> {
+  return post("/api/team/w9", { user, onFile });
+}
+
+export async function markSalePaid(
+  id: string,
+  amountReceived: number,
+  reference: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post(`/api/sales/${encodeURIComponent(id)}/paid`, { amountReceived, reference });
 }
 
 /* ── additions ────────────────────────────────────────────────────── */

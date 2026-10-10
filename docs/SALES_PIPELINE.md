@@ -31,7 +31,23 @@ For queued targets, the server can:
 
 The server does **not** research a business independently, confirm contact details, validate the rep's qualification assertions, contact a prospect, publish a live business site, or log a real sale automatically. Concept copy can contain errors and must be checked against legitimate, current sources. Do not share a personalized preview without appropriate permission.
 
-The daily scheduler uses `FM_PIPELINE_TIME` (default `01:00`) and only runs while the API process is up. A manual owner-triggered run is also available. `FM_TARGET_TTL_HOURS` controls how long a ready/downloaded target without an outcome remains active (default 24 hours). Expired items are marked `no_contact` for the owner; that is a capacity/status signal, not a rep-facing strike or automated discipline.
+The pipeline runs automatically in three ways, all on the API host and only while the API process is up:
+
+1. **On queue.** When a rep queues targets, a build starts after `FM_PIPELINE_AUTO_DELAY_SECONDS` (default 30). Submissions inside that window share one run.
+2. **Nightly.** The daily run uses `FM_PIPELINE_TIME` (default `01:00`) and catches anything left in the queue, plus the roll-off of expired ready targets.
+3. **Manual.** The owner can still trigger a run from Admin.
+
+Runs are serialized, so overlapping triggers never build the same target twice. Each finished build commits only its own row, so a rep's write during a build is not overwritten.
+
+**Retries.** A failed build goes back in the queue. After `FM_PIPELINE_MAX_ATTEMPTS` attempts (default 3) it parks as `build_failed`, with the last error visible to the owner only. Parked rows are never retried silently and never appear in a rep's queue.
+
+**Owner digest.** After a scheduled run that did any work, and after an automatic run that parks a target, the owner gets one email through the existing SMTP settings (`FM_SMTP_HOST`, `FM_NOTIFY_TO`, `FM_NOTIFY_FROM`). It lists what is ready for review and what needs attention. It says nothing was contacted, offered, or paid.
+
+**Sales bots.** The public website assistant answers visitors and captures a lead only with explicit consent. The rep copilot drafts call and email text for a rep to review. Neither one sends anything. See `docs/SALES_BOTS.md`.
+
+**Still manual, by design.** Outreach and calls, payouts and commission paid status, rep promotions, hiring decisions, and any sale are owner or rep actions. Automation does not perform them.
+
+A manual owner-triggered run is also available. `FM_TARGET_TTL_HOURS` controls how long a ready/downloaded target without an outcome remains active (default 24 hours). Expired items are marked `no_contact` for the owner; that is a capacity/status signal, not a rep-facing strike or automated discipline.
 
 A ready row initially gives the rep the business name and concept URL. Contact fields are supplied by the operator and are not verified. When the rep requests the contact packet, those fields may be returned with `verified: false`; this action does not verify the contact or prove that outreach occurred. Record actual outcomes accurately and honor opt-outs.
 
@@ -70,6 +86,9 @@ Forge Sentinel is not the prospect pipeline. The currently available Sentinel ex
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `FM_PIPELINE_TIME` | `01:00` | Daily prospect-pipeline run time (API process must be running) |
+| `FM_PIPELINE_AUTO_BUILD` | `true` | Set `false` to build only on the nightly run and when the owner triggers one |
+| `FM_PIPELINE_AUTO_DELAY_SECONDS` | `30` | Wait after a rep queues targets before the automatic build |
+| `FM_PIPELINE_MAX_ATTEMPTS` | `3` | Failed builds before a target parks as `build_failed` (1–10) |
 | `FM_TARGET_TTL_HOURS` | `24` | Ready/downloaded target expiry window |
 | `FM_MODEL_URL` / `FM_MODEL_NAME` | unset | Optional local text-drafting model; not web research |
 

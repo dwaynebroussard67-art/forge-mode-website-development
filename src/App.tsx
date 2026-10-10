@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
+import SalesAssistant from "./components/SalesAssistant";
 import Nav from "./components/Nav";
 
 const About = lazyWithRetry(() => import("./pages/About"));
@@ -432,6 +433,7 @@ function Shell() {
           </Suspense>
         </main>
         <Footer />
+        <SalesAssistant />
       </div>
     </AppErrorBoundary>
   );

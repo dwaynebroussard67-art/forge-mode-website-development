@@ -154,6 +154,30 @@ export async function markOrderPaid(
   return { ok: false, error: "The order desk is offline — start the API server first." };
 }
 
+/** Owner-only: refund a paid order. The build locks, and linked sale commission is reversed. */
+export async function refundOrder(
+  id: string,
+  reference: string,
+  note: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (await serverUp()) {
+    const r = await api<{ ok: boolean; already?: boolean; error?: string }>(apiUrl("/api/orders/refund"), {
+      method: "POST",
+      body: JSON.stringify({ id, reference, note }),
+    });
+    if (!r) return { ok: false, error: "Couldn't reach the order desk. Try again." };
+    if (!r.ok) {
+      if (r.error === "owner-only") return { ok: false, error: "Only the owner can refund orders." };
+      if (r.error === "order-not-paid") return { ok: false, error: "Only a paid order can be refunded." };
+      if (r.error === "reference-required") return { ok: false, error: "Enter the refund reference (for example the Stripe refund ID)." };
+      if (r.error === "reference-already-used") return { ok: false, error: "That refund reference was already used. Nothing was recorded." };
+      return { ok: false, error: "The order desk didn't accept that. Try again." };
+    }
+    return { ok: true };
+  }
+  return { ok: false, error: "The order desk is offline — start the API server first." };
+}
+
 /* ── leads (assistant pipeline) ───────────────────────────────────── */
 
 export async function saveLead(l: LeadRecord): Promise<void> {

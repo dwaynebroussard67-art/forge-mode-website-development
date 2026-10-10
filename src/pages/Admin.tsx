@@ -6,7 +6,7 @@ import {
 } from "../config/site";
 import {
   addCode, apiUrl, changePassword, dealProblem, health, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
-  login, logout, markOrderPaid, newDeal, newLead, notificationStatus, removeDeal, requiresPasswordChange, saveDeal, saveLead, sendNotificationTest, sessionName, sessionRole, sessionUser, setApplicationStatus, validateSession,
+  login, logout, markOrderPaid, newDeal, refundOrder, newLead, notificationStatus, removeDeal, requiresPasswordChange, saveDeal, saveLead, sendNotificationTest, sessionName, sessionRole, sessionUser, setApplicationStatus, validateSession,
   type HealthStatus, type NotificationStatus,
 } from "../lib/store";
 import { HIRING_LANGUAGES, HIRING_MARKETS } from "../data/hiringLocales";
@@ -161,6 +161,24 @@ export default function Admin() {
       setOrderMsg(r.ok
         ? `Order ${o.id} marked paid — $${o.amount} on the books.`
         : (r.error || "Couldn't mark that order paid."));
+    } finally {
+      setOrderBusy(null);
+    }
+  }
+
+  async function confirmOrderRefund(o: OrderRecord) {
+    if (orderBusy) return;
+    const reference = window.prompt(`Refund reference for ${o.id} (Stripe refund ID or bank reference). Must be unique:`, "");
+    if (reference === null) return;
+    const note = window.prompt("Reason (optional):", "") ?? "";
+    setOrderBusy(o.id);
+    setOrderMsg("");
+    try {
+      const r = await refundOrder(o.id, reference.trim(), note.trim());
+      setOrders(await listOrders());
+      setOrderMsg(r.ok
+        ? `Order ${o.id} refunded. Any linked sale commission is reversed.`
+        : (r.error || "Couldn't refund that order."));
     } finally {
       setOrderBusy(null);
     }
@@ -739,8 +757,23 @@ export default function Admin() {
                     </td>
                     <td className="text-xs text-muted">{new Date(o.createdAt).toLocaleDateString()}</td>
                     <td>
-                      {o.status === "paid" ? (
-                        <span className="font-mono text-[10px] uppercase text-go">✓{o.paidVia === "manual" ? " manual" : ""}</span>
+                      {o.status === "refunded" ? (
+                        <span className="font-mono text-[10px] uppercase text-muted">refunded</span>
+                      ) : o.status === "paid" ? (
+                        <span className="inline-flex items-center gap-2">
+                          <span className="font-mono text-[10px] uppercase text-go">✓{o.paidVia === "manual" ? " manual" : ""}</span>
+                          {isAdmin(sessionRole()) && (
+                            <button
+                              type="button"
+                              onClick={() => void confirmOrderRefund(o)}
+                              disabled={orderBusy === o.id}
+                              title="Issue the refund in Stripe first, then record it here. This locks the build and reverses linked commission."
+                              className="rounded-full border border-ember/40 bg-ember/10 px-2.5 py-1 font-mono text-[10px] uppercase text-ember transition-colors hover:border-ember disabled:opacity-50"
+                            >
+                              {orderBusy === o.id ? "…" : "Refund"}
+                            </button>
+                          )}
+                        </span>
                       ) : isAdmin(sessionRole()) ? (
                         <button
                           type="button"
