@@ -34,7 +34,8 @@
     "audit:library": "node scripts/build-library.mjs --check",
     "test:api-payment": "node scripts/api-payment-guard.mjs",
     "test:pipeline-automation": "node scripts/test-pipeline-automation.mjs",
-    "test:sales-bots": "node scripts/test-sales-bots.mjs"
+    "test:sales-bots": "node scripts/test-sales-bots.mjs",
+    "money:model": "node scripts/money-model.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

@@ -66,12 +66,21 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                 <td>
                   {admin ? (
                     <button
-                      onClick={async () => { await markSalePaid(x.id); onPaid(); }}
+                      onClick={async () => {
+                        if (x.paidAt) return;
+                        const amt = window.prompt(`Amount actually received for ${x.business} (list was $${x.amount}):`, String(x.amount));
+                        if (amt === null) return;
+                        const ref = window.prompt("Payment reference (Cash App ID, Stripe ID, check #). Must be unique:");
+                        if (ref === null) return;
+                        const res = await markSalePaid(x.id, Number(amt), ref);
+                        if (!res.ok) window.alert(`Not marked paid: ${res.error ?? "error"}`);
+                        onPaid();
+                      }}
                       className={cn(
                         "rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-colors hover:border-ink",
                         x.paidAt ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember"
                       )}
-                      title={x.paidAt ? `Paid out ${new Date(x.paidAt).toLocaleDateString()} — click to undo` : x.coRepId ? "Mark both recorded rep shares paid after confirming both payouts" : "Mark paid out to the rep"}
+                      title={x.paidAt ? `Paid out ${new Date(x.paidAt).toLocaleDateString()}` : x.coRepId ? "Mark both recorded rep shares paid after confirming both payouts" : "Mark paid out to the rep"}
                     >
                       {x.paidAt ? "paid" : "pending"}
                     </button>

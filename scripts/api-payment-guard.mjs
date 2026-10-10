@@ -4,6 +4,8 @@
  *   - mark-paid needs a payment reference, and one reference settles one order
  *   - a paid order is only reported as paid to a caller who knows the order ID
  *     and its contact (the same check the customer's file unlock uses)
+ *   - a sale is paid out only against the amount that arrived and a unique
+ *     reference; commission is recomputed on that amount, never list price
  *
  * Runs its own API process against a throwaway data directory, so it never
  * touches server/data. Usage: npm run test:api-payment */
@@ -59,6 +61,12 @@ fs.writeFileSync(
     mkOrder(idC, 75, "buyer-c@example.com", "(337) 555-0103"),
   ]),
 );
+
+/* Two self-logged sales at list price. Commission on each is what the rep was
+ * shown before any money arrived. */
+const saleSolo = { id: "S-SOLO-1", repId: "rep-solo", coRepId: null, targetId: "T1", business: "Solo Shop", amount: 249, kind: "template", pages: 3, monthlyTier: null, commissionBase: 62.25, commissionBonus: 0, commissionTotal: 62.25, commissionPool: 62.25, coCommissionTotal: null, closedAt: new Date().toISOString(), paidAt: null, notes: "" };
+const saleTeam = { id: "S-TEAM-1", repId: "rep-a", coRepId: "rep-b", targetId: "T2", business: "Team Shop", amount: 329, kind: "template", pages: 4, monthlyTier: null, commissionBase: 74.03, commissionBonus: 0, commissionTotal: 74.03, commissionPool: 148.06, coCommissionTotal: 74.03, closedAt: new Date().toISOString(), paidAt: null, notes: "" };
+fs.writeFileSync(path.join(dataDir, "sales.json"), JSON.stringify([saleSolo, saleTeam]));
 
 const env = {
   ...process.env,
@@ -180,6 +188,60 @@ try {
   await check("an unpaid order reports pending to its own customer", async () => {
     const r = await get(`/api/orders/lookup?id=${idC}&email=buyer-c@example.com`);
     assert.equal(r.body.status, "pending");
+  });
+
+  process.stdout.write("\nsale payout guardrails\n");
+
+  await check("sale paid without a token is refused", async () => {
+    const r = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 200, reference: "SALE-1" });
+    assert.equal(r.status, 401);
+  });
+
+  await check("sale paid above list price is refused", async () => {
+    const r = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 300, reference: "SALE-1" }, token);
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error, "amount-invalid");
+  });
+
+  await check("sale paid with zero or missing amount is refused", async () => {
+    const zero = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 0, reference: "SALE-1" }, token);
+    const none = await post("/api/sales/S-SOLO-1/paid", { reference: "SALE-1" }, token);
+    assert.equal(zero.body.error, "amount-invalid");
+    assert.equal(none.body.error, "amount-invalid");
+  });
+
+  await check("sale paid with no reference is refused", async () => {
+    const r = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 200, reference: "" }, token);
+    assert.equal(r.body.error, "reference-required");
+  });
+
+  await check("a sale cannot reuse an order's payment reference", async () => {
+    const r = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 200, reference: "ca-0001" }, token);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, "reference-already-used");
+  });
+
+  await check("discounted solo sale: commission is recomputed on the $200 received, not $249 list", async () => {
+    const r = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 200, reference: "SALE-SOLO-1" }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.sale.paidAt != null, true);
+    assert.equal(r.body.sale.amountReceived, 200);
+    assert.equal(r.body.sale.commissionTotal, 50);
+    assert.equal(r.body.sale.projectedCommissionTotal, 62.25, "the list-price projection is kept for audit");
+  });
+
+  await check("a paid sale is idempotent and its commission does not move", async () => {
+    const r = await post("/api/sales/S-SOLO-1/paid", { amountReceived: 150, reference: "SALE-SOLO-2" }, token);
+    assert.equal(r.body.already, true);
+    assert.equal(r.body.sale.commissionTotal, 50);
+  });
+
+  await check("team sale: both shares are recomputed on the $300 received", async () => {
+    const r = await post("/api/sales/S-TEAM-1/paid", { amountReceived: 300, reference: "SALE-TEAM-1" }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.sale.commissionTotal, 67.5);
+    assert.equal(r.body.sale.coCommissionTotal, 67.5);
+    assert.equal(r.body.sale.commissionPool, 135);
   });
 } catch (err) {
   failures.push(`harness — ${err.message}`);

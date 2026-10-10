@@ -500,8 +500,14 @@ export async function logSale(
   return post("/api/sales", input);
 }
 
-export async function markSalePaid(id: string): Promise<{ ok: boolean; error?: string }> {
-  return post(`/api/sales/${encodeURIComponent(id)}/paid`, {});
+/* Owner-only. The server requires the amount that actually arrived and a
+ * unique payment reference; commission is recomputed on that amount. */
+export async function markSalePaid(
+  id: string,
+  amountReceived: number,
+  reference: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post(`/api/sales/${encodeURIComponent(id)}/paid`, { amountReceived, reference });
 }
 
 /* ── additions ────────────────────────────────────────────────────── */

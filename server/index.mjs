@@ -2447,10 +2447,40 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const arr = Array.isArray(sales) ? sales : [];
       const sale = arr.find((s) => s.id === id);
       if (!sale) return send(res, 404, { ok: false, error: "no-such-sale" });
-      if (!sale.paidAt) {
-        sale.paidAt = new Date().toISOString();
-        writeJson("sales.json", arr);
+      if (sale.paidAt) return send(res, 200, { ok: true, already: true, sale });
+      /* Money-in guardrails (same discipline as /api/orders/mark-paid).
+       * A sale is self-logged at catalog list price, so it cannot be trusted
+       * as money. Paying it out requires the amount that actually arrived and
+       * a unique payment reference. Commission is then recomputed on what was
+       * received, so a discount never inflates a rep's payout. */
+      const input = await body(req);
+      const received = Math.round(Number(input.amountReceived) * 100) / 100;
+      const listAmount = Math.round(Number(sale.amount) * 100) / 100;
+      if (!Number.isFinite(received) || received <= 0 || received > listAmount) {
+        return send(res, 400, { ok: false, error: "amount-invalid", max: listAmount });
       }
+      const reference = str(input.reference, 80).trim();
+      if (reference.length < 3) return send(res, 400, { ok: false, error: "reference-required" });
+      const referenceKey = reference.toLowerCase();
+      const storedOrders = readJson("orders.json", []);
+      const usedElsewhere =
+        arr.some((s) => s !== sale && String(s.paidReference || "").toLowerCase() === referenceKey) ||
+        (Array.isArray(storedOrders) ? storedOrders : []).some((o) => String(o.paidReference || "").toLowerCase() === referenceKey);
+      if (usedElsewhere) return send(res, 409, { ok: false, error: "reference-already-used" });
+      const cut = sale.coRepId ? teamCommissionFor(received) : null;
+      const base = cut ? cut.each : round2(received * PRICING.commissionRate);
+      const bonus = cut ? 0 : Number(sale.commissionBonus) || 0;
+      sale.projectedCommissionTotal = sale.commissionTotal;
+      sale.amountReceived = received;
+      sale.commissionBase = base;
+      sale.commissionBonus = bonus;
+      sale.commissionTotal = round2(base + bonus);
+      sale.commissionPool = cut ? cut.pool : sale.commissionTotal;
+      if (cut) sale.coCommissionTotal = cut.each;
+      sale.paidReference = reference;
+      sale.paidBy = str(who.name || who.user, 80);
+      sale.paidAt = new Date().toISOString();
+      writeJson("sales.json", arr);
       checkTrainingGate(sale.repId); // first verified sale opens the gate
       return send(res, 200, { ok: true, sale });
     }
