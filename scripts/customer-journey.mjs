@@ -282,7 +282,7 @@ await settle(500);
   await type(fieldByLabel("address"), SHOP.address);
   await type(fieldByLabel("phone"), SHOP.phone);
   await type(fieldByLabel("email"), SHOP.email);
-  await type(fieldByLabel("vibe"), SHOP.vibe);
+  await type(fieldByLabel("the feel"), SHOP.vibe);
   await type(fieldByLabel("your slogan"), SHOP.words);
   await type(fieldByLabel("what should customers know"), SHOP.notes);
 

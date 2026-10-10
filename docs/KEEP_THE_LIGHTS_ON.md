@@ -4,7 +4,7 @@
 **Content source:** `src/data/keepTheLightsOn.ts`
 **Presented by:** Forge Mode Website Development Incorporated
 **Organized by:** Jodi Suire
-**Status:** Written, built, and launched with live GoFundMe link. Awaiting three videos.
+**Status:** Written and built. Not launched. The GoFundMe link is unset (`FUNDRAISER.url` in `src/data/keepTheLightsOn.ts`) until the launch gates in the checklist below are closed. The link was live from PR #33 and was unlinked on 2026-10-08 (red-team RT-06). Three videos are still missing.
 
 ---
 

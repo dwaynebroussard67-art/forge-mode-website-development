@@ -393,7 +393,7 @@ export default function Builder() {
       }
       // Ask for generation through state, not a timer: the effect below runs
       // after the brief and page count above have committed, so generate()
-      // sees the quick-start values instead of the first-render closure.
+      // sees the quick-start values instead of the first-render closure (C2).
       setQuickForge(true);
     }
 
@@ -461,8 +461,12 @@ export default function Builder() {
     });
   }, [checkoutOpen]);
 
-  async function generate() {
+  /* The Quick Start hand-off calls this with the brief it just patched.
+   * Reading the closure alone would use the first render's blank brief. */
+  async function generate(briefOverride?: Brief, pagesOverride?: number) {
     const id = ++genId.current;
+    const useBrief = briefOverride ?? brief;
+    const usePages = pagesOverride ?? pages;
     setGenerating(true);
     setFactsReviewed(false);
     setHasPreviewEdits(false);
@@ -476,7 +480,7 @@ export default function Builder() {
           const r = await fetch(apiUrl("/api/generate"), {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ templateId, templateName: theme.name, industry: theme.industry, brief }),
+            body: JSON.stringify({ templateId, templateName: theme.name, industry: theme.industry, brief: useBrief }),
             signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
               ? AbortSignal.timeout(40000)
               : undefined,
@@ -484,17 +488,17 @@ export default function Builder() {
           if (r.ok) {
             const j = await r.json();
             if (j && j.content && typeof j.content === "object") {
-              const offlineContent = generateContent(theme, brief);
+              const offlineContent = generateContent(theme, useBrief);
               const modelContent = normalizeGeneratedContent(j.content, offlineContent);
               result = {
                 ...modelContent,
                 // The customer's brief is authoritative; a model must not
                 // rename the business or invent contact details.
-                businessName: brief.businessName.trim() || offlineContent.businessName,
+                businessName: useBrief.businessName.trim() || offlineContent.businessName,
                 industry: theme.industry,
-                address: brief.address.trim() || offlineContent.address,
-                phone: brief.phone.trim() || offlineContent.phone,
-                email: brief.email.trim() || offlineContent.email,
+                address: useBrief.address.trim() || offlineContent.address,
+                phone: useBrief.phone.trim() || offlineContent.phone,
+                email: useBrief.email.trim() || offlineContent.email,
               };
               eng = j.engine || "local-model";
             }
@@ -503,18 +507,18 @@ export default function Builder() {
       } catch {
         /* offline path */
       }
-      if (!result) result = generateContent(theme, brief);
+      if (!result) result = generateContent(theme, useBrief);
       await new Promise((r) => setTimeout(r, 600));
       if (id !== genId.current) return;
       setContent(result);
       setEngine(eng);
       // Create provenance manifest
       const siteId = newSiteId();
-      const man = createManifest({ siteId, theme, content: result, brief, engine: eng, model: eng });
+      const man = createManifest({ siteId, theme, content: result, brief: useBrief, engine: eng, model: eng });
       setManifest(man);
       // Run quick audit
       try {
-        const htmlForAudit = renderSite(theme, result, { pageCount: pages });
+        const htmlForAudit = renderSite(theme, result, { pageCount: usePages });
         const rep = runAudit(embedManifestInHtml(htmlForAudit, man), { siteId, manifest: man });
         setAudit(rep);
       } catch {
@@ -522,12 +526,12 @@ export default function Builder() {
       }
     } catch {
       try {
-        result = generateContent(theme, brief);
+        result = generateContent(theme, useBrief);
         if (id !== genId.current) return;
         setContent(result);
         setEngine("forge-offline-engine");
         const siteId = newSiteId();
-        const man = createManifest({ siteId, theme, content: result, brief, engine: "forge-offline-engine" });
+        const man = createManifest({ siteId, theme, content: result, brief: useBrief, engine: "forge-offline-engine" });
         setManifest(man);
       } catch {
         /* keep previous */
@@ -1509,7 +1513,7 @@ function ManualForm({
         </Field>
       </div>
       <Field label="Physical address">
-        <input className="fm-input" placeholder="410 N State St, Abbeville, LA" value={manual.address} onChange={(e) => set({ address: e.target.value })} />
+        <input className="fm-input" placeholder="Street, City, State ZIP" value={manual.address} onChange={(e) => set({ address: e.target.value })} />
       </Field>
 
       {/* services */}

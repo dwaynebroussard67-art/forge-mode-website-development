@@ -197,10 +197,12 @@ export function blankManualBrief(): ManualBrief {
     address: "",
     phone: "",
     email: "",
+    // Blank rows, not sample hours: an untouched form must not publish a schedule
+    // the owner never gave. Blank rows are dropped, so the site shows a placeholder.
     hours: [
-      { days: "Monday – Friday", time: "8:00 AM – 6:00 PM" },
-      { days: "Saturday", time: "8:00 AM – 2:00 PM" },
-      { days: "Sunday", time: "Closed" },
+      { days: "", time: "" },
+      { days: "", time: "" },
+      { days: "", time: "" },
     ],
     services: [
       { name: "", desc: "", price: "" },

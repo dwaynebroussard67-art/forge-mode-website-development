@@ -75,6 +75,10 @@ function clearReloadMark() {
 function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
   factory: () => Promise<T>,
 ): React.LazyExoticComponent<T["default"]> {
+  // The retry flag is cleared only by the error boundary's manual Reload, never
+  // automatically. Clearing it on success (or on route mount, the old ScrollTop
+  // behaviour) let a persistently missing chunk reload the page on every load
+  // and on every hover prefetch (C1). Now: at most one automatic reload per tab.
   return lazy(() =>
     factory().catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
@@ -83,10 +87,15 @@ function lazyWithRetry<T extends { default: React.ComponentType<unknown> }>(
       const isChunkError =
         /Loading chunk \d+ failed/i.test(message) ||
         /Failed to fetch dynamically imported module/i.test(message) ||
-        /ChunkLoadError/i.test(message);
+        /ChunkLoadError/i.test(message) ||
+        /Importing a module script failed/i.test(message);
       if (isChunkError && canReloadForChunk()) {
         markReloadForChunk();
+        // Cache-bust all module scripts by reloading once. The new HTML
+        // ships fresh chunk URLs so the next navigation works.
         window.location.reload();
+        // Return a never-resolving promise so Suspense shows the fallback
+        // until the reload tears the page down.
         return new Promise<T>(() => {});
       }
       throw err;
@@ -138,6 +147,8 @@ function useChunkGuards() {
         /Failed to fetch dynamically imported module/i.test(message) ||
         /ChunkLoadError/i.test(message);
       if (!isChunkError) return;
+      // Already reloaded once this tab: leave the error to the boundary.
+      // Do not clear the flag here, or the next failure reloads again.
       if (!canReloadForChunk()) return;
       event.preventDefault();
       markReloadForChunk();

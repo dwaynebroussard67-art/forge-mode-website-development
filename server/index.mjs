@@ -460,14 +460,23 @@ const send = (res, code, obj) => {
   res.end(body);
 };
 
+/* Behind a proxy that trusts one hop (FM_TRUST_PROXY=true) the proxy APPENDS
+ * the real client address to X-Forwarded-For. The leftmost entry is whatever
+ * the client sent, so trusting it let any caller pick a fresh rate-limit
+ * bucket per request (login brute force included). Use the rightmost entry,
+ * the one our own proxy wrote. */
+function forwardedClientIp(req) {
+  if (process.env.FM_TRUST_PROXY !== "true") return "";
+  const parts = String(req.headers["x-forwarded-for"] || "").split(",").map((part) => part.trim()).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : "";
+}
+
 const rateBuckets = new Map();
 let rateOperations = 0;
 function consumeRateLimit(req, scope, limit, windowMs) {
   let address = req.socket?.remoteAddress || "unknown";
-  if (process.env.FM_TRUST_PROXY === "true") {
-    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-    if (forwarded) address = forwarded.slice(0, 100);
-  }
+  const forwarded = forwardedClientIp(req);
+  if (forwarded) address = forwarded.slice(0, 100);
   const key = `${scope}:${address}`;
   const now = Date.now();
   let bucket = rateBuckets.get(key);
@@ -1537,7 +1546,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const existing = readJson("applications.json", []);
       const n = normalizeApplication(rec || {}, existing);
       if (n.error) return send(res, 400, { ok: false, error: n.error });
-      const forwarded = process.env.FM_TRUST_PROXY === "true" ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() : "";
+      const forwarded = forwardedClientIp(req);
       n.app.ip = str(forwarded || req.socket?.remoteAddress, 60) || undefined;
       // Never disclose or re-issue an earlier stamp based only on an email
       // address; every submission receives a fresh server-minted code.
