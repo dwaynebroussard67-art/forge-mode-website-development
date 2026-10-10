@@ -77,7 +77,9 @@ function Ledger({ s, admin, onPaid }: { s: CommissionSummary; admin: boolean; on
                         const ref = window.prompt("Payment reference (Cash App ID, Stripe ID, check #). Must be unique:");
                         if (ref === null) return;
                         const res = await markSalePaid(x.id, Number(amt), ref);
-                        if (!res.ok) window.alert(`Not marked paid: ${res.error ?? "error"}`);
+                        if (!res.ok) window.alert(res.error === "w9-missing"
+                          ? "Not marked paid: the rep's W-9 isn't on file. Record it under Team first."
+                          : `Not marked paid: ${res.error ?? "error"}`);
                         onPaid();
                       }}
                       className={cn(

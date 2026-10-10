@@ -2,7 +2,7 @@ import { Check, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, UserPlus } from
 import { useEffect, useMemo, useState } from "react";
 import { listApplications } from "../../lib/store";
 import {
-  createAccount, listTeam, setRole, tierOf,
+  createAccount, listTeam, setRepW9, setRole, tierOf,
   type CreateAccountInput, type PortalUser, type Role,
 } from "../../lib/portal";
 import type { ApplicationRecord } from "../../lib/types";
@@ -106,6 +106,12 @@ export default function TeamTab() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function toggleW9(user: string, onFile: boolean) {
+    const r = await setRepW9(user, onFile);
+    if (!r.ok) setErr(r.error || "Couldn't record the W-9 flag.");
+    await refresh();
   }
 
   async function changeRole(user: string, role: Role) {
@@ -309,6 +315,19 @@ export default function TeamTab() {
                     <td className="text-xs text-muted">{status}</td>
                     <td className="text-xs text-muted">{m.createdAt ? new Date(m.createdAt).toLocaleDateString() : "—"}</td>
                     <td>
+                      {m.role === "rep" && (
+                        <button
+                          type="button"
+                          onClick={() => void toggleW9(m.user, !m.w9OnFile)}
+                          title="Commission can't be paid to a rep until a W-9 is on file. Only the flag is stored."
+                          className={cn(
+                            "mr-2 rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-colors",
+                            m.w9OnFile ? "border-go/40 bg-go/10 text-go" : "border-ember/40 bg-ember/10 text-ember"
+                          )}
+                        >
+                          W-9 {m.w9OnFile ? "on file" : "missing"}
+                        </button>
+                      )}
                       <select
                         className="fm-input !py-1.5 text-xs"
                         value={m.role}

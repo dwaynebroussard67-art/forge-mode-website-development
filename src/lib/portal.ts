@@ -27,6 +27,9 @@ export interface PortalUser {
   promotedToRepAt: string | null;
   notApprovedAt: string | null;
   applicationCode: string | null;
+  /** Rep payout gate: the owner has recorded a W-9 on file. Boolean only. */
+  w9OnFile?: boolean;
+  w9RecordedAt?: string | null;
   mustChangePassword?: boolean;
 }
 
@@ -519,6 +522,12 @@ export async function reverseSale(
   note: string
 ): Promise<{ ok: boolean; error?: string }> {
   return post(`/api/sales/${encodeURIComponent(id)}/reverse`, { kind, reference, note });
+}
+
+/* Owner-only. Records that a rep's W-9 is on file. Commission cannot be marked
+ * paid to a rep until it is. Stores a flag, never the form itself. */
+export async function setRepW9(user: string, onFile: boolean): Promise<{ ok: boolean; error?: string }> {
+  return post("/api/team/w9", { user, onFile });
 }
 
 export async function markSalePaid(

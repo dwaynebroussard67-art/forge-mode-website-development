@@ -40,9 +40,18 @@ const salt = crypto.randomBytes(16).toString("hex");
 const password = "pay-guard-test-password";
 const hash = crypto.pbkdf2Sync(password, salt, 50000, 64, "sha512").toString("hex");
 const ownerUser = "payguardowner";
+const repAccount = (user, w9OnFile) => ({ user, name: user, role: "rep", salt, hash, createdAt: new Date().toISOString(), w9OnFile });
 fs.writeFileSync(
   path.join(dataDir, "staff.json"),
-  JSON.stringify({ accounts: [{ user: ownerUser, name: "Pay Guard Owner", role: "owner", salt, hash, createdAt: new Date().toISOString() }] }),
+  JSON.stringify({
+    accounts: [
+      { user: ownerUser, name: "Pay Guard Owner", role: "owner", salt, hash, createdAt: new Date().toISOString() },
+      repAccount("rep-solo", true),
+      repAccount("rep-a", true),
+      repAccount("rep-b", true),
+      repAccount("rep-nodoc", false),
+    ],
+  }),
 );
 const hex = () => crypto.randomBytes(16).toString("hex").toUpperCase();
 const idA = `FM-${hex()}`;
@@ -68,7 +77,8 @@ const saleSolo = { id: "S-SOLO-1", repId: "rep-solo", coRepId: null, targetId: "
 const saleTeam = { id: "S-TEAM-1", repId: "rep-a", coRepId: "rep-b", targetId: "T2", business: "Team Shop", amount: 329, kind: "template", pages: 4, monthlyTier: null, commissionBase: 74.03, commissionBonus: 0, commissionTotal: 74.03, commissionPool: 148.06, coCommissionTotal: 74.03, closedAt: new Date().toISOString(), paidAt: null, notes: "" };
 const saleLink = { ...saleSolo, id: "S-LINK-1", business: "Linked Shop", amount: 149, commissionBase: 37.25, commissionTotal: 37.25, commissionPool: 37.25 };
 const saleLinkTwo = { ...saleLink, id: "S-LINK-2", business: "Double Shop" };
-fs.writeFileSync(path.join(dataDir, "sales.json"), JSON.stringify([saleSolo, saleTeam, saleLink, saleLinkTwo]));
+const saleNoDoc = { ...saleSolo, id: "S-NODOC-1", repId: "rep-nodoc", business: "No Form Shop", amount: 149, commissionBase: 37.25, commissionTotal: 37.25, commissionPool: 37.25 };
+fs.writeFileSync(path.join(dataDir, "sales.json"), JSON.stringify([saleSolo, saleTeam, saleLink, saleLinkTwo, saleNoDoc]));
 
 const env = {
   ...process.env,
@@ -244,6 +254,48 @@ try {
     assert.equal(r.body.sale.commissionTotal, 67.5);
     assert.equal(r.body.sale.coCommissionTotal, 67.5);
     assert.equal(r.body.sale.commissionPool, 135);
+  });
+
+  process.stdout.write("\nW-9 payout gate\n");
+
+  await check("a sale for a rep with no W-9 on file cannot be marked paid", async () => {
+    const r = await post("/api/sales/S-NODOC-1/paid", { amountReceived: 149, reference: "NODOC-1" }, token);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, "w9-missing");
+    assert.deepEqual(r.body.users, ["rep-nodoc"]);
+    const sales = await fetch(`${base}/api/sales`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
+    assert.equal(sales.find((x) => x.id === "S-NODOC-1").paidAt, null, "nothing may be recorded as paid");
+  });
+
+  await check("a rep cannot record a W-9 flag", async () => {
+    const login2 = await post("/api/login", { user: "rep-solo", pass: password });
+    const r = await post("/api/team/w9", { user: "rep-nodoc", onFile: true }, login2.body.token);
+    assert.equal(r.status, 403);
+    assert.equal(r.body.error, "owner-only");
+  });
+
+  await check("the owner records the W-9 and the public account shows only a flag", async () => {
+    const r = await post("/api/team/w9", { user: "rep-nodoc", onFile: true }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.account.w9OnFile, true);
+    assert.equal(r.body.account.tin, undefined);
+    assert.equal(Object.prototype.hasOwnProperty.call(r.body.account, "hash"), false);
+  });
+
+  await check("after the W-9 is on file the same payout goes through", async () => {
+    const r = await post("/api/sales/S-NODOC-1/paid", { amountReceived: 149, reference: "NODOC-1" }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.sale.commissionTotal, 37.25);
+  });
+
+  await check("W-9 flags are only for reps", async () => {
+    const r = await post("/api/team/w9", { user: "payguardowner", onFile: true }, token);
+    assert.equal(r.body.error, "not-a-rep");
+  });
+
+  await check("an unknown user cannot be given a W-9 flag", async () => {
+    const r = await post("/api/team/w9", { user: "nobody", onFile: true }, token);
+    assert.equal(r.status, 404);
   });
 
   process.stdout.write("\nlinking, reversals and refunds\n");

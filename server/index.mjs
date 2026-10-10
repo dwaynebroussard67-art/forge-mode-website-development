@@ -2501,6 +2501,11 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         arr.some((s) => s !== sale && String(s.paidReference || "").toLowerCase() === referenceKey) ||
         orderList.some((o) => o !== linked && String(o.paidReference || "").toLowerCase() === referenceKey);
       if (usedElsewhere) return send(res, 409, { ok: false, error: "reference-already-used" });
+      /* 1099 gate: every rep who would receive money needs a W-9 on file. A
+       * rep with no account is also refused, so the default is "no payout". */
+      const payees = [...new Set([sale.repId, sale.coRepId].filter(Boolean))];
+      const noW9 = payees.filter((u) => findUser(u)?.w9OnFile !== true);
+      if (noW9.length) return send(res, 409, { ok: false, error: "w9-missing", users: noW9 });
       const cut = sale.coRepId ? teamCommissionFor(received) : null;
       const base = cut ? cut.each : round2(received * PRICING.commissionRate);
       const bonus = cut ? 0 : Number(sale.commissionBonus) || 0;
@@ -2836,6 +2841,25 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       acct.role = role;
       if (role === "rep" && !acct.promotedToRepAt) acct.promotedToRepAt = new Date().toISOString();
       if (role !== "rep") acct.promotedToRepAt = null;
+      saveUsers(accounts);
+      return send(res, 200, { ok: true, account: publicUser(acct) });
+    }
+
+    /* Owner records that a rep's W-9 is on file. Commission cannot be marked
+     * paid to a rep without it. Only a boolean is stored; the form itself,
+     * which holds a taxpayer ID, stays with the owner's tax records. */
+    if (p === "/api/team/w9" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const rec = await body(req);
+      const accounts = users();
+      const acct = accounts.find((a) => a.user === String(rec.user || "").trim().toLowerCase());
+      if (!acct) return send(res, 404, { ok: false, error: "no-such-user" });
+      if (acct.role !== "rep") return send(res, 400, { ok: false, error: "not-a-rep" });
+      acct.w9OnFile = rec.onFile === true;
+      acct.w9RecordedAt = acct.w9OnFile ? new Date().toISOString() : null;
+      acct.w9RecordedBy = str(who.name || who.user, 80);
       saveUsers(accounts);
       return send(res, 200, { ok: true, account: publicUser(acct) });
     }

@@ -116,7 +116,7 @@ Timing scenarios, 36 months from go-live, using the blended net of $184.92 and f
 | --- | --- | --- | --- | --- |
 | F1 | High | Template sale commission was calculated on the **list** price. A discount cut the company's cash while the rep's payout stayed the same. | `server/index.mjs` `/api/sales` POST (`amount: c.amount`) | **Fixed.** Paid-out commission is recalculated on the amount received. The list-price projection is kept as `projectedCommissionTotal`. |
 | F2 | High | Owner "mark paid" on a sale set `paidAt` with no amount and no reference. The same action opened a trainee's gate. | `/api/sales/:id/paid` | **Fixed.** Requires `amountReceived` (more than 0, not more than the list amount) and a reference that is unique across sales and orders. The gate now opens only after that. |
-| F3 | High | No refund, chargeback, or clawback handling. A refunded sale stayed paid and its commission stayed payable. | repo-wide grep: none | **Fixed (round 2).** `POST /api/orders/refund` marks the order refunded and reverses its linked sales. `POST /api/sales/:id/reverse` handles refund, chargeback, or void. Reversal zeroes commission, and any amount already paid out is recorded as a `clawbackAmount` to recover. Owner UI on the commissions page. Order refund has no UI yet. |
+| F3 | High | No refund, chargeback, or clawback handling. A refunded sale stayed paid and its commission stayed payable. | repo-wide grep: none | **Fixed (round 2).** `POST /api/orders/refund` marks the order refunded and reverses its linked sales. `POST /api/sales/:id/reverse` handles refund, chargeback, or void. Reversal zeroes commission, and any amount already paid out is recorded as a `clawbackAmount` to recover. Owner UI on the commissions page. Order refund is on the Admin orders tab. |
 | F4 | High | No terms of sale, refund policy, or privacy page. Stripe activation and a legal storefront both need them. | repo-wide grep: none | **Open.** Counsel to draft. |
 | F5 | High | Vercel Hobby is non-commercial only. Taking visitor payments counts as commercial use. | verified ([3](https://figment.so/blog/vercel-pricing), [9](https://www.promptstoproduct.com/vercel-free-tier-limits)) | **Open (ops).** Move the project to Pro ($20/mo) before taking any payment. |
 | F6 | High | No evidence of an LLC, EIN, or business bank account. Money could land in a personal account. | none in repo | **Open (ops).** See section 8. |
@@ -124,7 +124,7 @@ Timing scenarios, 36 months from go-live, using the blended net of $184.92 and f
 | F8 | Medium | Without `STRIPE_SECRET_KEY` the webhook never runs. Orders stay `pending` until the owner marks them paid. | `/api/checkout`, webhook | **Accepted** as the manual path. `mark-paid` already requires an exact amount and a unique reference. |
 | F9 | Medium | No link from a sale to its customer order. Reconciliation was manual. | `sales.json` schema | **Fixed (round 2).** Sale payout accepts an optional `orderId`. The order must already be paid with the same reference and amount, and one live sale per order. |
 | F10 | Medium | Sales tax is not modelled. Louisiana taxes custom software and digital services from 2025 ([12](https://taxcloud.com/sales-tax/louisiana/), [13](https://handsoffsalestax.com/is-saas-taxable-in-louisiana/)). Web design is treated differently by state ([14](https://syncgtm.com/blog/do-web-development-services-have-sales-tax)). Parish rates vary. | none in code | **Open.** CPA or LDR guidance before the first sale. |
-| F11 | Medium | Reps are paid commissions, but no W-9 collection or 1099 tracking exists. 1099-NEC is required from $2,000 per payee in 2026 ([15](https://onpay.com/insights/1099-reporting-threshold-updates/)). | none in code | **Open.** Collect W-9 before first payout. |
+| F11 | Medium | Reps are paid commissions, but no W-9 collection or 1099 tracking existed. 1099-NEC is required from $2,000 per payee in 2026 ([15](https://onpay.com/insights/1099-reporting-threshold-updates/)). | none in code | **Gate built (round 3).** A rep's commission cannot be marked paid until the owner records a W-9 on file under Team. Only a boolean is stored, never the form or the taxpayer ID. Not yet built: the 1099-NEC year-end total per rep, and additions commission, which has no payout gate. |
 | F12 | Medium | The ownership concept, read literally, totals 100% across two groups. | `docs/OWNERSHIP-PROPOSAL_COUNSEL_REVIEW.md` | **Open, blocked.** Do not take payment for it. |
 | F13 | Low | Monthly plan bonus ($50) is kept in `pricing.json` but not offered. | `pricing.json` note | Documented. |
 | F14 | Pass | Customer prices are computed on the server. The webhook checks signature, `client_reference_id`, metadata, mode, USD, livemode, and `amount_total`. | `server/index.mjs` | Pass. |
@@ -142,11 +142,11 @@ Timing scenarios, 36 months from go-live, using the blended net of $184.92 and f
 4. Move the Vercel project to Pro.
 5. Publish terms of sale, a refund policy, and a privacy notice. Link them at checkout. Counsel drafts.
 6. Get a written CPA or LDR view on Louisiana sales tax for these services.
-7. Set up W-9 collection for reps before any commission is paid.
+7. Collect a W-9 from each rep before any commission is paid. The payout gate is built: the owner records the flag under Team, and mark-paid refuses until it is set.
 
 **Then (ordered by money impact):**
 
-8. ~~Add refund and chargeback handling (F3).~~ Done in round 2 (API and sales UI). Still to do: an order-refund button in the owner UI, and a rule for what happens to a built site when its order is refunded (today the build stays locked; the owner decides).
+8. ~~Add refund and chargeback handling (F3).~~ Done: API, sales UI (round 2), order refund button on the Admin orders tab (round 3). Still open: a written rule for what happens to a built site after a refund (today the build stays locked; the owner decides).
 9. ~~Link each sale to its order (F9).~~ Done in round 2.
 10. Replace the Cash App instruction with a business-account instruction (F7). Owner action.
 11. Measure real conversion: leads per week, quotes sent, sales closed, average price. Until that exists, the "Base" scenario is a guess.
@@ -164,7 +164,7 @@ Each step names who holds the money and what has to be true.
 4. **Card payment:** the buyer pays through Stripe Checkout. Stripe holds the funds, then releases them after about 2 business days. The first payout takes 7–14 days. The payout goes only to the LLC's business bank.
 5. **Fallback payment link (no webhook):** the buyer still pays through Stripe, so the money follows the same route. The owner then records the payment in `/api/orders/mark-paid` with the exact amount and a unique reference. Only then does the build release.
 6. **Manual channels** (check, bank transfer, or Cash App): only into a **business** account. A personal account is not allowed for goods and services (F7).
-7. **Reps:** commission is calculated on the amount received (fixed this pass). It is paid only after the owner records payment, and the rep's W-9 is on file.
+7. **Reps:** commission is calculated on the amount received (fixed in round 1). It is marked paid only after the owner records payment and the rep's W-9 flag is set (round 3).
 8. **Owner's money:** the LLC pays the owner through a documented distribution or owner's draw. Record each one. The LLC is a pass-through, so the owner pays income tax on profit whether or not it is distributed.
 9. **Tax reporting:** Stripe sends the LLC a 1099-K above its thresholds ($20,000 and 200 transactions, per the 2026 rules reported by [15](https://onpay.com/insights/1099-reporting-threshold-updates/)). The LLC files 1099-NEC for reps paid $2,000 or more.
 10. **Sales tax:** collect where the CPA or LDR says it applies. If it does, it is pass-through money, not revenue, so keep it out of the net figures.
@@ -176,7 +176,14 @@ If any step is missing, the dollar is not clearly the owner's. It may be the own
 
 ## 9. What changed
 
-Round 1:
+Round 3:
+- `server/index.mjs`: `POST /api/team/w9` (owner-only, reps only) records a W-9 flag. `/api/sales/:id/paid` refuses with `w9-missing` unless every payee has the flag. A rep without an account is also refused.
+- `server/db.mjs`: the public user carries `w9OnFile` and `w9RecordedAt`, never the form.
+- Admin orders tab: a Refund button on paid orders, using `refundOrder` in `src/lib/store.ts`.
+- Team tab: a W-9 on file / missing toggle on each rep.
+- `scripts/api-payment-guard.mjs`: 37 checks (was 31). `scripts/api-security.mjs`: the shared-sale check sets the W-9 flags first.
+
+Round 2:
 - `server/index.mjs`: `/api/sales/:id/paid` now requires an amount received and a unique payment reference. Commission is recomputed on the amount received. The list-price projection is kept for audit. The trainee gate opens only after this check.
 - `src/lib/portal.ts`, `src/pages/Commissions.tsx`: the owner is prompted for the amount and reference. A rejection is shown as an error.
 - `scripts/money-model.mjs` and `npm run money:model`: the reproducible model used in sections 2–5.
@@ -205,7 +212,14 @@ Round 2, run at the commit that contains these changes:
 - `npx tsc --noEmit` — clean. `npm run build` — ok.
 - `npm run money:model` — runs.
 
-Not rerun: `npm run smoke` (the dev stack). It does not touch the sale or order money routes.
+Round 3 (commit containing the W-9 gate and order refund UI):
+- `npm run test:api-payment` — 37/37 (6 new W-9 gate checks).
+- `npm run test:api-security` — pass. Its shared-sale payout now sets W-9 flags first.
+- `npm run test:api-stripe-webhook`, `test:api-notify`, `test:api-production`, `test:api-host`, `test:research-bridge` — pass.
+- `npm run test:sales-bots` — 28/28. `npm run test:pipeline-automation` — 8/8.
+- `npx tsc --noEmit` — clean. `npm run build` — ok.
+
+Not rerun: `npm run smoke` (the dev stack). It does not exercise the changed money routes.
 
 ## 11. Open questions for the owner
 
