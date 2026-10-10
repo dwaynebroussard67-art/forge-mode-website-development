@@ -116,13 +116,13 @@ Timing scenarios, 36 months from go-live, using the blended net of $184.92 and f
 | --- | --- | --- | --- | --- |
 | F1 | High | Template sale commission was calculated on the **list** price. A discount cut the company's cash while the rep's payout stayed the same. | `server/index.mjs` `/api/sales` POST (`amount: c.amount`) | **Fixed.** Paid-out commission is recalculated on the amount received. The list-price projection is kept as `projectedCommissionTotal`. |
 | F2 | High | Owner "mark paid" on a sale set `paidAt` with no amount and no reference. The same action opened a trainee's gate. | `/api/sales/:id/paid` | **Fixed.** Requires `amountReceived` (more than 0, not more than the list amount) and a reference that is unique across sales and orders. The gate now opens only after that. |
-| F3 | High | No refund, chargeback, or clawback handling. A refunded sale stays paid and its commission stays payable. | repo-wide grep: none | **Open.** Add an owner "refunded" action that reverses commission, and a dispute flag. |
+| F3 | High | No refund, chargeback, or clawback handling. A refunded sale stayed paid and its commission stayed payable. | repo-wide grep: none | **Fixed (round 2).** `POST /api/orders/refund` marks the order refunded and reverses its linked sales. `POST /api/sales/:id/reverse` handles refund, chargeback, or void. Reversal zeroes commission, and any amount already paid out is recorded as a `clawbackAmount` to recover. Owner UI on the commissions page. Order refund has no UI yet. |
 | F4 | High | No terms of sale, refund policy, or privacy page. Stripe activation and a legal storefront both need them. | repo-wide grep: none | **Open.** Counsel to draft. |
 | F5 | High | Vercel Hobby is non-commercial only. Taking visitor payments counts as commercial use. | verified ([3](https://figment.so/blog/vercel-pricing), [9](https://www.promptstoproduct.com/vercel-free-tier-limits)) | **Open (ops).** Move the project to Pro ($20/mo) before taking any payment. |
 | F6 | High | No evidence of an LLC, EIN, or business bank account. Money could land in a personal account. | none in repo | **Open (ops).** See section 8. |
 | F7 | Medium | The owner's `mark-paid` flow is written around a "Cash App payment ID" reference. A personal Cash App cannot receive payment for goods or services and risks suspension ([10](https://cash.app/legal/us/en-us/cash-payment-terms), [11](https://cash.app/help/us/en-US/6523-cash-for-business-faqs)). | comment in `/api/orders/mark-paid` | **Open.** Confirm the account in use is a Cash App Business account, or move manual payments to a business bank transfer. |
 | F8 | Medium | Without `STRIPE_SECRET_KEY` the webhook never runs. Orders stay `pending` until the owner marks them paid. | `/api/checkout`, webhook | **Accepted** as the manual path. `mark-paid` already requires an exact amount and a unique reference. |
-| F9 | Medium | No automatic link from a sale to its Stripe order. Reconciliation is manual. | `sales.json` schema | **Open.** Store the order ID on the sale. |
+| F9 | Medium | No link from a sale to its customer order. Reconciliation was manual. | `sales.json` schema | **Fixed (round 2).** Sale payout accepts an optional `orderId`. The order must already be paid with the same reference and amount, and one live sale per order. |
 | F10 | Medium | Sales tax is not modelled. Louisiana taxes custom software and digital services from 2025 ([12](https://taxcloud.com/sales-tax/louisiana/), [13](https://handsoffsalestax.com/is-saas-taxable-in-louisiana/)). Web design is treated differently by state ([14](https://syncgtm.com/blog/do-web-development-services-have-sales-tax)). Parish rates vary. | none in code | **Open.** CPA or LDR guidance before the first sale. |
 | F11 | Medium | Reps are paid commissions, but no W-9 collection or 1099 tracking exists. 1099-NEC is required from $2,000 per payee in 2026 ([15](https://onpay.com/insights/1099-reporting-threshold-updates/)). | none in code | **Open.** Collect W-9 before first payout. |
 | F12 | Medium | The ownership concept, read literally, totals 100% across two groups. | `docs/OWNERSHIP-PROPOSAL_COUNSEL_REVIEW.md` | **Open, blocked.** Do not take payment for it. |
@@ -146,9 +146,9 @@ Timing scenarios, 36 months from go-live, using the blended net of $184.92 and f
 
 **Then (ordered by money impact):**
 
-8. Add refund and chargeback handling (F3). A refund reverses commission. Stripe disputes are flagged.
-9. Link each sale to its Stripe or manual order ID (F9).
-10. Replace the Cash App instruction with a business-account instruction (F7).
+8. ~~Add refund and chargeback handling (F3).~~ Done in round 2 (API and sales UI). Still to do: an order-refund button in the owner UI, and a rule for what happens to a built site when its order is refunded (today the build stays locked; the owner decides).
+9. ~~Link each sale to its order (F9).~~ Done in round 2.
+10. Replace the Cash App instruction with a business-account instruction (F7). Owner action.
 11. Measure real conversion: leads per week, quotes sent, sales closed, average price. Until that exists, the "Base" scenario is a guess.
 12. Decide whether recurring revenue (hosting, maintenance, or the Sentinel tiers, once counsel clears them) is worth building. It is the only way to cover fixed costs without new sales each month.
 
@@ -174,21 +174,38 @@ If any step is missing, the dollar is not clearly the owner's. It may be the own
 
 ---
 
-## 9. What changed in this pass
+## 9. What changed
 
+Round 1:
 - `server/index.mjs`: `/api/sales/:id/paid` now requires an amount received and a unique payment reference. Commission is recomputed on the amount received. The list-price projection is kept for audit. The trainee gate opens only after this check.
 - `src/lib/portal.ts`, `src/pages/Commissions.tsx`: the owner is prompted for the amount and reference. A rejection is shown as an error.
-- `scripts/api-payment-guard.mjs`: 8 new checks for sale payout. The file now runs 18 checks.
 - `scripts/money-model.mjs` and `npm run money:model`: the reproducible model used in sections 2–5.
-- This document.
+
+Round 2:
+- `server/index.mjs`:
+  - `reverseSale` helper. A reversal zeroes commission and keeps the pre-reversal figure and any clawback for audit.
+  - `POST /api/sales/:id/reverse`: owner-only. Kind must be refund, chargeback, or void. A paid sale needs a unique reference.
+  - `POST /api/orders/refund`: owner-only. Only a paid order can be refunded. It sets the order to `refunded`, reverses every linked sale, and locks the order against re-payment.
+  - `/api/sales/:id/paid` accepts an optional `orderId`, checked against the order's paid reference and amount.
+  - `/api/orders/mark-paid` refuses refunded orders.
+  - Reversed sales are excluded from rep sales volume.
+- `src/lib/portal.ts`, `src/pages/Commissions.tsx`: reverse action on each sale, with a "reversed · kind · recover $X" label.
+- `scripts/api-payment-guard.mjs`: 31 checks (was 18).
+- `scripts/api-security.mjs`: the owner-paid call now sends the required amount and reference. Its expected commission is unchanged. This was a regression from round 1 that I had not caught: I had not rerun this suite after changing the sale-paid endpoint.
 
 ## 10. Verification
 
-- `npm run test:api-payment` — 18/18.
+Round 2, run at the commit that contains these changes:
+- `npm run test:api-payment` — 31/31.
+- `npm run test:api-security` — pass (exit 0).
+- `npm run test:api-stripe-webhook` — pass.
+- `npm run test:api-notify`, `test:api-production`, `test:api-host`, `test:research-bridge` — pass.
 - `npm run test:sales-bots` — 28/28.
 - `npm run test:pipeline-automation` — 8/8.
-- `npx tsc --noEmit` — clean.
-- `npm run money:model` — runs; output matches the tables above.
+- `npx tsc --noEmit` — clean. `npm run build` — ok.
+- `npm run money:model` — runs.
+
+Not rerun: `npm run smoke` (the dev stack). It does not touch the sale or order money routes.
 
 ## 11. Open questions for the owner
 
@@ -197,6 +214,7 @@ If any step is missing, the dollar is not clearly the owner's. It may be the own
 3. Which Cash App account receives the manual payments: personal or business?
 4. Is the site on Vercel Hobby or Pro right now?
 5. Are reps employees or contractors? Contractors need W-9s and possibly 1099-NECs.
+6. Refunds: when an order is refunded, should a built site be taken down, or left up for the owner to decide case by case?
 
 ## Sources
 

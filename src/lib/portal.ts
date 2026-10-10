@@ -116,6 +116,14 @@ export interface SaleRecord {
   closedAt: string;
   paidAt: string | null;
   notes: string;
+  /** Set when the customer order this sale was linked to is paid. */
+  orderId?: string | null;
+  paidReference?: string | null;
+  amountReceived?: number | null;
+  /** Set when a refund, chargeback, or void reverses the sale. */
+  reversedAt?: string | null;
+  reversedKind?: "refund" | "chargeback" | "void" | null;
+  clawbackAmount?: number | null;
 }
 
 export type AdditionType = "page" | "feature" | "custom";
@@ -502,6 +510,17 @@ export async function logSale(
 
 /* Owner-only. The server requires the amount that actually arrived and a
  * unique payment reference; commission is recomputed on that amount. */
+/* Owner-only. Refunds, chargebacks, and voids zero the commission. Money already
+ * paid to the rep comes back as a clawback the owner must recover. */
+export async function reverseSale(
+  id: string,
+  kind: "refund" | "chargeback" | "void",
+  reference: string,
+  note: string
+): Promise<{ ok: boolean; error?: string }> {
+  return post(`/api/sales/${encodeURIComponent(id)}/reverse`, { kind, reference, note });
+}
+
 export async function markSalePaid(
   id: string,
   amountReceived: number,

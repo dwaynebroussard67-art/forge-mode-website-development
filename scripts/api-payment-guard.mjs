@@ -66,7 +66,9 @@ fs.writeFileSync(
  * shown before any money arrived. */
 const saleSolo = { id: "S-SOLO-1", repId: "rep-solo", coRepId: null, targetId: "T1", business: "Solo Shop", amount: 249, kind: "template", pages: 3, monthlyTier: null, commissionBase: 62.25, commissionBonus: 0, commissionTotal: 62.25, commissionPool: 62.25, coCommissionTotal: null, closedAt: new Date().toISOString(), paidAt: null, notes: "" };
 const saleTeam = { id: "S-TEAM-1", repId: "rep-a", coRepId: "rep-b", targetId: "T2", business: "Team Shop", amount: 329, kind: "template", pages: 4, monthlyTier: null, commissionBase: 74.03, commissionBonus: 0, commissionTotal: 74.03, commissionPool: 148.06, coCommissionTotal: 74.03, closedAt: new Date().toISOString(), paidAt: null, notes: "" };
-fs.writeFileSync(path.join(dataDir, "sales.json"), JSON.stringify([saleSolo, saleTeam]));
+const saleLink = { ...saleSolo, id: "S-LINK-1", business: "Linked Shop", amount: 149, commissionBase: 37.25, commissionTotal: 37.25, commissionPool: 37.25 };
+const saleLinkTwo = { ...saleLink, id: "S-LINK-2", business: "Double Shop" };
+fs.writeFileSync(path.join(dataDir, "sales.json"), JSON.stringify([saleSolo, saleTeam, saleLink, saleLinkTwo]));
 
 const env = {
   ...process.env,
@@ -242,6 +244,92 @@ try {
     assert.equal(r.body.sale.commissionTotal, 67.5);
     assert.equal(r.body.sale.coCommissionTotal, 67.5);
     assert.equal(r.body.sale.commissionPool, 135);
+  });
+
+  process.stdout.write("\nlinking, reversals and refunds\n");
+
+  await check("a sale cannot link to an unpaid order", async () => {
+    const r = await post("/api/sales/S-LINK-1/paid", { amountReceived: 75, reference: "CA-0002", orderId: idC }, token);
+    assert.equal(r.body.error, "order-not-paid");
+  });
+
+  await check("a sale link with the wrong reference is refused", async () => {
+    const r = await post("/api/sales/S-LINK-1/paid", { amountReceived: 75, reference: "CA-9999", orderId: idB }, token);
+    assert.equal(r.body.error, "reference-does-not-match-order");
+  });
+
+  await check("a sale link with the wrong amount is refused", async () => {
+    const r = await post("/api/sales/S-LINK-1/paid", { amountReceived: 74, reference: "CA-0002", orderId: idB }, token);
+    assert.equal(r.body.error, "amount-does-not-match-order");
+  });
+
+  await check("a valid link stores the order ID on the sale", async () => {
+    const r = await post("/api/sales/S-LINK-1/paid", { amountReceived: 75, reference: "CA-0002", orderId: idB }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.sale.orderId, idB);
+    assert.equal(r.body.sale.commissionTotal, 18.75);
+  });
+
+  await check("one order cannot back a second live sale", async () => {
+    const r = await post("/api/sales/S-LINK-2/paid", { amountReceived: 75, reference: "CA-0002", orderId: idB }, token);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, "order-already-linked");
+  });
+
+  await check("reversing a sale needs a known kind", async () => {
+    const r = await post("/api/sales/S-SOLO-1/reverse", { kind: "oops", reference: "CB-1" }, token);
+    assert.equal(r.body.error, "kind-invalid");
+  });
+
+  await check("a chargeback on a paid sale zeroes commission and records the clawback", async () => {
+    const r = await post("/api/sales/S-SOLO-1/reverse", { kind: "chargeback", reference: "CB-1", note: "dispute" }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.sale.commissionTotal, 0);
+    assert.equal(r.body.sale.clawbackAmount, 50, "the $50 already paid out must be recoverable");
+    assert.equal(r.body.sale.reversedKind, "chargeback");
+  });
+
+  await check("reversing an already-reversed sale is idempotent", async () => {
+    const r = await post("/api/sales/S-SOLO-1/reverse", { kind: "chargeback", reference: "CB-2" }, token);
+    assert.equal(r.body.already, true);
+  });
+
+  await check("a reversal reference cannot be reused", async () => {
+    const r = await post("/api/sales/S-LINK-2/reverse", { kind: "void", reference: "CB-1" }, token);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, "reference-already-used");
+  });
+
+  await check("refunding an order reverses its linked sale and locks the order", async () => {
+    const r = await post("/api/orders/refund", { id: idB, reference: "RF-1", note: "customer asked" }, token);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.status, "refunded");
+    assert.equal(r.body.salesReversed, 1);
+    const lookup = await get(`/api/orders/lookup?id=${idB}&email=buyer-b@example.com`);
+    assert.equal(lookup.body.status, "refunded");
+    const sales = await fetch(`${base}/api/sales`, { headers: { authorization: `Bearer ${token}` } }).then((x) => x.json());
+    const linked = sales.find((x) => x.id === "S-LINK-1");
+    assert.equal(linked.commissionTotal, 0, "the refunded sale must drop out of payable totals");
+    assert.equal(linked.clawbackAmount, 18.75);
+  });
+
+  await check("a refunded order cannot be marked paid again", async () => {
+    const r = await post("/api/orders/mark-paid", { id: idB, amountReceived: 75, reference: "CA-0077" }, token);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, "order-refunded");
+  });
+
+  await check("refunding an unpaid order is refused", async () => {
+    const r = await post("/api/orders/refund", { id: idC, reference: "RF-2" }, token);
+    assert.equal(r.body.error, "order-not-paid");
+  });
+
+  await check("a refund reference already used by a sale reversal is refused", async () => {
+    const r = await post("/api/orders/refund", { id: idA, reference: "CB-1" }, token);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, "reference-already-used");
+    const lookup = await get(`/api/orders/lookup?id=${idA}&email=buyer-a@example.com`);
+    assert.equal(lookup.body.status, "paid", "the refused refund must not change the order");
   });
 } catch (err) {
   failures.push(`harness — ${err.message}`);

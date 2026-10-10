@@ -131,6 +131,26 @@ function teamCommissionFor(amount) {
   // posted shares, so the ledger never promises an unallocated penny.
   return { pool: round2(each * 2), each };
 }
+/* Reverse a sale's commission. The sale stays on the books for audit, but
+ * zeroed commission drops it from every pending and payable total. If the
+ * commission was already paid out, the amount is recorded as a clawback the
+ * owner must recover from the rep. */
+function reverseSale(sale, { kind, reference, note, by, now }) {
+  const clawback = sale.paidAt ? round2(Number(sale.commissionPool ?? sale.commissionTotal) || 0) : 0;
+  sale.commissionBeforeReversal = sale.commissionTotal;
+  sale.reversedAt = now;
+  sale.reversedKind = kind;
+  sale.reversalReference = reference || null;
+  sale.reversalNote = str(note, 300);
+  sale.reversedBy = str(by, 80);
+  sale.clawbackAmount = clawback;
+  sale.commissionTotal = 0;
+  sale.commissionBase = 0;
+  sale.commissionBonus = 0;
+  sale.commissionPool = 0;
+  if (sale.coCommissionTotal != null) sale.coCommissionTotal = 0;
+  return sale;
+}
 /* API sanity ceiling: sales and custom additions over $1,000,000 are rejected.
  * Larger quotes require an alternate, owner-approved handling path. */
 const SALE_SANITY_MAX = 1_000_000;
@@ -2463,9 +2483,23 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       if (reference.length < 3) return send(res, 400, { ok: false, error: "reference-required" });
       const referenceKey = reference.toLowerCase();
       const storedOrders = readJson("orders.json", []);
+      const orderList = Array.isArray(storedOrders) ? storedOrders : [];
+      /* Optional link to the customer order this money came from. That order
+       * must already be paid with this exact reference and amount, and it can
+       * back only one live sale. */
+      const linkId = str(input.orderId, 48).trim().toUpperCase();
+      const linked = linkId
+        ? orderList.find((o) => String(o.id || "").toUpperCase() === linkId || String(o.orderId || "").toUpperCase() === linkId)
+        : null;
+      if (linkId) {
+        if (!linked || linked.status !== "paid") return send(res, 400, { ok: false, error: "order-not-paid" });
+        if (String(linked.paidReference || "").toLowerCase() !== referenceKey) return send(res, 400, { ok: false, error: "reference-does-not-match-order" });
+        if (Math.round(Number(linked.paidAmount) * 100) !== Math.round(received * 100)) return send(res, 400, { ok: false, error: "amount-does-not-match-order" });
+        if (arr.some((s) => s !== sale && s.orderId === linked.id && !s.reversedAt)) return send(res, 409, { ok: false, error: "order-already-linked" });
+      }
       const usedElsewhere =
         arr.some((s) => s !== sale && String(s.paidReference || "").toLowerCase() === referenceKey) ||
-        (Array.isArray(storedOrders) ? storedOrders : []).some((o) => String(o.paidReference || "").toLowerCase() === referenceKey);
+        orderList.some((o) => o !== linked && String(o.paidReference || "").toLowerCase() === referenceKey);
       if (usedElsewhere) return send(res, 409, { ok: false, error: "reference-already-used" });
       const cut = sale.coRepId ? teamCommissionFor(received) : null;
       const base = cut ? cut.each : round2(received * PRICING.commissionRate);
@@ -2478,10 +2512,42 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       sale.commissionPool = cut ? cut.pool : sale.commissionTotal;
       if (cut) sale.coCommissionTotal = cut.each;
       sale.paidReference = reference;
+      sale.orderId = linked ? linked.id : null;
       sale.paidBy = str(who.name || who.user, 80);
       sale.paidAt = new Date().toISOString();
       writeJson("sales.json", arr);
       checkTrainingGate(sale.repId); // first verified sale opens the gate
+      return send(res, 200, { ok: true, sale });
+    }
+
+    /* ── reversals: refunds, chargebacks, voided sales ──────────────
+     * Owner-only. A reversal zeroes the commission. Money already paid out to
+     * the rep stays on the record as a clawback to recover. */
+    if (p.startsWith("/api/sales/") && p.endsWith("/reverse") && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const id = decodeURIComponent(p.slice("/api/sales/".length, -"/reverse".length));
+      const sales = readJson("sales.json", []);
+      const arr = Array.isArray(sales) ? sales : [];
+      const sale = arr.find((s) => s.id === id);
+      if (!sale) return send(res, 404, { ok: false, error: "no-such-sale" });
+      if (sale.reversedAt) return send(res, 200, { ok: true, already: true, sale });
+      const input = await body(req);
+      const kind = str(input.kind, 20).trim().toLowerCase();
+      if (!["refund", "chargeback", "void"].includes(kind)) return send(res, 400, { ok: false, error: "kind-invalid" });
+      const reference = str(input.reference, 80).trim();
+      if (sale.paidAt && reference.length < 3) return send(res, 400, { ok: false, error: "reference-required" });
+      if (reference) {
+        const key = reference.toLowerCase();
+        const storedOrders = readJson("orders.json", []);
+        const used =
+          arr.some((s) => String(s.reversalReference || "").toLowerCase() === key) ||
+          (Array.isArray(storedOrders) ? storedOrders : []).some((o) => String(o.refundReference || "").toLowerCase() === key);
+        if (used) return send(res, 409, { ok: false, error: "reference-already-used" });
+      }
+      reverseSale(sale, { kind, reference, note: input.note, by: who.name || who.user, now: new Date().toISOString() });
+      writeJson("sales.json", arr);
       return send(res, 200, { ok: true, sale });
     }
 
@@ -2628,7 +2694,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
           sales: mySales,
           additions: myAdditions,
           totals: {
-            salesVolume: sum(mySales, "amount"),
+            salesVolume: sum(mySales.filter((s) => !s.reversedAt), "amount"),
             salesCommission: sum(mySales, "commissionTotal"),
             paidCommission: round2(
               sum(mySales.filter((s) => s.paidAt), "commissionTotal") +
@@ -2682,7 +2748,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
             declined,
             noContact,
             engagement: decided + noContact > 0 ? Math.round((decided / (decided + noContact)) * 100) : null,
-            salesVolume: round2(mySales.reduce((s, x) => s + (Number(x.amount) || 0), 0)),
+            salesVolume: round2(mySales.filter((x) => !x.reversedAt).reduce((s, x) => s + (Number(x.amount) || 0), 0)),
             commissionTotal: round2(mySales.reduce((s, x) => s + (Number(x.commissionTotal) || 0), 0)),
           };
         });
@@ -2920,6 +2986,7 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       const hit = list.find((o) => o.id === id || o.orderId === id);
       if (!hit) return send(res, 404, { error: "not-found" });
       if (hit.status === "paid") return send(res, 200, { ok: true, already: true, id: hit.id });
+      if (hit.status === "refunded") return send(res, 409, { ok: false, error: "order-refunded" });
       /* Money-in guardrails. Marking an order paid is the moment a build is
        * released, so it must be tied to real money: the exact amount that
        * arrived and a unique payment reference (Cash App payment ID, etc.).
@@ -2942,6 +3009,50 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       hit.paidReference = reference;
       writeJson("orders.json", list);
       return send(res, 200, { ok: true, id: hit.id });
+    }
+
+    /* Refund a paid order (owner-only). The order leaves "paid", so the build
+     * stays locked, and every sale linked to it is reversed in the same step.
+     * Refunds are recorded here; the money itself moves in Stripe or the bank. */
+    if (p === "/api/orders/refund" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+      const input = await body(req);
+      const id = str(input.id, 48).toUpperCase();
+      if (!/^FM-[A-F0-9]{32}$/.test(id)) return send(res, 400, { error: "invalid-order-id" });
+      const stored = readJson("orders.json", []);
+      const list = Array.isArray(stored) ? stored : [];
+      const hit = list.find((o) => o.id === id || o.orderId === id);
+      if (!hit) return send(res, 404, { error: "not-found" });
+      if (hit.status === "refunded") return send(res, 200, { ok: true, already: true, id: hit.id });
+      if (hit.status !== "paid") return send(res, 400, { error: "order-not-paid" });
+      const reference = str(input.reference, 80).trim();
+      if (reference.length < 3) return send(res, 400, { error: "reference-required" });
+      const key = reference.toLowerCase();
+      const salesStored = readJson("sales.json", []);
+      const salesList = Array.isArray(salesStored) ? salesStored : [];
+      const used =
+        list.some((o) => o !== hit && String(o.refundReference || "").toLowerCase() === key) ||
+        salesList.some((s) => s.orderId !== hit.id && String(s.reversalReference || "").toLowerCase() === key);
+      if (used) return send(res, 409, { error: "reference-already-used" });
+      const now = new Date().toISOString();
+      const by = str(who.name || who.user, 80);
+      hit.status = "refunded";
+      hit.refundedAt = now;
+      hit.refundReference = reference;
+      hit.refundNote = str(input.note, 300);
+      hit.refundedBy = by;
+      writeJson("orders.json", list);
+      let reversed = 0;
+      for (const sale of salesList) {
+        if (sale.orderId === hit.id && !sale.reversedAt) {
+          reverseSale(sale, { kind: "refund", reference, note: `order ${hit.id} refunded`, by, now });
+          reversed += 1;
+        }
+      }
+      if (reversed) writeJson("sales.json", salesList);
+      return send(res, 200, { ok: true, id: hit.id, status: "refunded", salesReversed: reversed });
     }
 
     /* authenticated collections */

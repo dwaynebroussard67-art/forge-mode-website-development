@@ -297,7 +297,9 @@ try {
   assert.equal(ownLedger.json[0].totals.salesCommission, 118.28, "primary sees solo + personal team share");
   const repMarkSharedPaid = await request(`/api/sales/${sharedSale.json.sale.id}/paid`, { method: "POST", token: partnerToken });
   assert.equal(repMarkSharedPaid.response.status, 403, "a rep cannot mark either team's share paid");
-  const ownerMarkSharedPaid = await request(`/api/sales/${sharedSale.json.sale.id}/paid`, { method: "POST", token: ownerToken });
+  const ownerMarkSharedPaid = await request(`/api/sales/${sharedSale.json.sale.id}/paid`, {
+    method: "POST", token: ownerToken, body: { amountReceived: 249, reference: "SEC-SHARED-1" },
+  });
   assert.equal(ownerMarkSharedPaid.response.status, 200);
   const paidPartnerLedger = await request("/api/commissions", { token: partnerToken });
   assert.equal(paidPartnerLedger.json[0].totals.paidCommission, 56.03);
