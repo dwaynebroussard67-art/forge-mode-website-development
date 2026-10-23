@@ -2,7 +2,7 @@
  * Four taps to a paid draft site, optimized for phones:
  *   1. Pick a look (the most popular starting points, big thumbable cards)
  *   2. Add your details (5 fields, mobile-first, no jargon)
- *   3. Preview your site (a quick mockup; Forge it builds the real one)
+ *   3. Preview the real rendered site, including interactive page navigation
  *   Forge it hands off to the full Builder, where checkout happens.
  *
  * The full template library and advanced studio are one tap away for
@@ -14,13 +14,15 @@
  */
 
 import {
-  ArrowRight, CheckCircle2, Sparkles, Wand2, Zap, Clock, Phone,
+  ArrowRight, CheckCircle2, Monitor, Smartphone, Sparkles, Wand2, Zap, Clock, Phone,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MLabel } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { templates } from "../data/templates";
+import { buildPreviewHtml } from "../lib/preview";
+import { quickStartBrief } from "../lib/quickStart";
 import { cn } from "../utils/cn";
 
 /* The eight "most picked" starting points — chosen by the `popular`
@@ -39,6 +41,7 @@ const VIBE_OPTIONS = [
 type Step = 1 | 2 | 3;
 
 export default function QuickStart() {
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [step, setStep] = useState<Step>(1);
   const [pick, setPick] = useState<string>(PICKS[0]?.id || templates[0].id);
   const [pages, setPages] = useState(3);
@@ -64,11 +67,19 @@ export default function QuickStart() {
   }
 
   const ready = details.businessName.trim().length > 1 && details.phone.trim().length > 5;
-  const builderHref = `/builder?template=${pick}&pages=${pages}&quickstart=1&ai=${aiHelper ? 1 : 0}&name=${encodeURIComponent(details.businessName)}&phone=${encodeURIComponent(details.phone)}&city=${encodeURIComponent(details.city)}&tagline=${encodeURIComponent(details.tagline)}&about=${encodeURIComponent(details.about)}&vibe=${encodeURIComponent(vibe)}`;
+  const handoff = useMemo(() => new URLSearchParams({
+    template: pick, pages: String(pages), quickstart: "1", ai: aiHelper ? "1" : "0",
+    name: details.businessName, phone: details.phone, city: details.city,
+    tagline: details.tagline, about: details.about, vibe,
+  }), [pick, pages, aiHelper, details, vibe]);
+  const builderHref = `/builder?${handoff}`;
+  const previewHtml = useMemo(() => step === 3 ? buildPreviewHtml(theme, {
+    pages, brief: quickStartBrief(handoff),
+  }) : "", [step, theme, pages, handoff]);
 
   return (
     <div className="min-h-screen bg-paper pb-28 pt-20 md:pt-28">
-      <div className="mx-auto max-w-xl px-4 sm:px-6">
+      <div className={cn("mx-auto px-4 sm:px-6", step === 3 ? "max-w-7xl" : "max-w-xl")}>
         {/* Head */}
         <div className="mb-6 text-center">
           <MLabel ember className="mx-auto justify-center">
@@ -178,7 +189,7 @@ export default function QuickStart() {
             <div>
               <p className="mlabel mb-3">Page count</p>
               <div className="flex gap-2 overflow-x-auto pb-1">
-                {[1, 3, 5, 7, 10].map((n) => (
+                {[1, 2, 3, 5, 7, 10].map((n) => (
                   <button
                     key={n}
                     type="button"
@@ -287,7 +298,7 @@ export default function QuickStart() {
               <div className="flex items-start gap-2 rounded-xl border border-ember/30 bg-ember/5 p-3 text-xs">
                 <Wand2 size={14} className="mt-0.5 shrink-0 text-ember" />
                 <p className="text-ink/80">
-                  AI helper will fill in hours, services and a short intro from what you give us above. You can change everything before you pay.
+                  Draft copy includes example services, hours, and an intro. Review or replace every business detail before publishing or paying.
                 </p>
               </div>
             )}
@@ -324,53 +335,35 @@ export default function QuickStart() {
                   {details.businessName.toLowerCase().replace(/[^a-z0-9]+/g, "") || "yoursite"}.com · preview
                 </span>
               </div>
-              <div className="mx-auto max-w-[380px] border-x border-line bg-paper" style={{ minHeight: 420 }}>
-                <div className="p-6">
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="font-display text-sm font-bold">{details.businessName || "Your business"}</span>
-                    <span className="font-mono text-[10px] uppercase text-muted">Menu</span>
-                  </div>
-                  <div
-                    className="rounded-xl p-6"
-                    style={{
-                      background: theme.palette.bg,
-                      color: theme.palette.text,
-                    }}
-                  >
-                    <p className="font-mono text-[9px] uppercase tracking-widest" style={{ color: theme.palette.muted }}>
-                      {theme.industry} · {pages} pages
-                    </p>
-                    <h1 className="font-display mt-3 text-2xl font-extrabold leading-tight">
-                      {details.tagline || (details.businessName ? `Welcome to ${details.businessName}` : "Your headline here.")}
-                    </h1>
-                    {details.about && <p className="mt-3 text-sm opacity-80">{details.about}</p>}
-                    <button
-                      className="mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold"
-                      style={{ background: theme.palette.accent, color: theme.palette.onAccent }}
-                    >
-                      Call now <ArrowRight size={12} />
-                    </button>
-                  </div>
-                  <div className="mt-4 space-y-2">
-                    {["Services", "About", "Contact"].map((s) => (
-                      <div key={s} className="rounded-lg border border-line bg-white p-3">
-                        <p className="font-display text-sm font-bold">{s}</p>
-                        <p className="mt-1 text-[11px] text-muted">Auto-filled from your details and template style.</p>
-                      </div>
-                    ))}
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-paper p-3">
+                <p className="text-xs text-muted">{theme.name} · {pages} {pages === 1 ? "page" : "pages"} · Try the navigation and buttons</p>
+                <div className="flex gap-2" role="group" aria-label="Preview size">
+                  <button type="button" aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")} className="btn-ghost !px-3 !py-2 !text-xs"><Monitor size={14} /> Desktop</button>
+                  <button type="button" aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")} className="btn-ghost !px-3 !py-2 !text-xs"><Smartphone size={14} /> Mobile</button>
+                </div>
+              </div>
+              <div className="bg-paper-2 p-0 sm:p-3">
+                <div className={cn("mx-auto bg-white", device === "mobile" ? "max-w-[390px]" : "w-full")}>
+                  <iframe
+                    title="Your website preview"
+                    srcDoc={previewHtml}
+                    className="block w-full border-0"
+                    style={{ height: "75vh", minHeight: 560 }}
+                  />
                 </div>
               </div>
             </div>
-            <p className="text-center text-[11px] leading-relaxed text-muted">
-              This is a quick preview using <strong>{theme.name}</strong>. Tap <em>Forge it</em> to generate the real pages, edit anything, then check out.
+            <p className="text-center text-xs leading-relaxed text-muted">
+              This is your rendered website draft—not a placeholder mockup. {pages > 1 ? "Use the menu to explore each page." : "Scroll through your single-page site."}
+              {" "}Review all example copy, prices, hours, and claims before publishing. Hosting and third-party services require separate setup.
+              Continue to the studio to edit, review your files, and check out.
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={back} className="btn-ghost flex-1 justify-center">
                 Back
               </button>
               <Link to={builderHref} className="btn-ember flex-[2] justify-center text-center">
-                <Sparkles size={16} /> Forge it — ${priceFor(pages)}
+                <Sparkles size={16} /> Edit & checkout — ${priceFor(pages)}
               </Link>
             </div>
           </div>

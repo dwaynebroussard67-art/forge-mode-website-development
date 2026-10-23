@@ -23,6 +23,8 @@ export interface SocialConfig {
 
 export interface RenderOpts {
   pageCount: number;
+  /** Omitted preserves the full template; explicit selections control optional blocks. */
+  features?: readonly string[];
   edit?: boolean;
   onlyPage?: PageId;
   social?: SocialConfig;
@@ -470,7 +472,7 @@ const newsHtml = (c: SiteContent) => sec("news", "News & notes", "Happening now"
       </article>`).join("")}
   </div>`);
 
-const contactHtml = (c: SiteContent) => sec("contact", "Come see us", "Contact", `
+const contactHtml = (c: SiteContent, includeForm = true) => sec("contact", "Come see us", "Contact", `
   <div class="split">
     <div class="card solid">
       <h3>${esc(c.businessName)}</h3>
@@ -481,14 +483,14 @@ const contactHtml = (c: SiteContent) => sec("contact", "Come see us", "Contact",
         ${c.hours.map((h) => `<tr><td>${esc(h.days)}</td><td>${esc(h.time)}</td></tr>`).join("")}
       </table>
     </div>
-    <form class="card solid" action="mailto:${esc(c.email)}" method="post" enctype="text/plain" data-contact-form>
+    ${includeForm ? `<form class="card solid" action="mailto:${esc(c.email)}" method="post" enctype="text/plain" data-contact-form>
       <h3>Send a message</h3>
       <label>Name <input name="name" required placeholder="Your name"></label>
       <label>Phone <input name="phone" placeholder="(555) 555-5555"></label>
       <label>Message <textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
       <button class="btn" type="submit">Send it</button>
       <p class="contact-status" role="status" aria-live="polite"></p>
-    </form>
+    </form>` : ""}
   </div>`);
 
 function contactJs(email: string, businessName: string): string {
@@ -579,9 +581,21 @@ const NAVS: Record<NavStyle, (p: {
 
 /* ── assemble ─────────────────────────────────────────────────────── */
 
+const SECTION_FEATURE: Partial<Record<PageId, string>> = { gallery: "gallery", reviews: "testimonials", faq: "faq" };
+
 export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
   const layout = layoutOf(t);
   const plan = planPages(opts.pageCount, layout.order);
+  const enabled = (id: string) => opts.features === undefined || opts.features.includes(id);
+  const allowed = (id: PageId) => !SECTION_FEATURE[id] || enabled(SECTION_FEATURE[id]!);
+  const section = (id: PageId) => !allowed(id) ? "" : id === "contact" ? contactHtml(c, enabled("lead-form")) : sectionFor(id, t, c);
+  // A capability is a block, not a page purchase. Keep every page and URL
+  // in the purchased plan even when its optional block is switched off.
+  const pageBody = (id: PageId) => allowed(id) ? section(id) :
+    `<section class="sec" data-fm-page-summary="${id}"><div class="wrap"><p class="lead">${esc(c.intro)}</p><a class="btn" href="${opts.onlyPage ? "contact.html" : "#contact"}" data-nav="contact">Contact ${esc(c.businessName)}</a></div></section>`;
+  // Selected optional blocks outside the page package still appear on Home.
+  const homeExtras = opts.features === undefined || opts.pageCount === 1 ? "" :
+    (["gallery", "reviews", "faq"] as PageId[]).filter(id => allowed(id) && !plan.includes(id)).map(section).join("");
   const single = plan.length === 1;
   const physical = !!opts.onlyPage; // one .html file per page (zip export)
 
@@ -599,7 +613,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
   const campaign = opts.social?.campaign?.trim() || "website-share";
 
   const navIds = single
-    ? (["services", "gallery", "about", "contact"] as PageId[])
+    ? (["services", "gallery", "about", "contact"] as PageId[]).filter(allowed)
     : plan.filter((p) => p !== "home");
 
   const navLinks = navIds.map((p) => `<a href="${hrefFor(p)}" data-nav="${p}">${LABEL[p]}</a>`).join("");
@@ -613,19 +627,19 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
     const p = opts.onlyPage!;
     bodyPages =
       p === "home"
-        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${single ? scrollSections.map((id) => sectionFor(id, t, c)).join("") : ""}`
-        : `${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}`;
+        ? `${heroHtml(t, c, contactHref)}${introHtml(t, c)}${homeExtras}${single ? scrollSections.map(section).join("") : ""}`
+        : `${heroLite(t, c, LABEL[p])}${pageBody(p)}`;
   } else if (single) {
     bodyPages =
       heroHtml(t, c, contactHref) +
       introHtml(t, c) +
-      scrollSections.map((id) => sectionFor(id, t, c)).join("");
+      scrollSections.map(section).join("");
   } else {
     bodyPages = plan
       .map((p) =>
         p === "home"
-          ? `<div data-page="home">${heroHtml(t, c, contactHref)}${introHtml(t, c)}</div>`
-          : `<div data-page="${p}" hidden>${heroLite(t, c, LABEL[p])}${sectionFor(p, t, c)}</div>`
+          ? `<div data-page="home">${heroHtml(t, c, contactHref)}${introHtml(t, c)}${homeExtras}</div>`
+          : `<div data-page="${p}" hidden>${heroLite(t, c, LABEL[p])}${pageBody(p)}</div>`
       )
       .join("\n");
   }
@@ -676,7 +690,7 @@ ${bodyPages}
     <p class="built">Site built with <strong>Forge Mode</strong></p>
   </div>
 </footer>
-<button class="fm-share-trigger" type="button" aria-haspopup="dialog" aria-controls="fm-share-drawer">Share</button>
+${enabled("social-share") ? `<button class="fm-share-trigger" type="button" aria-haspopup="dialog" aria-controls="fm-share-drawer">Share</button>
 <div class="fm-share-backdrop" id="fm-share-drawer" hidden>
   <section class="fm-share-drawer" role="dialog" aria-modal="true" aria-labelledby="fm-share-title">
     <button class="fm-share-close" type="button" aria-label="Close share menu">×</button>
@@ -693,12 +707,14 @@ ${bodyPages}
     <p class="fm-share-status" role="status" aria-live="polite"></p>
   </section>
 </div>
-${contactJs(c.email, c.businessName)}
+` : ""}
+${enabled("lead-form") ? contactJs(c.email, c.businessName) : ""}
 ${!physical ? routerJs() : ""}
-${shareJs(socialTitle, socialDescription, campaign)}
+${enabled("social-share") ? shareJs(socialTitle, socialDescription, campaign) : ""}
 ${opts.edit ? bridgeJs() : ""}
 </body>
 </html>`;
+
 }
 
 function shareJs(title: string, description: string, campaign: string): string {
@@ -1022,7 +1038,7 @@ function layoutCss(layout: Required<ThemeLayout>): string {
 }
 
 /** Zip export: one physical HTML file per page. */
-export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?: SocialConfig, factReviewed = false): Record<string, string> {
+export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?: SocialConfig, factReviewed = false, features?: readonly string[]): Record<string, string> {
   const plan = planPages(pageCount, layoutOf(t).order);
   const out: Record<string, string> = {};
   for (const p of plan) {
@@ -1031,6 +1047,7 @@ export function renderMulti(t: Theme, c: SiteContent, pageCount: number, social?
       onlyPage: p,
       social,
       factReviewed,
+      features,
     });
   }
   return out;

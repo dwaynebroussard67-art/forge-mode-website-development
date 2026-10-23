@@ -5,11 +5,14 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import IntelIngest, { type IntelFilledRow } from "../components/IntelIngest";
+import { browserFeatureStorage, createProjectId, loadProjectFeatures, saveProjectFeatures, validProjectId } from "../lib/projectFeatures";
+import { featureAddOnTotal } from "../lib/buildPricing";
 import FeatureCloset from "../components/FeatureCloset";
-import { DEFAULT_FEATURES, FEATURE_CLOSET, featureIncludedIn, featurePrice } from "../data/featureCloset";
+import { FEATURE_CLOSET, featureIncludedIn, featurePrice } from "../data/featureCloset";
 import { INTEL_FIELD_LABELS, detectIndustryKey, parseIntel, templateIdFromIntel, type IntelResult } from "../lib/intel";
 import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent, normalizeGeneratedContent } from "../lib/contentEngine";
+import { quickStartBrief } from "../lib/quickStart";
 import { renderMulti, renderSite } from "../lib/renderSite";
 import { apiUrl, health, serverUp, validateCode } from "../lib/store";
 import { MEMBERSHIP, MANUAL_PAY, priceFor, SITE, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
@@ -32,6 +35,22 @@ function newSecureOrderId(): string {
 }
 
 export default function Builder() {
+  const [params, setParams] = useSearchParams();
+  const projectId = useMemo(() => {
+    const requested = params.get("project");
+    return validProjectId(requested) ? requested : createProjectId();
+  }, [params]);
+  useEffect(() => {
+    if (params.get("project") === projectId) return;
+    const next = new URLSearchParams(params);
+    next.set("project", projectId);
+    setParams(next, { replace: true });
+  }, [params, projectId, setParams]);
+  // A different project must never reuse the previous project's component state.
+  return <BuilderProject key={projectId} projectId={projectId} />;
+}
+
+function BuilderProject({ projectId }: { projectId: string }) {
   const [params] = useSearchParams();
 
   /* ── the five answers, if the visitor gave them ──
@@ -284,25 +303,12 @@ export default function Builder() {
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [closetOpen, setClosetOpen] = useState(false);
-  /* The closet used to live in component state only: pick features, close
-   * the drawer, and they evaporated — never reaching the order, the API, or
-   * the staff desk. Now they persist across reloads and travel on the
-   * order as a priced, named list. */
-  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(() => {
-    try {
-      const raw = window.localStorage.getItem("fm_feature_set");
-      if (!raw) return DEFAULT_FEATURES;
-      const saved = JSON.parse(raw) as unknown;
-      const known = new Set(FEATURE_CLOSET.filter((f) => featurePrice(f).orderable).map((f) => f.id));
-      const ids = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string" && known.has(id)) : [];
-      return ids.length ? ids : DEFAULT_FEATURES;
-    } catch {
-      return DEFAULT_FEATURES;
-    }
-  });
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(() =>
+    loadProjectFeatures(browserFeatureStorage(), projectId));
+  const [featuresSaved, setFeaturesSaved] = useState(true);
   useEffect(() => {
-    try { window.localStorage.setItem("fm_feature_set", JSON.stringify(selectedFeatures)); } catch { /* private mode */ }
-  }, [selectedFeatures]);
+    setFeaturesSaved(saveProjectFeatures(browserFeatureStorage(), projectId, selectedFeatures));
+  }, [projectId, selectedFeatures]);
 
   /* freeze the choice into the shape the order and portal speak */
   const featurePicks: FeaturePick[] = useMemo(
@@ -312,7 +318,7 @@ export default function Builder() {
       .map((f) => ({ id: f.id, name: f.name, price: featurePrice(f).price, includedIn: featureIncludedIn(f) })),
     [selectedFeatures]
   );
-  const featureAddOns = featurePicks.reduce((n, f) => n + f.price, 0);
+  const featureAddOns = featureAddOnTotal(featurePicks);
   const [growOpen, setGrowOpen] = useState(false);
   const [socialTitle, setSocialTitle] = useState("");
   const [socialDescription, setSocialDescription] = useState("");
@@ -356,35 +362,8 @@ export default function Builder() {
        answers from the four-tap flow straight into the studio so the
        visitor lands on a generated preview, not a blank form. */
     if (params.get("quickstart") === "1") {
-      const qsName = params.get("name") || "";
-      const qsPhone = params.get("phone") || "";
-      const qsCity = params.get("city") || "";
-      const qsTagline = params.get("tagline") || "";
-      const qsAbout = params.get("about") || "";
-      const qsVibe = params.get("vibe") || "";
       const qsPages = Number(params.get("pages") || "3");
-      const patch: Partial<Brief> = {};
-      // Apply length-limited, non-empty values only.
-      if (qsName.trim().length > 0 && qsName.trim().length <= 120) patch.businessName = qsName.trim();
-      if (qsPhone.trim().length > 0 && qsPhone.trim().length <= 30) patch.phone = qsPhone.trim();
-      if (qsTagline.trim().length > 0 && qsTagline.trim().length <= 200) patch.words = qsTagline.trim();
-      if (qsAbout.trim().length > 0 || qsCity.trim().length > 0) {
-        const parts: string[] = [];
-        if (qsAbout.trim().length > 0 && qsAbout.trim().length <= 500) parts.push(qsAbout.trim());
-        if (qsCity.trim().length > 0 && qsCity.trim().length <= 100) parts.push(`Serving ${qsCity.trim()}.`);
-        if (parts.length) patch.notes = parts.join(" ");
-      }
-      // Whitelist-validate vibe — never pass through an unrecognized value.
-      if (qsVibe) {
-        const vibeMap: Record<string, string> = {
-          sharp: "Sharp, classic, no-nonsense",
-          friendly: "Friendly, warm, family-run",
-          bold: "Bold, modern, high-energy",
-          moody: "Moody, private, appointment-only",
-        };
-        if (vibeMap[qsVibe]) patch.vibe = vibeMap[qsVibe];
-      }
-      if (Object.keys(patch).length) setBrief((b) => ({ ...b, ...patch }));
+      setBrief(quickStartBrief(params));
       // Explicit range check — clamp pages to [1, 10].
       if (Number.isFinite(qsPages) && qsPages >= 1 && qsPages <= 10) {
         setPages(Math.round(qsPages));
@@ -638,7 +617,7 @@ export default function Builder() {
     if (!content || !factsReviewed || hasPreviewEdits || !filesUnlocked) return;
     let files = renderMulti(theme, content, pages, {
       title: socialTitle, description: socialDescription, image: socialImage, canonicalUrl, campaign,
-    }, factsReviewed);
+    }, factsReviewed, selectedFeatures);
     if (manifest) {
       // Embed manifest in each file + add manifest.json
       const withManifest: Record<string, string> = {};
@@ -776,6 +755,7 @@ export default function Builder() {
       const raw = renderSite(theme, content, {
         pageCount: pages,
         edit: true,
+        features: selectedFeatures,
         social: { title: socialTitle, description: socialDescription, image: socialImage, canonicalUrl, campaign },
       });
       if (manifest) return embedManifestInHtml(raw, manifest);
@@ -783,7 +763,7 @@ export default function Builder() {
     } catch {
       return "";
     }
-  }, [content, theme, pages, manifest, socialTitle, socialDescription, socialImage, canonicalUrl, campaign]);
+  }, [content, theme, pages, manifest, socialTitle, socialDescription, socialImage, canonicalUrl, campaign, selectedFeatures]);
 
   /* keep the preview in sync with the Forge Mode switch */
   useEffect(() => {
@@ -795,6 +775,10 @@ export default function Builder() {
   return (
     <div className="min-h-screen bg-paper-2/50 pb-20 pt-24 md:pt-28">
       <div className="mx-auto max-w-[1500px] px-4 md:px-6">
+        <p className="mb-3 break-all text-xs text-muted" role="status">
+          {featuresSaved ? "Feature choices saved for this project in this browser. Bookmark this URL to return." : "Feature choices are not saved: browser storage is unavailable. Keep this tab open."}
+          {" "}Project: {projectId}. This saves feature choices only, not your entire draft.
+        </p>
         {/* top bar */}
         <div className="mb-5 flex flex-wrap items-center gap-4">
           <div>
@@ -812,8 +796,8 @@ export default function Builder() {
               Template → your words → <span className="text-ember">site preview + manifest</span>
             </h1>
           </div>
-          <div className="ml-auto flex items-center gap-3">
-            <select className="fm-input !w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); setFactsReviewed(false); setHasPreviewEdits(false); setManifest(null); }}>
+          <div className="ml-auto flex w-full min-w-0 flex-wrap items-center gap-3 lg:w-auto">
+            <select aria-label="Website template" className="fm-input min-w-0 max-w-full sm:!w-auto" value={templateId} onChange={(e) => { setTemplateId(e.target.value); setContent(null); setFactsReviewed(false); setHasPreviewEdits(false); setManifest(null); }}>
               {industryList().map((ind) => (
                 <optgroup key={ind} label={ind}>
                   {templates.filter((t) => t.industry === ind).map((t) => (
@@ -833,9 +817,9 @@ export default function Builder() {
           </div>
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
+        <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
           {/* left: brief */}
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             {/* ── Step 1: what kind of business is this? ──────────────
                 Wix asks this before anything else and uses the answer to
                 drive every screen after it. The studio used to skip
@@ -1049,7 +1033,7 @@ export default function Builder() {
           </div>
 
           {/* right: preview */}
-          <div className="overflow-hidden rounded-[18px] border border-line bg-white shadow-xl">
+          <div className="min-w-0 overflow-hidden rounded-[18px] border border-line bg-white shadow-xl">
             <div className="browser-bar flex flex-wrap items-center gap-2 px-4 py-2.5 text-white">
               <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
@@ -1123,7 +1107,12 @@ export default function Builder() {
         </div>
       </div>
 
-      <FeatureCloset open={closetOpen} onClose={() => setClosetOpen(false)} selected={selectedFeatures} onSelected={setSelectedFeatures} />
+      <FeatureCloset open={closetOpen} onClose={() => setClosetOpen(false)} selected={selectedFeatures} onSelected={(ids) => {
+        if (hasPreviewEdits && !window.confirm("Changing features rebuilds the preview and discards unsaved click-to-edit changes. Continue?")) return;
+        setSelectedFeatures(ids);
+        setHasPreviewEdits(false);
+        setFactsReviewed(false);
+      }} />
 
       {/* Growth Share System — metadata, campaign link and public share drawer */}
       {growOpen && content && (

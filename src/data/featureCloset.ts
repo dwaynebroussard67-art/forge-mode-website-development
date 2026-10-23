@@ -17,10 +17,10 @@ export interface ClosetFeature {
 }
 
 export const FEATURE_TIERS: { id: FeatureTier; name: string; short: string }[] = [
-  { id: "core", name: "Member", short: "$49 · essential launch tools" },
-  { id: "growth", name: "Builder", short: "Lead and campaign tools" },
-  { id: "pro", name: "Partner", short: "Automation and advanced operations" },
-  { id: "founder", name: "Founder", short: "Every feature in the closet" },
+  { id: "core", name: "Included", short: "Available tools · no extra charge" },
+  { id: "growth", name: "Builder", short: "Future lead and campaign tools" },
+  { id: "pro", name: "Partner", short: "Future automation tools" },
+  { id: "founder", name: "Founder", short: "Future advanced tools" },
 ];
 
 export const TIER_RANK: Record<FeatureTier, number> = { core: 0, growth: 1, pro: 2, founder: 3 };
