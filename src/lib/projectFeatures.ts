@@ -42,7 +42,13 @@ export function loadProjectFeatures(storage: FeatureStorage | undefined, id: str
       const ids: unknown = JSON.parse(legacy);
       if (Array.isArray(ids)) {
         const migrated = normalize(ids);
-        if (saveProjectFeatures(storage, id, migrated)) storage.removeItem(LEGACY_KEY);
+        if (saveProjectFeatures(storage, id, migrated)) {
+          // The scoped record is now authoritative. Cleanup errors must not
+          // replace it with defaults. A tombstone prevents another project
+          // importing the same legacy array if deletion is denied.
+          try { storage.setItem(LEGACY_KEY, JSON.stringify({ migratedTo: id })); } catch { /* best effort */ }
+          try { storage.removeItem(LEGACY_KEY); } catch { /* keep the tombstone */ }
+        }
         return migrated;
       }
     }

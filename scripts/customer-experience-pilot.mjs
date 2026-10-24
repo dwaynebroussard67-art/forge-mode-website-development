@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { brotliDecompressSync } from 'node:zlib';
 import os from 'node:os';
+import { stripVTControlCharacters } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium as browserType } from 'playwright-core';
@@ -26,7 +27,7 @@ const failures = [];
 try {
   await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => { cleanup(); reject(new Error(`Preview startup timed out: ${output}`)); }, 15000);
-    const onData = () => { if (output.includes(`${port}/`)) { cleanup(); resolve(); } };
+    const onData = () => { if (stripVTControlCharacters(output).includes(`${port}/`)) { cleanup(); resolve(); } };
     const onExit = code => { cleanup(); reject(new Error(`Preview exited ${code}: ${output}`)); };
     function cleanup() { clearTimeout(timeout); server.stdout.off('data', onData); server.off('exit', onExit); }
     server.stdout.on('data', onData); server.once('exit', onExit); onData();
@@ -178,6 +179,8 @@ try {
     await context.close();
   }
 
+} catch (error) {
+  failures.push({ fixture: 'pilot-infrastructure', error: error.stack || String(error) });
 } finally {
   await browser?.close();
   server.kill('SIGTERM');
@@ -185,4 +188,11 @@ try {
   await fs.writeFile(path.join(artifacts, 'results.json'), JSON.stringify({ results, failures, limits: ['Synthetic businesses only', 'External requests blocked', 'API disabled; no real orders, messages or charges', 'Export output tested separately by test:features; paid download flow not exercised', 'Screenshots are evidence for human review, not an automated design-quality verdict'] }, null, 2));
 }
 console.log(`${results.length} browser journeys passed; ${failures.length} failed. Artifacts: .customer-pilot/`);
-if (failures.length) { console.error(failures); process.exitCode = 1; }
+if (failures.length) {
+  console.error(failures);
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    const escape = value => String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    for (const failure of failures) console.log(`::error title=Browser pilot ${escape(failure.fixture)}::${escape(failure.error)}`);
+  }
+  process.exitCode = 1;
+}

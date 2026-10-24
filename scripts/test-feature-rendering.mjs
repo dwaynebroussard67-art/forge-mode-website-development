@@ -79,3 +79,12 @@ storage.setItem('fm_feature_set', JSON.stringify(['faq']));
 loadProjectFeatures(quota, 'project-quota');
 assert.ok(records.has('fm_feature_set'), 'Failed migration must keep the original preference');
 console.log('Project isolation, legacy import, empty selections, malformed records and unavailable storage checks passed.');
+
+// Cleanup denial must not undo a successfully saved migration or seed another build.
+storage.setItem('fm_feature_set', JSON.stringify(['faq']));
+const refusesCleanup = { ...storage, removeItem() { throw Error('cleanup denied'); } };
+const cleanupMigration = loadProjectFeatures(refusesCleanup, 'project-cleanup');
+assert.ok(!cleanupMigration.includes('gallery'), 'Cleanup denial replaced migrated choices with defaults');
+assert.deepEqual(loadProjectFeatures(storage, 'project-cleanup'), cleanupMigration);
+assert.ok(loadProjectFeatures(storage, 'project-after-cleanup').includes('gallery'), 'A consumed legacy preference seeded another project');
+console.log('Migration cleanup denial preserves project choices without leaking to another project.');

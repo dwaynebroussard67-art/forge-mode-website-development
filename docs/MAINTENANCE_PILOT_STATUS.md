@@ -82,3 +82,12 @@ Validation after the change:
 - Storage tests cover legacy import, two projects, empty selections, malformed data, unavailable storage, and quota failure preserving the legacy record.
 
 Pricing, page count, server data, public feature availability and payment gates were not changed. Browser evidence remains in `.customer-pilot/`. No push, merge, deployment, or unattended AI worker was enabled.
+
+## Recheck before merge — October 24, 2026
+
+Two additional defects were reproduced and corrected:
+
+1. **CI startup detection:** forcing colored terminal output (`FORCE_COLOR=1 CI=true`) reproduced the 15-second startup timeout. ANSI formatting split the port from the slash, so the pilot missed the running preview's address. Detection now strips terminal control characters. The CI browser step explicitly forces color so this regression remains covered. Infrastructure failures now populate the JSON failure list and emit GitHub annotations instead of leaving an empty failure list in the artifact.
+2. **Legacy cleanup denial:** a storage fixture that permits a scoped save but denies `removeItem` reproduced a fallback to default selections after successful migration. Cleanup is now separate from the successful load, with a consumed-record tombstone to prevent re-import when deletion is denied. A regression test verifies that the original project retains its choices and the next project uses defaults.
+
+After these changes: foundation checks passed, all six browser scenarios passed with CI-style colored output, and 211 smoke checks passed (private staff sign-in remains skipped). No test assertions were weakened, prices/page counts were unchanged, and no real payment or customer message was sent. The PR remains unmerged pending remote validation.
