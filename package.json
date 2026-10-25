@@ -41,7 +41,9 @@
     "typecheck": "tsc --noEmit",
     "check:foundation": "npm run typecheck && npm run audit:pricing && npm run test:features && npm run build",
     "test:customer-pilot": "node scripts/customer-experience-pilot.mjs",
-    "test:hiring": "node scripts/test-hiring-journey.mjs"
+    "test:hiring": "node scripts/test-hiring-journey.mjs",
+    "test:database": "node scripts/test-database-foundation.mjs",
+    "db:generate": "node scripts/test-database-foundation.mjs --generate"
   },
   "dependencies": {
     "clsx": "2.1.1",
@@ -54,6 +56,7 @@
     "tailwind-merge": "3.4.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.11",
     "@sparticuz/chromium": "153.0.0",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.19.17",

@@ -6,6 +6,10 @@ The owner approved the maintenance foundation and customer-experience pilot. Thi
 
 In this Arena session use only `arena/849c2f62-forge-mode-website-development`. Preserve existing work. Never create/switch branches or push to the default branch. One integrating writer; workers, if introduced, return patches rather than writing concurrently.
 
+## Approved migration direction (October 24, 2026)
+
+The owner additionally approved the launch dossier defaults: Cloudflare Pages + the existing `forge-mode` Supabase project, one-time builds only, email-only business contact, optional site-copy model off, and Supabase Auth with admin MFA. Implement and test the migration in bounded work packages. Do not create a duplicate project. Production release, DNS cutover, and Stripe activation remain separate approval gates. Do not treat the approved plan as evidence that the packages are already deployed or verified.
+
 ## Product invariants (owner confirmed)
 
 - A feature is a capability/block, not a purchased page.

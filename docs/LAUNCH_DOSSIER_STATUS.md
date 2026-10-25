@@ -29,7 +29,7 @@ Checked October 24, 2026. **Not production-ready; this is a status audit, not co
 | Package | Verified state | Outstanding acceptance work |
 |---|---|---|
 | WP0 | Contact edits and redacted history scan report prepared | Release contact changes; rotate/reset historical staff credentials and owner-reported exposed GitHub token; do not rewrite history without approval |
-| WP1 | Not implemented in this checkout or checked project | Schema, constraints, RLS, migrations, seeds, generated types, advisor review |
+| WP1 | Schema foundation implemented in this branch: 20 RLS tables, typed cents/status/FK constraints, append-only audit, 16 training seeds, catalog-generated types; 127 local PostgreSQL assertions pass | Hosted migration application and Supabase security/performance advisor checks remain pending; see `supabase/README.md` |
 | WP2 | Existing Node PBKDF2/token login remains | Supabase Auth migration, owner bootstrap, admin MFA, auth regressions, retire old token signing |
 | WP3 | Existing long-running Node/file API remains | Edge router, database/Storage adapters, persistent rate limits, route inventory, CORS and adapted integration tests |
 | WP4 | Existing Node checkout/webhook code and tests exist, not an Edge port | Transactional payment/idempotency implementation, audit writes, fixture validation on target runtime; Stripe handoff remains separate |
@@ -54,6 +54,6 @@ Checked October 24, 2026. **Not production-ready; this is a status audit, not co
 9. **Backups:** encrypt before artifact upload, cover schema/roles/data and private Storage objects as appropriate, define retention and owner key custody, and prove restoration. A successful upload is not a restore test.
 10. **Branching:** this Arena session is fixed to its existing branch and PR #40. It cannot create a separate branch per work package. Use bounded commits/checklists here, or schedule separate sessions/PRs for the migration packages; never push directly to the default branch.
 
-## Owner decisions to confirm
+## Owner decisions — approved October 24, 2026
 
-D1 Cloudflare Pages + Supabase versus a paid hosting alternative; D2 one-time builds only with membership disabled; D3 email-only contact (explicitly requested and implemented); D4 cloud-inaccessible site-copy model off at launch; D5 Supabase Auth + admin MFA; D6 use the already-existing `forge-mode` project (not a new duplicate). Release, auth/data changes, OAuth consent, DNS and Stripe setup remain explicit gates.
+The owner approved the defaults: D1 Cloudflare Pages + Supabase; D2 one-time builds only with membership disabled; D3 email-only contact; D4 cloud-inaccessible site-copy model off at launch; D5 Supabase Auth + admin MFA; D6 use the already-existing `forge-mode` project (not a duplicate). This authorizes implementation of the migration packages. Production release, DNS cutover and Stripe activation remain separate approval gates. No live schema/auth/data change has yet been performed in this package.
