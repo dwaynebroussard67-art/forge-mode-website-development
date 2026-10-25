@@ -730,7 +730,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
       });
       const j = await r.json();
       if (!r.ok) {
-        setOrderResult(`We couldn't place this order (${String(j.error || "checkout-rejected")}). Please review the build and try again, or call ${SITE.phone}.`);
+        setOrderResult(`We couldn't place this order (${String(j.error || "checkout-rejected")}). Please review the build and try again, or email ${SITE.email}.`);
         return;
       }
       setPortalOrderId(order.id);
@@ -739,12 +739,12 @@ function BuilderProject({ projectId }: { projectId: string }) {
         return;
       }
       setOrderResult(
-        `Order ${order.id} was received for $${amount}, but online checkout could not be started (${String(j.reason || "payment-unavailable")}). No online payment was confirmed. Call ${SITE.phone} and we’ll confirm the next step, or track the request at /portal.`
+        `Order ${order.id} was received for $${amount}, but online checkout could not be started (${String(j.reason || "payment-unavailable")}). No online payment was confirmed. Email ${SITE.email} and we’ll confirm the next step, or track the request at /portal.`
       );
     } catch {
       setPortalOrderId("");
       setOrderResult(
-        `We couldn’t confirm that your order reached the order desk, so no checkout link was created. Please call ${SITE.phone} before retrying if you’re unsure, to avoid a duplicate request.`
+        `We couldn’t confirm that your order reached the order desk, so no checkout link was created. Please email ${SITE.email} before retrying if you’re unsure, to avoid a duplicate request.`
       );
     }
   }
@@ -1288,7 +1288,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                       Secure Stripe payment. Type <strong>${amount}</strong> on the Stripe page and use your
                       real email{customerEmail.trim() ? ` (${customerEmail.trim()})` : ""} so we can match your
-                      payment instantly. We call or text to confirm scope and timing right after.
+                      payment instantly. We email to confirm scope and timing right after.
                     </p>
                     <a href={STRIPE_PAY_LINK} target="_blank" rel="noreferrer" className="btn-ember mt-4 w-full justify-center !py-3.5">
                       <CreditCard size={16} /> Pay ${amount} securely
@@ -1296,8 +1296,8 @@ function BuilderProject({ projectId }: { projectId: string }) {
                   </>
                 ) : (
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Send <strong>${amount}</strong> with your name in the note, then text the screenshot
-                    to {SITE.phone} — we confirm scope and timing right after.
+                    Send <strong>${amount}</strong> with your name in the note, then email the screenshot
+                    to {SITE.email} — we confirm scope and timing right after.
                   </p>
                 )}
                 {portalOrderId && (
@@ -1324,7 +1324,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
                     )}
                   </div>
                 )}
-                <p className="mt-2 text-center text-[11px] text-muted">Prefer to talk first? {SITE.phone}</p>
+                <p className="mt-2 text-center text-[11px] text-muted">Prefer to talk first? {SITE.email}</p>
               </div>
             ) : (
               <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
@@ -1342,7 +1342,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
                 </Link>}
               </div>
             )}
-            <p className="mt-3 text-center text-[11px] text-muted">A Stripe return URL does not confirm payment; verify the order status in the portal. Work starts only after scope, payment, and timing are confirmed. The manifest checksums do not prove factual accuracy. Questions? {SITE.phone}.</p>
+            <p className="mt-3 text-center text-[11px] text-muted">A Stripe return URL does not confirm payment; verify the order status in the portal. Work starts only after scope, payment, and timing are confirmed. The manifest checksums do not prove factual accuracy. Questions? {SITE.email}.</p>
           </div>
         </div>
       )}

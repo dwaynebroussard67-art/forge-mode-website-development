@@ -9,8 +9,7 @@ export const SITE = {
   domain: "forgemodedevelopment.com",
   url: "https://forgemodedevelopment.com",
   city: "Abbeville, Louisiana",
-  phone: "(337) 523-0423",
-  phoneHref: "tel:+13375230423",
+  contactHref: "mailto:ForgeModeIncorporated@gmail.com",
   email: "ForgeModeIncorporated@gmail.com",
   slogan: "If the price is right, we'll start tonight.",
 } as const;
@@ -35,7 +34,7 @@ export const STRIPE_PAY_LINK = "";
  * no API, no webhook, no new services. These are the same handles a
  * customer would see on an invoice, so they are safe to keep in the
  * frontend code. The customer puts their name + total in the payment note,
- * then texts the screenshot to SITE.phone; the owner confirms by hand.
+ * then emails the screenshot to SITE.email; the owner confirms by hand.
  * Leave a field "" and its button hides itself. */
 export const MANUAL_PAY = {
   /** "$YourTag" → button opens https://cash.app/$YourTag */

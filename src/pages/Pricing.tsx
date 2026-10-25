@@ -83,7 +83,7 @@ export default function Pricing() {
           </div>
           <p className="mt-5 text-center text-xs text-muted">
             None of them? Bookings, a live menu, 200 photos, a second location — that's a{" "}
-            <a href={SITE.phoneHref} className="font-display font-bold text-ember hover:underline">
+            <a href={SITE.contactHref} className="font-display font-bold text-ember hover:underline">
               custom build from ${CUSTOM_MIN}
             </a>
             . Scope, price, and timing require owner approval.
@@ -151,7 +151,7 @@ export default function Pricing() {
             </div>
             <div className="shrink-0 text-left md:text-right">
               <p className="font-display text-4xl font-extrabold text-ember">${CUSTOM_MIN}<span className="text-sm font-medium text-muted">+ one-time</span></p>
-              <a href={SITE.phoneHref} className="btn-ghost mt-3 !py-2 !text-xs">Call for a quote <ArrowRight size={12} /></a>
+              <a href={SITE.contactHref} className="btn-ghost mt-3 !py-2 !text-xs">Email for a quote <ArrowRight size={12} /></a>
             </div>
           </div>
 
@@ -223,7 +223,7 @@ export default function Pricing() {
         <div className="rounded-[18px] border border-dashed border-ember/50 bg-ember/5 px-7 py-6 text-sm leading-relaxed text-ink/80">
           <p className="font-display font-bold text-ink">Clear scope + Sentinel.</p>
           <p className="mt-1">
-            Call or text {SITE.phone}; if we miss you, leave a message. We confirm scope, pricing, and
+            Email {SITE.email}; we’ll follow up when available. We confirm scope, pricing, and
             expected delivery timing for each project before work begins. “If the price is right, we
             start tonight” is our slogan, not a 24-hour turnaround guarantee. Sentinel’s free manual
             audit is available now; ongoing monitoring is not live.

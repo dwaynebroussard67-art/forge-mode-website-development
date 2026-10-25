@@ -29,6 +29,7 @@ jobs:
         env:
           # Exercise the ANSI-colored startup output that caused the first failure.
           FORCE_COLOR: '1'
+      - run: npm run test:hiring
       - name: Preserve synthetic browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, CreditCard, Phone } from "lucide-react";
+import { ArrowRight, BadgeCheck, CreditCard, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
 import { SITE, MANUAL_PAY, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
@@ -20,10 +20,10 @@ const steps = [
   },
   {
     n: "03",
-    title: "We call to confirm",
-    body: "The moment your payment lands, we call or text to confirm scope and timing. Work starts only after we agree — that's the Forge promise.",
+    title: "We email to confirm",
+    body: "The moment your payment lands, we email to confirm scope and timing. Work starts only after we agree — that's the Forge promise.",
     image: "/images/real/owners-at-counter.jpg",
-    alt: "We call to confirm your build right after you pay",
+    alt: "We email to confirm your build right after you pay",
   },
 ];
 
@@ -31,7 +31,7 @@ export default function Pay() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
       <SectionHead label="Pay for your build" title={<>Three taps. <Italic>Then we start.</Italic></>}>
-        Pay securely through Stripe. Then we call to confirm your scope and timing — work starts only after we agree.
+        Pay securely through Stripe. Then we email to confirm your scope and timing — work starts only after we agree.
       </SectionHead>
 
       <div className="grid gap-5 md:grid-cols-3">
@@ -76,15 +76,15 @@ export default function Pay() {
             <>
               <p className="mlabel ember mx-auto justify-center">Online payment opening soon</p>
               <h2 className="font-display mx-auto mt-3 max-w-xl text-3xl font-extrabold tracking-tight md:text-4xl">
-                Call or text — we'll take it from there.
+                Email — we'll take it from there.
               </h2>
               <p className="mx-auto mt-3 max-w-lg text-sm text-muted">
-                Online payment isn't switched on yet. Call or text {SITE.phone} and we'll confirm
+                Online payment isn't switched on yet. Email {SITE.email} and we'll confirm
                 your total and get your build moving today.
               </p>
               <div className="mt-7 flex flex-wrap justify-center gap-4">
-                <a href={SITE.phoneHref} className="btn-ember">
-                  <Phone size={16} /> {SITE.phone}
+                <a href={SITE.contactHref} className="btn-ember">
+                  <Mail size={16} /> {SITE.email}
                 </a>
                 <Link to="/builder" className="btn-ghost">
                   Start your build <ArrowRight size={16} />
@@ -103,8 +103,8 @@ export default function Pay() {
               Pay straight from your phone.
             </h2>
             <p className="mt-2 max-w-xl text-sm text-muted">
-              Send your exact Builder total with your name in the note, then text the screenshot
-              to {SITE.phone}. We confirm and lock in your scope the moment it lands.
+              Send your exact Builder total with your name in the note, then email the screenshot
+              to {SITE.email}. We confirm and lock in your scope the moment it lands.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               {MANUAL_PAY.cashapp && (
@@ -132,7 +132,7 @@ export default function Pay() {
         <p className="text-center text-xs leading-relaxed text-muted">
           Online card payments, when available, are processed by Stripe; manual payments are confirmed
           after funds arrive. Work starts only after scope, payment, and timing are confirmed together.
-          Questions? Call or text {SITE.phone}.
+          Questions? Email {SITE.email}.
         </p>
       </Reveal>
     </div>

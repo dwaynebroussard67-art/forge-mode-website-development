@@ -152,7 +152,7 @@ export default function Sponsors() {
                 Founder, {CAMPAIGN.host}
                 <br />
                 <a href={`mailto:${SITE.email}`}>{SITE.email}</a> ·{" "}
-                <a href={SITE.phoneHref}>{SITE.phone}</a>
+                <a href={SITE.contactHref}>{SITE.email}</a>
               </span>
             </div>
           </div>
@@ -295,7 +295,7 @@ export default function Sponsors() {
             </p>
             <p>
               Press and partnerships: <a href={sponsorMailto()}>{SITE.email}</a>{" "}
-              · <a href={SITE.phoneHref}>{SITE.phone}</a>
+              · <a href={SITE.contactHref}>{SITE.email}</a>
             </p>
           </div>
         </div>

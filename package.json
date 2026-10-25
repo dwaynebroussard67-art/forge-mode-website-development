@@ -40,7 +40,8 @@
     "money:model": "node scripts/money-model.mjs",
     "typecheck": "tsc --noEmit",
     "check:foundation": "npm run typecheck && npm run audit:pricing && npm run test:features && npm run build",
-    "test:customer-pilot": "node scripts/customer-experience-pilot.mjs"
+    "test:customer-pilot": "node scripts/customer-experience-pilot.mjs",
+    "test:hiring": "node scripts/test-hiring-journey.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

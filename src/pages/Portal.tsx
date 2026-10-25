@@ -3,10 +3,7 @@
  * delivery, hosting, or project progress from a payment event. */
 
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  AlertCircle, ArrowRight, Clock, FileText,
-  Loader2, LockKeyhole, Phone, Search, ShieldCheck,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, Clock, FileText, Loader2, LockKeyhole, Mail, Search, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
 import { SITE } from "../config/site";
@@ -105,12 +102,12 @@ export default function Portal() {
         return;
       }
       if (!r.ok) {
-        setError("We couldn't reach the order desk. Try again in a moment, or call " + SITE.phone + ".");
+        setError("We couldn't reach the order desk. Try again in a moment, or email " + SITE.email + ".");
         return;
       }
       setOrder((await r.json()) as Lookup);
     } catch {
-      setError("We couldn't reach the order desk. Try again in a moment, or call " + SITE.phone + ".");
+      setError("We couldn't reach the order desk. Try again in a moment, or email " + SITE.email + ".");
     } finally {
       setBusy(false);
     }
@@ -290,8 +287,8 @@ export default function Portal() {
                   "We’ll review your brief and confirm scope, delivery timing, and next steps. A delivery date is not set until we agree on it together."}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <a href={SITE.phoneHref} className="btn-ember">
-                  <Phone size={15} /> Call {SITE.phone}
+                <a href={SITE.contactHref} className="btn-ember">
+                  <Mail size={15} /> Email {SITE.email}
                 </a>
                 <Link to="/builder" className="btn-ghost">
                   <FileText size={15} /> Start a new draft
@@ -314,7 +311,7 @@ export default function Portal() {
             {[
               { icon: ShieldCheck, t: "Files and hosting", d: "The Builder can export draft site files. Project deliverables and any hosting are agreed separately." },
               { icon: Clock, t: "Project-specific timing", d: "We confirm the scope and expected delivery timing with you before work begins." },
-              { icon: Phone, t: "Contact Forge Mode", d: "Call or text " + SITE.phone + ". If we miss you, leave a message and we’ll follow up when available." },
+              { icon: Mail, t: "Contact Forge Mode", d: "Email " + SITE.email + ". We’ll follow up when available." },
             ].map((c) => (
               <div key={c.t} className="fm-card p-5">
                 <c.icon size={18} className="text-ember" />
