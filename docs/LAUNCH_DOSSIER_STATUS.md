@@ -8,6 +8,7 @@ Checked October 24, 2026. **Not production-ready; this is a status audit, not co
 - Successful `/careers` submission now opens `/intake?code=...` using only the server-issued receipt. Retains a receipt fallback, saves the private code if browser storage permits, and does not manufacture an offline application.
 - Intake displays the actual server-recorded hiring status. Viewing training is not approval, an offer, or an automatically created staff account. Only the owner can change hiring status.
 - Invalid fields and unavailable/missing API routes produce visible feedback; failed submissions retain entered information. Submission no longer requires the newer `AbortSignal.timeout` browser API.
+- Reproduced a CI-exposed mobile language-picker overflow (390px viewport, 521px content width under fallback font metrics). Constrained its flex/select sizing and added a larger-font regression; it fails before the fix and passes afterward. Hiring failures now retain screenshot/trace/page evidence and emit GitHub annotations.
 - Fixed intake's outdated claim that an email address can recover a previously issued code; linked the application entry point to this site's `/careers` route.
 - `npm run check:foundation`: passed (typecheck, pricing, feature/export/storage tests, production build).
 - `npm run audit:hiring`: passed, 12 languages × 69 strings, 21 markets / 123 countries.

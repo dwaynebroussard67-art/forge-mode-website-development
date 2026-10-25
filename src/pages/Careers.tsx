@@ -198,11 +198,11 @@ export default function Careers() {
       <div className="mx-auto max-w-5xl px-5 md:px-8">
         {/* ── language picker — the front door for every market ── */}
         <div className="flex flex-wrap items-center justify-between gap-3" id="hiring-language-bar">
-          <label className="flex items-center gap-2 text-sm font-semibold">
+          <label className="flex w-full min-w-0 max-w-full items-center gap-2 text-sm font-semibold sm:w-auto">
             <Globe2 size={15} className="text-ember" />
             <span>{t.languageSwitch}</span>
             <select
-              className={`${inputClass} !w-auto !py-1.5`}
+              className={`${inputClass} min-w-0 max-w-full flex-1 !w-auto !py-1.5`}
               value={langCode}
               onChange={(event) => chooseLanguage(event.target.value)}
               aria-label={t.languageSwitch}

@@ -17,6 +17,8 @@ const artifacts = path.join(root, '.customer-pilot/hiring');
 await fs.mkdir(artifacts, { recursive: true });
 const children = [];
 let browser;
+let activeContext;
+let activePage;
 let logs = '';
 function start(args, cwd, env) {
   const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -67,8 +69,8 @@ try {
   const login = await fetch(apiBase + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: 'owner', pass: password }) });
   const session = await login.json();
   assert.ok(session.token, 'Synthetic owner login failed');
-  for (const width of [1440, 390]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+  for (const width of (process.env.FORGE_HIRING_WIDTH ? [Number(process.env.FORGE_HIRING_WIDTH)] : [1440, 390])) {
+    const context = activeContext = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
     await context.tracing.start({ screenshots: true, snapshots: true });
     let mode = 'live';
     let submissions = 0;
@@ -83,10 +85,16 @@ try {
       }
       return route.fulfill({ response: await route.fetch({ url: apiBase + url.pathname + url.search }) });
     });
-    const page = await context.newPage();
+    const page = activePage = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '/careers?lang=en');
+    // Larger fallback font metrics must not let a native select's intrinsic
+    // option width push the mobile page beyond the viewport.
+    const languagePicker = page.locator('#hiring-language');
+    await languagePicker.evaluate(el => { el.style.fontSize = '24px'; });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Language picker must fit with larger fallback font metrics');
+    await languagePicker.evaluate(el => { el.style.fontSize = ''; });
     const form = page.locator('form[aria-label="Sales representative application"]');
     await form.locator('button[type=submit]').click();
     await page.getByRole('alert').waitFor();
@@ -132,7 +140,11 @@ try {
       assert.doesNotMatch(await page.locator('body').innerText(), /337\D*523\D*0423/);
       assert.equal(await page.locator('a[href^="tel:"]').count(), 0);
       assert.ok(await page.locator('a[href^="mailto:"]').count());
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow at ${width} ${route}`);
+      const layout = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+        offenders: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+          .slice(0, 15).map(el => ({ tag: el.tagName, class: el.className, right: el.getBoundingClientRect().right,
+            width: el.getBoundingClientRect().width, minWidth: getComputedStyle(el).minWidth })) }));
+      assert.ok(layout.scrollWidth <= layout.width + 1, `Overflow at ${width} ${route}: ${JSON.stringify(layout)}`);
     }
     await page.goto(base + '/careers?lang=en');
     await page.locator('#apply-form').scrollIntoViewIfNeeded();
@@ -140,8 +152,20 @@ try {
     assert.deepEqual(errors, []);
     await context.tracing.stop({ path: path.join(artifacts, `journey-${width}.zip`) });
     await context.close();
+    activeContext = null;
+    activePage = null;
     console.log(`PASS ${width}px: validation, 404/503 recovery, Enter submission, persisted receipt, intake, owner stages, phone removal, no overflow`);
   }
+} catch (error) {
+  const message = String(error?.stack || error);
+  await fs.writeFile(path.join(artifacts, 'failure.txt'), message + '\n');
+  if (activePage && !activePage.isClosed()) {
+    await activePage.screenshot({ path: path.join(artifacts, 'failure.png'), fullPage: true }).catch(() => {});
+    await fs.writeFile(path.join(artifacts, 'failure-page.txt'), await activePage.locator('body').innerText().catch(() => 'Page unavailable'));
+  }
+  if (activeContext) await activeContext.tracing.stop({ path: path.join(artifacts, 'failure-trace.zip') }).catch(() => {});
+  if (process.env.GITHUB_ACTIONS) console.error('::error title=Hiring regression::' + message.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A'));
+  throw error;
 } finally {
   if (browser) await browser.close();
   for (const child of children) child.kill('SIGTERM');
