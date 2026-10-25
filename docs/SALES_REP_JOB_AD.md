@@ -26,7 +26,7 @@ Help local businesses explore custom website builds and explain what is included
 
 ### Contact
 
-Dwayne Broussard · ForgeModeIncorporated@gmail.com · (337) 523-0423
+Dwayne Broussard · ForgeModeIncorporated@gmail.com
 
 **Do not post with unresolved bracketed terms.** Verify any required employment, tax, background-check, and contractor-agreement language with an appropriate Louisiana professional before publishing.
 

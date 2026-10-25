@@ -152,7 +152,7 @@ const EN: HiringCopy = {
     "Territory, employment or contractor arrangement, schedule, base-pay terms (if any), mileage, training, and equipment have not been specified on this page. We’ll discuss them directly before you decide whether to join. No benefits, vehicle, or paid tryout are promised here.",
   termsWorkAuth:
     "You must be legally eligible to work where you live. Forge Mode does not sponsor visas or work permits at this stage, and we will never ask you to pay for training, leads, or equipment.",
-  callPrompt: "Questions before you apply? Call or message the hiring contact.",
+  callPrompt: "Questions before you apply? Email the hiring contact.",
   contactLabel: "Hiring contact",
 
   applyLabel: "Two-minute application",
@@ -189,10 +189,10 @@ const EN: HiringCopy = {
   errEmail: "Enter a valid email address.",
   errMarket: "Choose the market where you want to sell.",
   errWorkAuth: "Please confirm you are legally eligible to work where you live.",
-  errRate: "We’ve received several applications from this connection. Please try again later or call us.",
-  errGeneric: "We couldn't submit this application. Please try again, or call the hiring contact.",
+  errRate: "We’ve received several applications from this connection. Please try again later or email us.",
+  errGeneric: "We couldn't submit this application. Please try again, or email the hiring contact.",
   errUnavailable:
-    "The application service is unavailable, so your application was not submitted. Please try again later or call the hiring contact.",
+    "The application service is unavailable, so your application was not submitted. Please try again later or email the hiring contact.",
   errInvalidMarket: "That market is not on our list. Please choose one of the markets shown.",
   errInvalidLanguage: "That language is not supported yet. Please choose another, or apply in English.",
 };

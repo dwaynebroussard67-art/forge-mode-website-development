@@ -34,3 +34,6 @@ archives/
 
 # Legacy bootstrap credential artifacts
 server/owner-credentials.txt
+
+# Disposable Chromium screenshots, traces and fixture results
+.customer-pilot/

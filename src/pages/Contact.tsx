@@ -1,4 +1,4 @@
-import { Check, Clock, Copy, Mail, MapPin, Phone, Send } from "lucide-react";
+import { Check, Clock, Copy, Mail, MapPin, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Italic, MLabel, SectionHead } from "../components/ui";
 import { SITE } from "../config/site";
@@ -55,15 +55,13 @@ export default function Contact() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
       <SectionHead label="Contact" title={<>Tell us about your <Italic>next website.</Italic></>}>
-        Call, email, or prepare a message draft below. The form opens your email app; it does not
-        submit directly to our server. If we miss your call, leave a message and we’ll follow up
-        when available.
+        Email or prepare a message draft below. The form opens your email app; it does not
+        submit directly to our server. We’ll follow up when available.
       </SectionHead>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-4">
           {[
-            { icon: <Phone size={18} />, t: SITE.phone, d: "Call or text. If we miss you, leave a message.", href: SITE.phoneHref },
             { icon: <Mail size={18} />, t: SITE.email, d: "Email Forge Mode Development.", href: `mailto:${SITE.email}` },
             { icon: <MapPin size={18} />, t: SITE.city, d: "Based in Louisiana; project scope and location are confirmed individually.", href: undefined },
             { icon: <Clock size={18} />, t: "Response timing varies", d: "Leave your contact details and we’ll follow up when available.", href: undefined },
@@ -120,8 +118,8 @@ export default function Contact() {
                 <button type="button" onClick={copyIt} className="btn-ghost !px-4 !py-2 !text-xs">
                   <Copy size={13} /> {copied ? "Copied" : "Copy message"}
                 </button>
-                <a href={SITE.phoneHref} className="btn-ghost !px-4 !py-2 !text-xs">
-                  <Phone size={13} /> {SITE.phone}
+                <a href={SITE.contactHref} className="btn-ghost !px-4 !py-2 !text-xs">
+                  <Mail size={13} /> {SITE.email}
                 </a>
               </div>
             </div>

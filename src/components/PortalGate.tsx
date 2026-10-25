@@ -201,7 +201,7 @@ export default function PortalGate({
           </button>
         </div>
         <p className="mt-6 font-mono text-[10px] uppercase tracking-widest text-muted">
-          Questions? Call or text {SITE.phone}; leave a message if we miss you.
+          Questions? Email {SITE.email}; we’ll follow up when available.
         </p>
       </div>
     );

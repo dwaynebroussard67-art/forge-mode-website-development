@@ -22,7 +22,7 @@
 - **Exportable files:** Customers receive site files and choose where to host them. The optional build manifest uses non-cryptographic checksums; it is not a security signature.
 - **The Feature Closet:** Eight Ready features are currently orderable. Beta and Roadmap entries are previews, not paid deliverables.
 - **Forge Sentinel:** Free manual audit and local repair preview. Scheduled monitoring, alerts, paid plans, and automatic deployment are not live.
-- **Direct contact:** Call or text (337) 523-0423. If no one answers, leave a message; response timing varies.
+- **Direct contact:** Email ForgeModeIncorporated@gmail.com. Response timing varies.
 
 ---
 
@@ -89,7 +89,7 @@
   >
   > Forge Sentinel is a free manual audit and local repair preview—not scheduled monitoring or automatic deployment.
   >
-  > Forge Mode Development is based in Abbeville, Louisiana. Call or text (337) 523-0423; if we miss you, leave a message.
+  > Forge Mode Development is based in Abbeville, Louisiana. Email ForgeModeIncorporated@gmail.com; we will follow up when available.
 * **Headline:** “If the price is right, we start tonight.” *(slogan only; not a delivery-time guarantee)*
 * **Call to Action:** Explore current pricing
 
@@ -108,7 +108,7 @@
 | **0:18 - 0:28** | Forge Mode Builder creates a clearly labeled sample preview from a fictional business brief. | Light clicks; avoid implying a guaranteed completion time. | *"Forge Mode Development gives local businesses a site preview, project-specific scope, and exportable files."* |
 | **0:28 - 0:40** | Dynamic camera sweep around a clearly labeled demo page. The owner previews a manual Sentinel audit and a repair copy. | Upbeat, steady, stubborn bassline. | *"A website built for your business, with files you own. Try our free manual Sentinel audit and review a repair preview."* |
 | **0:40 - 0:52** | Illustrative montage of local-business template concepts. Clearly label demo pages; do not imply customers, endorsements, or leads without evidence. | Music swells to a warm, confident finish. | *"Whether you run a shop, trade, or service business, start with a clear brief and a site built around the details you approve."* |
-| **0:52 - 1:00** | Matte black card with burning molten steel logo: **FORGE MODE DEVELOPMENT**. Subtext: *If the price is right, we start tonight. (337) 523-0423 — Abbeville, LA.* | Final heavy anvil strike. Lingering guitar slide note. | *"Forge Mode Development. If the price is right... we start tonight."* |
+| **0:52 - 1:00** | Matte black card with burning molten steel logo: **FORGE MODE DEVELOPMENT**. Subtext: *If the price is right, we start tonight. ForgeModeIncorporated@gmail.com — Abbeville, LA.* | Final heavy anvil strike. Lingering guitar slide note. | *"Forge Mode Development. If the price is right... we start tonight."* |
 
 ---
 
@@ -207,7 +207,7 @@
 
 * **Slide 10 (The Action):**
   * *Headline:* “If the price is right, we start tonight.” *(slogan, not a delivery guarantee)*
-  * *Button:* Explore the Builder or call/text (337) 523-0423. Abbeville, Louisiana.
+  * *Button:* Explore the Builder or email ForgeModeIncorporated@gmail.com. Abbeville, Louisiana.
 
 ---
 

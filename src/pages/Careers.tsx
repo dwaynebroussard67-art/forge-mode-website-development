@@ -10,9 +10,9 @@
  * an honest "we will confirm the job terms with you". Nothing else — no
  * visas, no benefits, no territory, no base pay.
  */
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Globe2, Loader2, Phone } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, CheckCircle2, Globe2, Loader2, Mail } from "lucide-react";
 import { SITE } from "../config/site";
 import { apiUrl } from "../lib/store";
 import {
@@ -54,6 +54,8 @@ function readStoredLanguage(): string {
 
 export default function Careers() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const feedback = useRef<HTMLParagraphElement>(null);
   /* The URL is authoritative (shareable links like /careers?lang=pt-BR), then
    * the visitor's last choice, then their browser language. Derived instead of
    * copied into state so a language change in the address bar is honored. */
@@ -68,6 +70,12 @@ export default function Careers() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (error) {
+      feedback.current?.focus();
+      feedback.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [error]);
   const [market, setMarket] = useState("");
   /* Contact language follows the page language until the applicant overrides
    * it, so a Brazilian applicant is never contacted in English by accident. */
@@ -148,12 +156,14 @@ export default function Careers() {
       workAuthorization: true,
       source: "forge-mode-careers",
     };
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(apiUrl("/api/applications"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000),
+        signal: controller.signal,
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok || !data?.code) {
@@ -166,15 +176,19 @@ export default function Careers() {
           "work-authorization-required": t.errWorkAuth,
           "rate-limited": t.errRate,
         };
-        setError(messages[data?.error] || t.errGeneric);
+        setError(messages[data?.error] || (!data || response.status >= 500 || response.status === 404 ? t.errUnavailable : t.errGeneric));
         return;
       }
       setResult({ code: String(data.code), name: payload.name });
       formElement.reset();
       setMarket("");
+      // Only a server-issued receipt may open intake. Storage is optional.
+      try { localStorage.setItem("fm_intake_code", String(data.code)); } catch {}
+      navigate(`/intake?code=${encodeURIComponent(String(data.code))}`);
     } catch {
       setError(t.errUnavailable);
     } finally {
+      window.clearTimeout(timeout);
       setBusy(false);
     }
   }
@@ -184,11 +198,11 @@ export default function Careers() {
       <div className="mx-auto max-w-5xl px-5 md:px-8">
         {/* ── language picker — the front door for every market ── */}
         <div className="flex flex-wrap items-center justify-between gap-3" id="hiring-language-bar">
-          <label className="flex items-center gap-2 text-sm font-semibold">
+          <label className="flex w-full min-w-0 max-w-full items-center gap-2 text-sm font-semibold sm:w-auto">
             <Globe2 size={15} className="text-ember" />
             <span>{t.languageSwitch}</span>
             <select
-              className={`${inputClass} !w-auto !py-1.5`}
+              className={`${inputClass} min-w-0 max-w-full flex-1 !w-auto !py-1.5`}
               value={langCode}
               onChange={(event) => chooseLanguage(event.target.value)}
               aria-label={t.languageSwitch}
@@ -277,8 +291,8 @@ export default function Careers() {
               {t.termsWorkAuth}
             </p>
             <p className="mt-5 text-sm text-muted">{t.callPrompt}</p>
-            <a href={SITE.phoneHref} className="mt-3 inline-flex items-center gap-2 font-mono text-sm text-ember hover:underline">
-              <Phone size={15} /> {SITE.phone}
+            <a href={SITE.contactHref} className="mt-3 inline-flex items-center gap-2 font-mono text-sm text-ember hover:underline">
+              <Mail size={15} /> {SITE.email}
             </a>
             <p className="mt-2 text-sm text-muted">{t.contactLabel}: Dwayne Broussard · {SITE.email}</p>
           </section>
@@ -306,7 +320,10 @@ export default function Careers() {
               <p className="mt-3 max-w-3xl rounded-xl border border-white/10 bg-white/5 p-4 text-xs leading-relaxed text-white/65" id="hiring-privacy-note">
                 {t.privacyNote}
               </p>
-              <form aria-label={t.formAria} onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
+              <form aria-label={t.formAria} onSubmit={submit} onInvalidCapture={(event) => {
+                const field = event.target as HTMLInputElement;
+                setError(field.validationMessage);
+              }} className="mt-6 grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-semibold">{t.fName}<input className={`${inputClass} mt-1`} name="name" autoComplete="name" required maxLength={120} /></label>
                 <label className="text-sm font-semibold">{t.fEmail}<input className={`${inputClass} mt-1`} name="email" type="email" autoComplete="email" required maxLength={200} /></label>
                 <label className="text-sm font-semibold">{t.fPhone}<input className={`${inputClass} mt-1`} name="phone" type="tel" autoComplete="tel" maxLength={40} /></label>
@@ -356,7 +373,7 @@ export default function Careers() {
                   <input type="checkbox" name="workAuthorization" className="mt-1 h-4 w-4 shrink-0 accent-ember" required id="hiring-work-auth" />
                   {t.fWorkAuth}
                 </label>
-                {error && <p className="sm:col-span-2 rounded-lg border border-red-300/40 bg-red-950/40 p-3 text-sm text-red-100" role="alert">{error}</p>}
+                {error && <p className="sm:col-span-2 rounded-lg border border-red-300/40 bg-red-950/40 p-3 text-sm text-red-100" role="alert" ref={feedback} tabIndex={-1}>{error} <a className="underline" href={SITE.contactHref}>{SITE.email}</a></p>}
                 <button disabled={busy} className="btn-ember sm:col-span-2 sm:justify-center disabled:opacity-60" type="submit">
                   {busy ? <><Loader2 size={15} className="animate-spin" /> {t.submitting}</> : <>{t.submit} <ArrowRight size={15} /></>}
                 </button>

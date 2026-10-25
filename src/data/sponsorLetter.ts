@@ -172,7 +172,7 @@ export function letterText(): string {
     "",
     `${FOUNDER}`,
     `Founder, ${CAMPAIGN.host}`,
-    `${SITE.email} · ${SITE.phone}`,
+    SITE.email,
     "",
     `${CAMPAIGN.title} — an initiative by ${CAMPAIGN.organizer}. ${IS_PREVIEW_TEXT()}`,
   ].join("\n\n");

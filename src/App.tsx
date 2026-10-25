@@ -285,7 +285,7 @@ class AppErrorBoundary extends Component<
               </Link>
             </div>
             <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-muted">
-              If this keeps happening, let us know at {SITE_LABEL.phone}.
+              If this keeps happening, let us know at {SITE_LABEL.email}.
             </p>
           </div>
         </div>
@@ -295,10 +295,10 @@ class AppErrorBoundary extends Component<
   }
 }
 
-/* The phone label is small; re-importing the whole config module from
+/* The contact label is small; re-importing the whole config module from
  * the boundary would be fine but duplicating here keeps the boundary
  * leaf-level and import-free in case the config itself ever throws. */
-const SITE_LABEL = { phone: "(337) 523-0423" };
+const SITE_LABEL = { email: "ForgeModeIncorporated@gmail.com" };
 
 /* ── Scroll to top on route change ────────────────────────────────── */
 function ScrollTop() {

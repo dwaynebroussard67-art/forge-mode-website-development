@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, Download, KeyRound, Lock, ShieldCheck, Loader2, ExternalLink, FileText, Sparkles, Users, Phone, Mail, Clock, AlertCircle, BadgeCheck } from "lucide-react";
+import { ArrowRight, Check, Download, KeyRound, Lock, ShieldCheck, Loader2, ExternalLink, FileText, Sparkles, Users, Mail, Clock, AlertCircle, BadgeCheck } from "lucide-react";
 import { SITE } from "../config/site";
 import { fetchTrainingManifest, recordTrainingAccess, verifyApplication } from "../lib/store";
 import { saveBlob } from "../lib/exporter";
@@ -10,7 +10,7 @@ type VerifyState =
   | { status: "verifying" }
   | { status: "invalid"; code: string }
   | { status: "unavailable"; code: string }
-  | { status: "valid"; code: string; name: string; createdAt: string; offline?: boolean };
+  | { status: "valid"; code: string; name: string; createdAt: string; hiringStatus: string; offline?: boolean };
 
 function normalizeCode(v: string) {
   return String(v || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -57,7 +57,7 @@ export default function SalesIntake() {
     const res = await verifyApplication(code);
     if ((res as any).valid) {
       const r = res as Extract<typeof res, { valid: true }>;
-      setState({ status: "valid", code: r.code, name: r.application.name, createdAt: r.application.createdAt, offline: !!(r as any).offline });
+      setState({ status: "valid", code: r.code, name: r.application.name, createdAt: r.application.createdAt, hiringStatus: r.application.status, offline: !!(r as any).offline });
       // fetch manifest and record access
       try {
         const m = await fetchTrainingManifest(r.code);
@@ -110,7 +110,7 @@ export default function SalesIntake() {
       // Build a ZIP client-side with JSZip so the download works even offline
       const JSZip = (await import("jszip")).default;
       const zip = new JSZip();
-      zip.file("README.txt", `FORGE MODE — SALES TRAINING BUNDLE\nStamp: ${state.code}\nName: ${state.name}\n\nThis bundle was unlocked by your application stamp. Keep your code private.\n\nCONTENTS:\n- Forge-Mode-Sales-Training-Guide.pdf      (full 6-module guide)\n- Sales-Scripts-Cheatsheet.pdf              (two-page call reference)\n- Daily-Checklist.pdf                       (print & check daily)\n\nIf PDFs fail to download individually, this ZIP is the canonical copy.\nOpen the guide first, then tape the cheatsheet to your wall.\n\nScope, price, and timing are confirmed individually; the slogan is not a delivery guarantee.\n— Forge Mode Development, Abbeville, LA | ${SITE.phone}\n`);
+      zip.file("README.txt", `FORGE MODE — SALES TRAINING BUNDLE\nStamp: ${state.code}\nName: ${state.name}\n\nThis bundle was unlocked by your application stamp. Keep your code private.\n\nCONTENTS:\n- Forge-Mode-Sales-Training-Guide.pdf      (full 6-module guide)\n- Sales-Scripts-Cheatsheet.pdf              (two-page call reference)\n- Daily-Checklist.pdf                       (print & check daily)\n\nIf PDFs fail to download individually, this ZIP is the canonical copy.\nOpen the guide first, then tape the cheatsheet to your wall.\n\nScope, price, and timing are confirmed individually; the slogan is not a delivery guarantee.\n— Forge Mode Development, Abbeville, LA | ${SITE.email}\n`);
       // Fetch the three PDFs as blobs and add them if fetch succeeds
       const urls = [
         "/training/Forge-Mode-Sales-Training-Guide.pdf",
@@ -234,7 +234,7 @@ export default function SalesIntake() {
                   <p className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
                     <span>
-                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait a moment and try again. Need help? Text {SITE.phone}.
+                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait a moment and try again. Need help? Email {SITE.email}.
                     </span>
                   </p>
                 )}
@@ -242,7 +242,7 @@ export default function SalesIntake() {
                   <p role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
                     <span>
-                      <strong>We couldn’t verify your stamp just now.</strong> It hasn’t been rejected. The application server is unavailable or busy; try again in a moment, or call/text {SITE.phone} for help.
+                      <strong>We couldn’t verify your stamp just now.</strong> It hasn’t been rejected. The application server is unavailable or busy; try again in a moment, or email {SITE.email} for help.
                     </span>
                   </p>
                 )}
@@ -278,7 +278,7 @@ export default function SalesIntake() {
               <div className="mt-6 flex flex-wrap gap-2 text-xs">
                 <Link to="/playbook" className="btn-ghost !py-2 !text-xs"><FileText size={12} /> Read the live Playbook</Link>
                 <Link to="/sentinel" className="btn-ghost !py-2 !text-xs"><ShieldCheck size={12} /> See Sentinel</Link>
-                <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs"><Phone size={12} /> {SITE.phone}</a>
+                <a href={SITE.contactHref} className="btn-ghost !py-2 !text-xs"><Mail size={12} /> {SITE.email}</a>
               </div>
             </div>
 
@@ -292,18 +292,18 @@ export default function SalesIntake() {
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/15 text-xs font-bold text-white">3</span><span><strong className="text-white">“Who you’re partnering with”</strong> — belief, heart & soul, where we started. The human behind the shop.</span></li>
                   <li className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ember text-xs font-bold text-white">4</span><span><strong className="text-white">This intake</strong> — button appends <code className="font-mono text-white/90">?code=FM-APP-...</code> and lands here. Key verified → training.</span></li>
                 </ol>
-                <a href="https://forge-mode-jobs-dfvz.vercel.app/" target="_blank" rel="noreferrer" className="btn-ember mt-6 w-full justify-center">
-                  Open the jobs application <ExternalLink size={14} />
-                </a>
-                <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-white/60">Jobs site is static — API mint lives on this site</p>
+                <Link to="/careers" className="btn-ember mt-6 w-full justify-center">
+                  Open the jobs application <ArrowRight size={14} />
+                </Link>
+                <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-white/60">Applications need the configured Forge Mode API</p>
               </div>
 
               <div className="fm-card p-5">
                 <p className="font-display text-sm font-bold flex items-center gap-2"><Users size={14} className="text-ember" /> Need another key?</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">Each application gets exactly one stamp. If you lost yours, re-apply with the same email — within 10 minutes we’ll return the same code instead of minting a duplicate. After that, a new stamp is cut and the old one remains valid.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Each application gets exactly one stamp. If you lost yours, re-apply with the same email — a new private code is issued. We never reveal an earlier code just from an email address. You can also email us for help.</p>
                 <div className="mt-3 flex gap-2">
                   <a href={`mailto:${SITE.email}?subject=Lost%20intake%20key`} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Mail size={12} /> Email us</a>
-                  <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Phone size={12} /> Call {SITE.phone}</a>
+                  <a href={SITE.contactHref} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Mail size={12} /> Email {SITE.email}</a>
                 </div>
               </div>
             </div>
@@ -311,6 +311,16 @@ export default function SalesIntake() {
         ) : (
           /* ── UNLOCKED — training hub ── */
           <div className="space-y-8">
+            <section className="fm-card p-6" aria-label="Hiring progress">
+              <h2 className="font-display text-xl font-bold">Your hiring progress</h2>
+              <p className="mt-2 text-sm" role="status">{({
+                pending: "Application received — awaiting owner review.",
+                approved: "Application approved — contact Forge Mode for your onboarding next steps.",
+                rejected: "Application reviewed — not selected. Contact Forge Mode with questions.",
+                onboarded: "Onboarding recorded by the owner. Contact Forge Mode for account access.",
+              } as Record<string, string>)[state.hiringStatus] || "Contact Forge Mode for your application status."}</p>
+              <p className="mt-2 text-xs text-muted">Training access is not a job offer or a staff account. Only the owner can approve or onboard an applicant. Reopen this private intake link to check for updates.</p>
+            </section>
             {/* training header + bundle */}
             <div className="fm-card overflow-hidden">
               <div className="border-b border-line bg-paper-2/60 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
@@ -483,9 +493,8 @@ export default function SalesIntake() {
 
             <div className="rounded-2xl border border-dashed border-ember/40 bg-ember/5 px-6 py-5 text-center">
               <p className="font-display text-sm font-bold text-ink">Questions? Need your key re-sent?</p>
-              <p className="mt-1 text-xs text-muted">Call or text {SITE.phone}; if we miss you, leave a message and we will follow up when available. Scope, price, and project timing are confirmed individually. Sentinel offers a free manual audit preview; scheduled monitoring is not live.</p>
+              <p className="mt-1 text-xs text-muted">Email {SITE.email}; we will follow up when available. Scope, price, and project timing are confirmed individually. Sentinel offers a free manual audit preview; scheduled monitoring is not live.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <a href={SITE.phoneHref} className="btn-ghost !py-2 !text-xs"><Phone size={12} /> {SITE.phone}</a>
                 <a href={`mailto:${SITE.email}`} className="btn-ghost !py-2 !text-xs"><Mail size={12} /> {SITE.email}</a>
                 <Link to="/about" className="btn-ghost !py-2 !text-xs">About Forge Mode</Link>
               </div>

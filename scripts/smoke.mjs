@@ -521,6 +521,64 @@ check("preview contains the business name", srcdoc.includes("Smoke Test Barber C
 check("preview ships its own nav router", srcdoc.includes("data-nav"));
 check("preview ships the Forge Mode bridge", srcdoc.includes("data-forge-bridge"));
 
+/* Exercise the customer-facing Quick Start, not just its Builder URL. */
+process.stdout.write("\nquick start real website previews\n");
+for (const count of [1, 2, 5, 10]) {
+  await goto("/");
+  await goto("/quickstart");
+  await click(byText("button", `${count} ${count === 1 ? "page" : "pages"} ·`));
+  await click(byText("button", "Next — add my details"));
+  await type(fieldByLabel("Business name"), "Bayou Preview Works");
+  await type(fieldByLabel("Phone"), "(337) 555-0188");
+  await type(fieldByLabel("City"), "Lafayette");
+  await type(fieldByLabel("One-line slogan"), "Built for our neighbors");
+  await type(fieldByLabel("One sentence"), "Locally owned and operated.");
+  await click(byText("button", "See my site"));
+  const frame = find('iframe[title="Your website preview"]');
+  const html = frame?.getAttribute("srcdoc") || "";
+  check(`Quick Start ${count}-page preview uses the real renderer`, html.includes("<!doctype html>") && html.includes("Bayou Preview Works") && !html.includes("Auto-filled from your details"));
+  const preview = new JSDOM(html, {
+    runScripts: "dangerously", url: "https://preview.test/",
+    beforeParse(w) { w.scrollTo = () => {}; },
+  });
+  const pd = preview.window.document;
+  const sitePages = [...pd.querySelectorAll("[data-page]")];
+  check(`Quick Start ${count}-page plan is correct`, count === 1 ? sitePages.length === 0 && !!pd.querySelector('[href="#sec-services"]') : sitePages.length === count);
+  check(`Quick Start ${count}-page preview has working phone links`, !!pd.querySelector('a[href="tel:3375550188"]'));
+  if (count > 1) {
+    for (const page of sitePages) {
+      const id = page.getAttribute("data-page");
+      pd.querySelector(`a[data-nav="${id}"]`)?.click();
+      check(`Quick Start ${count}-page navigation opens ${id}`, !page.hidden && sitePages.filter(p => !p.hidden).length === 1);
+    }
+  }
+  preview.window.close();
+  await click(byText("button", "Mobile"));
+  check(`Quick Start ${count}-page preview switches to mobile`, byText("button", "Mobile")?.getAttribute("aria-pressed") === "true" && find('iframe[title="Your website preview"]')?.parentElement.className.includes("390px"));
+  if (count === 5) {
+    await click(byText("a", "Edit & checkout"));
+    await settle(2500);
+    const studioHtml = find("iframe")?.getAttribute("srcdoc") || "";
+    check("Quick Start to Builder keeps customer details and page count", studioHtml.includes("Bayou Preview Works") && studioHtml.includes("Built for our neighbors") && all("textarea").some(el => el.value.includes("Locally owned and operated.") && el.value.includes("Serving Lafayette.")) && (studioHtml.match(/data-page="/g) || []).length === 5, JSON.stringify({ name: studioHtml.includes("Bayou Preview Works"), words: studioHtml.includes("Built for our neighbors"), notes: all("textarea").map(el => el.value), pages: (studioHtml.match(/data-page="/g) || []).length, url: window.location.href }));
+  }
+}
+
+process.stdout.write("\nfeature closet integration\n");
+await goto("/");
+await goto("/builder?pages=3&sample=Closet%20Test");
+await settle(2500);
+find('button[title="Open the Feature Closet"]')?.focus();
+await click(find('button[title="Open the Feature Closet"]'));
+check("Feature Closet opens with clear included pricing", text().includes("The Feature Closet") && text().includes("no extra charge") && !text().includes("$49 · essential"));
+const galleryCard = all('article').find(el => el.textContent.includes("Smart Gallery"));
+await click(galleryCard?.querySelector('button'));
+check("Removing gallery updates the real website preview", !(find('iframe')?.getAttribute('srcdoc') || '').includes('data-fm-sec="gallery"'));
+await click(galleryCard?.querySelector('button'));
+check("Adding gallery renders it even outside the page package", (find('iframe')?.getAttribute('srcdoc') || '').includes('data-fm-sec="gallery"'));
+doc().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await settle(100);
+check("Escape closes Feature Closet and restores focus", !find('#closet-title') && doc().activeElement?.getAttribute('title') === 'Open the Feature Closet');
+
 /* Quick Start handoff: the four-tap lane must carry the visitor's name into
  * the generated preview without any typing in the studio. This failed when
  * generate() ran from a stale first-render closure. */

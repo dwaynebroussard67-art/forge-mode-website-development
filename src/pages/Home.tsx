@@ -1,4 +1,4 @@
-import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Phone, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
+import { Activity, ArrowRight, Clock, FileCheck, Handshake, Lock, MousePointerClick, Mail, ShieldCheck, Sparkles, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import IntakeQuiz from "../components/IntakeQuiz";
@@ -116,8 +116,8 @@ export default function Home() {
             <Link to="/templates" className="btn-ghost on-dark border-white/35 text-white hover:border-ember hover:bg-ember hover:text-white">
               Browse all templates
             </Link>
-            <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
-              <Phone size={14} /> {SITE.phone}
+            <a href={SITE.contactHref} title={`Email ${SITE.email}`} className="ml-1 flex items-center gap-2 font-mono text-xs tracking-widest text-white/70 hover:text-ember">
+              <Mail size={14} /> {SITE.email}
             </a>
           </div>
           <button
@@ -357,8 +357,8 @@ export default function Home() {
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-muted">
               We confirm scope and delivery timing project by project. Sentinel's free manual audit
-              is separate from paid site work; ongoing monitoring is not available. Call or text us
-              and leave a message if we miss you.
+              is separate from paid site work; ongoing monitoring is not available. Email us
+              and we’ll follow up when available.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-4">
               <Link to="/quickstart" className="btn-ember">
@@ -367,8 +367,8 @@ export default function Home() {
               <Link to="/sentinel" className="btn-ghost">
                 <ShieldCheck size={16} /> Try Sentinel free scan
               </Link>
-              <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="btn-ghost">
-                <Clock size={16} /> {SITE.phone}
+              <a href={SITE.contactHref} title={`Email ${SITE.email}`} className="btn-ghost">
+                <Clock size={16} /> {SITE.email}
               </a>
             </div>
           </Reveal>

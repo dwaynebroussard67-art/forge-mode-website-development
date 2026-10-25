@@ -1,4 +1,4 @@
-import { Menu, X, Phone } from "lucide-react";
+import { Menu, X, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { SITE } from "../config/site";
@@ -119,8 +119,8 @@ export default function Nav() {
               ))}
             </span>
           )}
-          <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
-            <Phone size={14} /> {SITE.phone}
+          <a href={SITE.contactHref} title={`Email ${SITE.email}`} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
+            <Mail size={14} /> Email us
           </a>
           <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/80 hover:text-ember" : "text-muted hover:text-ember")}>
             Staff
@@ -170,8 +170,8 @@ export default function Nav() {
           <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest text-muted-dark hover:text-ember">
             Staff sign in
           </Link>
-          <a href={SITE.phoneHref} title={`Call or text ${SITE.phone}`} className="block font-mono text-xs text-muted-dark">
-            {SITE.phone} — call anytime
+          <a href={SITE.contactHref} title={`Email ${SITE.email}`} className="block break-all font-mono text-xs text-muted-dark">
+            {SITE.email} — email us
           </a>
         </div>
       )}

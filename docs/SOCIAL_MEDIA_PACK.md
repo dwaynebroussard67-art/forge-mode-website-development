@@ -17,7 +17,7 @@ This replaces the earlier draft in this file. Do not reuse old claims about 24-h
 
 ### One-time website builds
 
-> Need a website for your local business? Forge Mode Development offers template-based one-time builds from $149 for one or two pages. Review the draft, confirm every business fact and image permission, and agree on scope, add-ons, and timing before work begins. Hosting and domains are separate. Call or text (337) 523-0423 or visit https://forgemodedevelopment.com/.
+> Need a website for your local business? Forge Mode Development offers template-based one-time builds from $149 for one or two pages. Review the draft, confirm every business fact and image permission, and agree on scope, add-ons, and timing before work begins. Hosting and domains are separate. Email ForgeModeIncorporated@gmail.com or visit https://forgemodedevelopment.com/.
 
 ### A draft you can review
 

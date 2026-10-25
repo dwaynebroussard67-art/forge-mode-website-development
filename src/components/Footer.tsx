@@ -1,4 +1,4 @@
-import { ArrowUpRight, Mail, Phone } from "lucide-react";
+import { ArrowUpRight, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { SITE } from "../config/site";
 
@@ -43,14 +43,11 @@ export default function Footer() {
 
           <div className="space-y-4 text-sm">
             <p className="mlabel on-dark mb-4">Talk to a human</p>
-            <a href={SITE.phoneHref} className="flex items-center gap-2 text-white/85 hover:text-ember">
-              <Phone size={15} /> {SITE.phone}
-            </a>
             <a href={`mailto:${SITE.email}`} className="flex items-center gap-2 break-all text-white/85 hover:text-ember">
               <Mail size={15} /> {SITE.email}
             </a>
             <p className="pt-2 text-xs leading-relaxed text-white/80">
-              Call or text us; if we miss you, leave a message and we will follow up when available. Project timing is confirmed individually.
+              Email us; we will follow up when available. Project timing is confirmed individually.
             </p>
           </div>
         </div>
