@@ -12,6 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dataDir = path.join(root, "server/data");
 const names = [
   "orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json",
+  "sentinel_sites.json", "sentinel_scans.json", "sentinel_alerts.json", "sentinel_repairs.json", "sentinel_events.json",
   "codes.json", "targets.json", "sales.json", "additions.json", "staff.json",
   "training_modules.json", "training_progress.json", "gifts.json", "pipeline_runs.json",
 ];

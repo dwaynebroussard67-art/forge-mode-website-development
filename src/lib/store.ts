@@ -76,6 +76,12 @@ export interface HealthStatus {
   /** true when the API can email the owner about a new application */
   notify?: boolean;
   sentinel?: boolean;
+  /** true when the monitoring engine is enabled on the API */
+  sentinelMonitoring?: boolean;
+  /** true when the recurring scan scheduler is running */
+  sentinelScheduler?: boolean;
+  /** true when Stripe subscription checkout for Sentinel is configured */
+  sentinelBilling?: boolean;
 }
 
 export async function health(): Promise<HealthStatus | null> {

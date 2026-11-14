@@ -429,7 +429,7 @@ export default function SalesIntake() {
                 <div className="mt-4 space-y-3">
                   {[
                     { n: "01", t: "Who you're partnering with", d: "Belief, heart & soul, why we concentrate on what's good — the partnering walkthrough on the jobs site is the video version of this." },
-                    { n: "02", t: "Business model in one page", d: "Template pricing runs $149–$749 by page count. Custom builds start at $500 after owner approval. New sales earn 25% base commission; the former tiered-plan bonus is inactive. Membership checkout and paid Sentinel plans are not available." },
+                    { n: "02", t: "Business model in one page", d: "Template pricing runs $149–$749 by page count. Custom builds start at $500 after owner approval. New sales earn 25% base commission; the former tiered-plan bonus is inactive. Membership checkout is paused; Sentinel monitoring plans run $29–$199/mo on a 14-day trial." },
                     { n: "03", t: "Morning: Research", d: "The 3 boxes — privately owned, 5+ years, weak web presence. Where to hunt, how to log FM-XXXX codes." },
                     { n: "04", t: "Midday: Build", d: "Build Studio: pick template, fill brief in their words, Forge, download to show on the call. Quality bar: would you sign it?" },
                     { n: "05", t: "Afternoon: Call & Close", d: "30-second opener, silence, price ladder, 6 objections, Won vs Lost logging." },
@@ -493,7 +493,7 @@ export default function SalesIntake() {
 
             <div className="rounded-2xl border border-dashed border-ember/40 bg-ember/5 px-6 py-5 text-center">
               <p className="font-display text-sm font-bold text-ink">Questions? Need your key re-sent?</p>
-              <p className="mt-1 text-xs text-muted">Email {SITE.email}; we will follow up when available. Scope, price, and project timing are confirmed individually. Sentinel offers a free manual audit preview; scheduled monitoring is not live.</p>
+              <p className="mt-1 text-xs text-muted">Email {SITE.email}; we will follow up when available. Scope, price, and project timing are confirmed individually. Sentinel monitoring is live on a 14-day trial, and the manual audit is always free.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <a href={`mailto:${SITE.email}`} className="btn-ghost !py-2 !text-xs"><Mail size={12} /> {SITE.email}</a>
                 <Link to="/about" className="btn-ghost !py-2 !text-xs">About Forge Mode</Link>

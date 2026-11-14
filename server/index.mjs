@@ -38,7 +38,9 @@ import {
 } from "./pipeline.mjs";
 import {
   configureNotifier, notifierConfigured, notifierStatus, notifyApplication, sendTestNotification, notifyAssistantLead,
+  notifySentinelAlert,
 } from "./notify.mjs";
+import { createSentinel, SENTINEL_DATA_FILES, SENTINEL_TIERS } from "./sentinelMonitor.mjs";
 import { loadEnvFile } from "./envfile.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -55,7 +57,7 @@ if (process.env.NODE_ENV === "production" && (configuredSecret.length < 32 || co
   process.exit(1);
 }
 const SECRET = configuredSecret || DEFAULT_SECRET;
-for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json"])
+for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json", ...SENTINEL_DATA_FILES])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
 {
   const storedApplications = readJson("applications.json", []);
@@ -103,6 +105,11 @@ const PRICING = (() => {
     featurePrices: {
       "social-share": 0, "seo-basics": 0, "lead-form": 0, "mobile": 0,
       map: 0, testimonials: 0, gallery: 0, faq: 0,
+    },
+    sentinelTiers: {
+      watch: { price: 29, sites: 1 },
+      autoheal: { price: 79, sites: 1 },
+      agency: { price: 199, sites: 20 },
     },
   };
   try {
@@ -444,7 +451,7 @@ void (async () => {
 
 const CORS_BASE_HEADERS = {
   "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
-  "access-control-allow-headers": "content-type,authorization",
+  "access-control-allow-headers": "content-type,authorization,x-sentinel-key",
   "access-control-max-age": "86400",
 };
 function normalizeCorsOrigin(value) {
@@ -716,6 +723,98 @@ async function fetchPublicHtml(input) {
     catch (err) { if (err?.statusCode) throw err; throw requestError(400, "invalid-redirect"); }
   }
   throw requestError(400, "too-many-redirects");
+}
+
+/* ── outbound requests for Sentinel monitoring ──────────────────────
+ * Scans and verification reuse fetchPublicHtml (redirect-aware, DNS-pinned,
+ * private/reserved ranges rejected). Deploy hooks and alert webhooks need
+ * POST, so the same pinned-lookup approach is repeated here for JSON.
+ *
+ * FM_SENTINEL_ALLOW_ORIGINS is an operator-only escape hatch for monitoring a
+ * self-hosted site (or exercising the service in tests). It is read from the
+ * environment at boot and can never be extended by a request body, so it does
+ * not reopen the SSRF hole the public scan endpoint closes. */
+const SENTINEL_ALLOW_ORIGINS = new Set(
+  String(process.env.FM_SENTINEL_ALLOW_ORIGINS || "")
+    .split(",").map((entry) => entry.trim()).filter(Boolean)
+    .map((entry) => { try { return new URL(entry).origin; } catch { return ""; } })
+    .filter(Boolean)
+);
+const sentinelOriginAllowed = (value) => {
+  try { return SENTINEL_ALLOW_ORIGINS.has(new URL(value).origin); } catch { return false; }
+};
+
+async function fetchSentinelText(input) {
+  if (sentinelOriginAllowed(input)) {
+    const response = await fetch(input, {
+      redirect: "follow",
+      headers: { accept: "text/html,application/xhtml+xml,text/plain;q=0.8" },
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) throw requestError(502, "remote-site-unavailable");
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > MAX_REMOTE_HTML_BYTES) throw requestError(413, "remote-content-too-large");
+    return text;
+  }
+  return fetchPublicHtml(input);
+}
+
+function remoteJsonUrl(input) {
+  const url = new URL(input);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw requestError(400, "invalid-webhook-url");
+  return url;
+}
+
+async function postSentinelJson(input, body, headers = {}) {
+  const url = remoteJsonUrl(input);
+  if (sentinelOriginAllowed(url.href)) {
+    const response = await fetch(url.href, {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "ForgeMode-Sentinel/1.0", ...headers },
+      body,
+      signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+    });
+    const text = await response.text().catch(() => "");
+    return { ok: response.ok, status: response.status, error: response.ok ? null : `http-${response.status}`, body: text.slice(0, 2000) };
+  }
+  const deadline = Date.now() + REMOTE_FETCH_TIMEOUT_MS;
+  /* POSTs do not follow redirects: a deploy hook is the endpoint the customer
+   * configured, and following a 307 would let a compromised host aim our
+   * payload somewhere else. */
+  const current = url;
+  {
+    const pinned = await lookupPublicHost(current.hostname, deadline);
+    const result = await new Promise((resolve, reject) => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return reject(requestError(504, "fetch-timeout"));
+      const transport = current.protocol === "https:" ? https : http;
+      const payload = Buffer.from(body, "utf8");
+      const req = transport.request({
+        protocol: current.protocol,
+        hostname: pinned.host,
+        port: current.port || (current.protocol === "https:" ? 443 : 80),
+        path: `${current.pathname || "/"}${current.search}`,
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(payload.length),
+          "user-agent": "ForgeMode-Sentinel/1.0",
+          ...headers,
+        },
+        lookup: (_hostname, _options, callback) => callback(null, pinned.address, pinned.family),
+        ...(current.protocol === "https:" && isIP(pinned.host) === 0 ? { servername: pinned.host } : {}),
+      }, (response) => {
+        const status = Number(response.statusCode || 0);
+        response.resume();
+        resolve({ ok: status >= 200 && status < 300, status, error: status >= 200 && status < 300 ? null : `http-${status}` });
+      });
+      const timer = setTimeout(() => req.destroy(requestError(504, "fetch-timeout")), remaining);
+      req.on("error", (error) => { clearTimeout(timer); reject(error?.statusCode ? error : requestError(502, "webhook-unreachable")); });
+      req.on("close", () => clearTimeout(timer));
+      req.end(payload);
+    });
+    return result;
+  }
 }
 
 const issueToken = (user, name) => {
@@ -1107,6 +1206,10 @@ function healSite(html, report, opts = {}) {
       return `href=${qq}https://${rest}${qq}`;
     });
     if (out !== before2) fixes.push({ checkId: "security", what: "Upgraded http to https" });
+    const before3 = out;
+    out = out.replace(/<script([^>]*?)src=(["'])http:\/\/([^"']+)\2/gi, (_m, pre, q, rest) => `<script${pre}src=${q}https://${rest}${q}`);
+    out = out.replace(/<form([^>]*?)action=(["'])http:\/\/([^"']+)\2/gi, (_m, pre, q, rest) => `<form${pre}action=${q}https://${rest}${q}`);
+    if (out !== before3) fixes.push({ checkId: "security", what: "Upgraded insecure script/form targets" });
   }
   const linkCheck = findCheck("links");
   if (linkCheck && linkCheck.status !== "pass") {
@@ -1466,8 +1569,25 @@ function serveStatic(req, res, urlPath) {
   res.end(fs.readFileSync(realFile));
 }
 
-/* Sentinel currently runs only on explicit manual scan/heal requests. Do not
- * synthesize scans from order forms: those are not customer-site snapshots. */
+/* ── Sentinel monitoring service ──────────────────────────────────────
+ * The engine lives in server/sentinelMonitor.mjs. It gets the one audit
+ * implementation, the one healer, a guarded fetcher and the mailer, so a
+ * scheduled scan behaves exactly like a manual scan.
+ *
+ * Do not synthesize scans from order forms: those are not customer-site
+ * snapshots. Only registered, token-verified URLs are scanned on a schedule. */
+const sentinel = createSentinel({
+  env: process.env,
+  pricing: PRICING,
+  readJson,
+  writeJson,
+  fetchHtml: fetchSentinelText,
+  fetchText: fetchSentinelText,
+  postJson: postSentinelJson,
+  runAudit,
+  healSite,
+  notify: { sentinelAlert: notifySentinelAlert },
+});
 
 /* ── router ───────────────────────────────────────────────────────── */
 const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_000, headersTimeout: 10_000, keepAliveTimeout: 5_000 }, async (req, res) => {
@@ -1508,6 +1628,9 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         webhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
         notify: notifierConfigured(),
         sentinel: true,
+        sentinelMonitoring: sentinel.enabled,
+        sentinelScheduler: sentinel.status().scheduler,
+        sentinelBilling: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
         pricing: PRICING,
       });
     }
@@ -1935,7 +2058,194 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       return send(res, 200, out);
     }
 
-    /* ── Sentinel endpoints ─────────────────────────────────────── */
+    /* ── Sentinel monitoring ───────────────────────────────────────
+     * A customer's manage key (minted once at registration) authenticates
+     * every site-scoped route. Staff tokens are not accepted here and the
+     * key is never echoed back by a read route. */
+    if (p === "/api/sentinel/status" && req.method === "GET") {
+      return send(res, 200, sentinel.publicStats());
+    }
+
+    if (p === "/api/sentinel/register" && req.method === "POST") {
+      if (enforceRateLimit(req, res, "sentinel-register", 5, 60 * 60 * 1000)) return;
+      const payload = await body(req);
+      try {
+        return send(res, 201, sentinel.registerSite(payload));
+      } catch (error) {
+        return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+      }
+    }
+
+    /* Read-only API for Agency plans. One credential per monitor, so an
+     * agency integration can poll status without sharing a staff login. */
+    if (p.startsWith("/api/sentinel/v1/sites/") && req.method === "GET") {
+      const site = sentinel.authenticate(String(req.headers["x-sentinel-key"] || ""));
+      if (!site) return send(res, 401, { error: "invalid-sentinel-key" });
+      const requested = p.slice("/api/sentinel/v1/sites/".length).replace(/\/+$/, "");
+      if (requested !== site.id) return send(res, 403, { error: "key-does-not-match-site" });
+      const caps = sentinel.capabilities(sentinel.findSite(site.id));
+      if (!caps.active || !caps.apiAccess) return send(res, 402, { error: "api-access-plan-required" });
+      const scans = sentinel.scansFor(site.id, 5);
+      return send(res, 200, {
+        ok: true,
+        site: sentinel.siteView(sentinel.findSite(site.id)),
+        latestScan: scans[0] || null,
+        scans,
+      });
+    }
+
+    if (p.startsWith("/api/sentinel/site") || p === "/api/sentinel/verify" || p === "/api/sentinel/checkout") {
+      const key = String(req.headers["x-sentinel-key"] || "");
+      const site = sentinel.authenticate(key);
+      if (!site) return send(res, 401, { error: "invalid-sentinel-key" });
+
+      if (p === "/api/sentinel/verify" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "sentinel-verify", 20, 60 * 60 * 1000)) return;
+        try {
+          return send(res, 200, await sentinel.verifySite(site));
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+
+      if (p === "/api/sentinel/site" && req.method === "GET") {
+        const state = sentinel.siteView(sentinel.findSite(site.id));
+        return send(res, 200, {
+          ok: true,
+          site: state,
+          signing: sentinel.signingSecrets(site),
+          scans: sentinel.scansFor(site.id, 10),
+          alerts: sentinel.alertsFor(site.id, 5),
+        });
+      }
+
+      if (p === "/api/sentinel/site" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "sentinel-update", 20, 60 * 60 * 1000)) return;
+        const payload = await body(req);
+        try {
+          const updated = sentinel.findSite(site.id);
+          sentinel.updateSite(updated, payload);
+          return send(res, 200, { ok: true, site: sentinel.siteView(updated), signing: sentinel.signingSecrets(updated) });
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+
+      if (p === "/api/sentinel/site" && req.method === "DELETE") {
+        return send(res, 200, sentinel.deleteSite(site));
+      }
+
+      if (p === "/api/sentinel/site/scan" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "sentinel-scan-now", 30, 60 * 60 * 1000)) return;
+        if (site.status !== "active") return send(res, 409, { error: "monitor-inactive" });
+        try {
+          const result = await sentinel.scanSite(sentinel.findSite(site.id), { reason: "manual" });
+          return send(res, 200, {
+            ok: true,
+            site: sentinel.siteView(sentinel.findSite(site.id)),
+            scan: result.scan,
+          });
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+
+      if (p === "/api/sentinel/site/scans" && req.method === "GET") {
+        const limit = Number(url.searchParams.get("limit") || 30);
+        return send(res, 200, { ok: true, scans: sentinel.scansFor(site.id, limit) });
+      }
+
+      if (p === "/api/sentinel/site/alerts" && req.method === "GET") {
+        const limit = Number(url.searchParams.get("limit") || 30);
+        return send(res, 200, { ok: true, alerts: sentinel.alertsFor(site.id, limit) });
+      }
+
+      if (p === "/api/sentinel/site/repairs" && req.method === "GET") {
+        return send(res, 200, { ok: true, repairs: sentinel.repairsFor(site.id) });
+      }
+
+      if (p.startsWith("/api/sentinel/site/repairs/") && req.method === "GET") {
+        const repair = sentinel.findRepair(site.id, decodeURIComponent(p.slice("/api/sentinel/site/repairs/".length)));
+        if (!repair || !repair.html) return send(res, 404, { error: "repair-preview-not-found" });
+        res.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "content-security-policy": "sandbox",
+          "x-robots-tag": "noindex, nofollow, noarchive",
+        });
+        return res.end(repair.html);
+      }
+
+      if (p === "/api/sentinel/site/repair" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "sentinel-repair", 10, 60 * 60 * 1000)) return;
+        try {
+          return send(res, 200, { ok: true, repair: await sentinel.proposeRepair(sentinel.findSite(site.id)) });
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+
+      if (p === "/api/sentinel/site/deploy" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "sentinel-deploy", 10, 60 * 60 * 1000)) return;
+        const payload = await body(req);
+        try {
+          const result = await sentinel.deployRepair(sentinel.findSite(site.id), str(payload.repairId, 40), { approved: payload.approved === true });
+          return send(res, 200, result);
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+
+      if (p === "/api/sentinel/site/report" && req.method === "GET") {
+        const html = sentinel.reportHtml(sentinel.findSite(site.id), { brand: url.searchParams.get("brand") || "" });
+        res.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "content-security-policy": "sandbox",
+          "x-robots-tag": "noindex, nofollow, noarchive",
+        });
+        return res.end(html);
+      }
+
+      if (p === "/api/sentinel/checkout" && req.method === "POST") {
+        if (enforceRateLimit(req, res, "sentinel-checkout", 10, 60 * 60 * 1000)) return;
+        const payload = await body(req);
+        try {
+          const origin = publicCheckoutOrigin(req);
+          return send(res, 200, await sentinel.createCheckout(sentinel.findSite(site.id), payload, origin));
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+
+      return send(res, 404, { error: "nope" });
+    }
+
+    if (p.startsWith("/api/sentinel/admin/")) {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
+
+      if (p === "/api/sentinel/admin/overview" && req.method === "GET") {
+        return send(res, 200, sentinel.adminOverview());
+      }
+      if (p === "/api/sentinel/admin/tick" && req.method === "POST") {
+        return send(res, 200, await sentinel.tick({ reason: "owner" }));
+      }
+      if (p === "/api/sentinel/admin/tier" && req.method === "POST") {
+        const payload = await body(req);
+        try {
+          return send(res, 200, { ok: true, site: sentinel.adminSetTier(str(payload.siteId, 40), payload) });
+        } catch (error) {
+          return send(res, Number(error?.statusCode) || 500, { error: error?.statusCode ? error.message : "internal-server-error" });
+        }
+      }
+      return send(res, 404, { error: "nope" });
+    }
+
+    /* ── Sentinel manual audit (stateless) ─────────────────────────── */
     if (p === "/api/sentinel/scan" && req.method === "POST") {
       if (enforceRateLimit(req, res, "sentinel-scan", 20, 60 * 1000)) return;
       const payload = await body(req);
@@ -2009,11 +2319,14 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       return send(res, 200, { totalScans, avgScore, failing, healthy: totalScans - failing, lastScan: history[0]?.at || null });
     }
 
+    /* Owner-triggered run of the scheduled monitor (same job the interval
+     * timer runs). Kept under the old route name so existing operator
+     * runbooks still work; it now performs real scans of verified sites. */
     if (p === "/api/sentinel/autoscan" && req.method === "POST") {
       const who = whoWithRole(req);
       if (!who) return send(res, 401, { error: "auth" });
       if (!isAdmin(who.role)) return send(res, 403, { error: "owner-only" });
-      return send(res, 501, { ok: false, error: "scheduled-site-scans-not-configured" });
+      return send(res, 200, await sentinel.tick({ reason: "owner" }));
     }
 
     if (p === "/api/leads/submit" && req.method === "POST") {
@@ -2100,6 +2413,15 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       let evt;
       try { evt = JSON.parse(raw.toString("utf8")); }
       catch { return send(res, 400, { error: "invalid-event" }); }
+      /* Sentinel subscriptions are handled first: their events carry a
+       * sentinel_site_id in metadata and never touch the order table. */
+      try {
+        const sentinelResult = sentinel.applyStripeEvent(evt);
+        if (sentinelResult.handled) return send(res, 200, { received: true });
+      } catch (error) {
+        console.error("[sentinel] subscription event failed:", error?.message || error);
+        return send(res, 500, { error: "sentinel-event-failed" });
+      }
       const session = evt?.data?.object;
       const paymentSucceeded = evt?.type === "checkout.session.async_payment_succeeded" ||
         (evt?.type === "checkout.session.completed" && session?.payment_status === "paid");
@@ -3178,10 +3500,20 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`forge api on :${PORT} — manual sentinel endpoints enabled`);
+  console.log(`forge api on :${PORT} — sentinel monitoring ${sentinel.enabled ? "enabled" : "disabled"}`);
   const mail = configureNotifier(process.env);
   console.log(mail.configured
     ? `[notify] application mail armed — ${mail.host}:${mail.port} → ${mail.to.join(", ")}`
     : `[notify] application mail OFF (${mail.reason}) — set FM_SMTP_HOST, FM_NOTIFY_TO, FM_NOTIFY_FROM; see docs/GLOBAL_HIRING_ROLLOUT.md`);
   startPipelineScheduler();
+  if (sentinel.enabled) {
+    sentinel.start();
+    const state = sentinel.status();
+    console.log(`[sentinel] scheduler every ${state.tickSeconds}s — ${state.sites.active} active, ${state.sites.pending} pending verification, ${state.sites.paused} paused`);
+    console.log(state.billing
+      ? "[sentinel] subscription billing armed (Stripe)"
+      : "[sentinel] subscription billing OFF — monitoring runs on trials and owner grants until STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are set");
+  } else {
+    console.log("[sentinel] monitoring disabled by FM_SENTINEL_ENABLED");
+  }
 });
