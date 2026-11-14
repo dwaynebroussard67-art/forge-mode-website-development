@@ -18,7 +18,7 @@
 
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -186,6 +186,18 @@ check(
 /* ── 5. membership stays locked when it is not enabled ────────────── */
 const r4 = await post("/api/checkout", { plan: "membership", pages: 1, orderId: orderId(), form: { customerName: "x", customerEmail: "x@y.com" } });
 check("membership is refused while FM_MEMBERSHIP_ENABLED is false", r4.status === 503 && r4.body.error === "membership-not-available", `status=${r4.status} error=${r4.body.error}`);
+
+// A full order store must never discard an older paid customer's record.
+const fullOrders = Array.from({ length: 1000 }, (_, i) => ({ id: `historic-${i}`, orderId: `historic-${i}`, status: "paid" }));
+writeFileSync(join(scratch, "orders.json"), JSON.stringify(fullOrders));
+const requestsBeforeCapacity = seen.length;
+const fullResponse = await post("/api/checkout", orderBody());
+const afterCapacity = JSON.parse(readFileSync(join(scratch, "orders.json"), "utf8"));
+check("full order store rejects new checkout safely", fullResponse.status === 503 && fullResponse.body.error === "order-history-capacity");
+check("full order store preserves all prior records", afterCapacity.length === 1000 && afterCapacity.every((o, i) => o.id === fullOrders[i].id));
+check("full order store does not create a Stripe session", seen.length === requestsBeforeCapacity);
+// Restore the fixture for subsequent no-key assertions.
+writeFileSync(join(scratch, "orders.json"), JSON.stringify(orders));
 
 server.kill("SIGTERM");
 await new Promise((r) => setTimeout(r, 500));

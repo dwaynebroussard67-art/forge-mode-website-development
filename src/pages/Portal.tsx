@@ -97,8 +97,15 @@ export default function Portal() {
         `${apiBase()}/api/orders/lookup?id=${encodeURIComponent(a)}&email=${encodeURIComponent(b)}`,
         { signal: AbortSignal.timeout(8000) }
       );
+      // A hosting platform can also return a 404 when the API is missing.
+      // Only the order desk's explicit JSON response proves there was no match.
       if (r.status === 404) {
-        setError("No order matches that number and email. Check both details, or contact Forge Mode and tell us the email you used so we can help locate the request.");
+        const body = await r.json().catch(() => null);
+        if (body?.error === "no-match") {
+          setError("No order matches that number and email. Check both details, or contact Forge Mode and tell us the email you used so we can help locate the request.");
+        } else {
+          setError("We couldn't reach the order desk. Try again in a moment, or email " + SITE.email + ".");
+        }
         return;
       }
       if (!r.ok) {

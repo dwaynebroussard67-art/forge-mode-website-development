@@ -1,10 +1,18 @@
-# Stripe Setup — Take Money Tonight
+# Stripe Setup — payment integration notes
 
-You have **three paths**. Path A is the real thing (15 minutes, needs the API
-deployed). Path B is the API safety net (5 minutes, needs the API deployed but
-no API key). **Path C needs nothing deployed at all** — just your Stripe
-account and this website. If no API host exists yet, do C tonight and graduate
-to A later. Nothing is ever thrown away: keys, links, and code all carry over.
+> **Safety warning:** This document contains older fallback instructions that
+> do not establish a complete, automatically reconciled payment and file-release
+> flow. Do not use Paths B or C as proof that an order is recorded or files will
+> unlock. A Stripe Payment Link without the API may take money without creating
+> an order; the API Payment Link fallback requires manual reconciliation and is
+> not automatically marked paid by the existing webhook. Verify the API host,
+> durable order storage, Stripe account, webhook and a test-mode purchase before
+> enabling production payments. The Builder on this branch blocks direct
+> payment fallback when its order desk is unavailable; that change is not live
+> until deployed.
+
+Path A describes the intended full checkout. The remaining paths are historical
+fallback notes, not a substitute for an end-to-end verified integration.
 
 **Three rules that never change:**
 

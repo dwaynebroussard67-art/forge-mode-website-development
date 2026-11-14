@@ -2059,6 +2059,8 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       if (orders.some((existing) => existing.id === order.id || existing.orderId === order.id)) {
         return send(res, 409, { error: "order-id-already-used" });
       }
+      // Do not delete historical customer orders to make room for a checkout.
+      if (orders.length >= 1000) return send(res, 503, { error: "order-history-capacity" });
 
       const initial = {
         ...order,
@@ -2068,7 +2070,6 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         chainRoot: str(input.chainRoot, 120) || undefined,
       };
       orders.unshift(initial);
-      if (orders.length > 1000) orders.splice(1000);
       writeJson("orders.json", orders);
 
       let result = { url: null, reason: "stripe-not-configured" };
@@ -2116,7 +2117,10 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
           session.livemode === expectedLiveMode &&
           Number(session.amount_total) === Math.round(Number(hit.amount) * 100) &&
           typeof session.id === "string";
-        const eligibleStatus = hit && (hit.status === "pending" ||
+        // Stripe can deliver a payment before the checkout request finishes
+        // saving its pending status. A verified matching event must not be
+        // acknowledged and lost while that order is still processing.
+        const eligibleStatus = hit && (hit.status === "processing" || hit.status === "pending" ||
           (hit.status === "paid" && hit.stripeSessionId === session.id));
         if (matchingSession && eligibleStatus) {
           hit.status = "paid";
