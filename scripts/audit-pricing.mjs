@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pricing = JSON.parse(fs.readFileSync(path.join(root, "src/config/pricing.json"), "utf8"));
 const closet = fs.readFileSync(path.join(root, "src/data/featureCloset.ts"), "utf8");
+const serverIndex = fs.readFileSync(path.join(root, "server/index.mjs"), "utf8");
 const errors = [];
 
 for (let pages = 1; pages <= 10; pages++) {
@@ -28,6 +29,12 @@ for (const line of closet.split(/\r?\n/)) {
   if (id && tier && state) closetRows.set(id, { tier, state });
 }
 const configured = pricing.featurePrices || {};
+const fallbackPriceBlock = serverIndex.match(/featurePrices:\s*\{([\s\S]*?)\n\s*\}/)?.[1];
+const fallbackPrices = new Map();
+if (!fallbackPriceBlock) errors.push("Server fallback feature price map is missing");
+else for (const match of fallbackPriceBlock.matchAll(/["']?([a-z0-9-]+)["']?\s*:\s*(-?\d+(?:\.\d+)?)/gi)) {
+  fallbackPrices.set(match[1], Number(match[2]));
+}
 for (const [id, feature] of closetRows) {
   const hasPrice = Object.hasOwn(configured, id);
   if (feature.state !== "ready" && hasPrice) errors.push(`${feature.state} feature ${id} must not be orderable`);
@@ -40,7 +47,18 @@ for (const [id, feature] of closetRows) {
     if (feature.tier === "founder" && price !== pricing.featureCustomFloor) errors.push(`Founder feature ${id} must use featureCustomFloor`);
   }
 }
+for (const [id, feature] of closetRows) {
+  const hasFallbackPrice = fallbackPrices.has(id);
+  if (feature.state === "ready" && !hasFallbackPrice) errors.push(`Ready feature ${id} has no server fallback price`);
+  if (feature.state !== "ready" && hasFallbackPrice) errors.push(`Server fallback must not make ${feature.state} feature ${id} orderable`);
+  if (hasFallbackPrice) {
+    const fallbackPrice = fallbackPrices.get(id);
+    if (!Number.isInteger(fallbackPrice) || fallbackPrice < 0) errors.push(`Server fallback price for ${id} is invalid`);
+    if (configured[id] !== fallbackPrice) errors.push(`Server fallback price for ${id} does not match pricing.json`);
+  }
+}
 for (const id of Object.keys(configured)) if (!closetRows.has(id)) errors.push(`Price configured for unknown feature ${id}`);
+for (const id of fallbackPrices.keys()) if (!closetRows.has(id)) errors.push(`Server fallback price configured for unknown feature ${id}`);
 
 if (errors.length) {
   console.error("Pricing audit failed:");

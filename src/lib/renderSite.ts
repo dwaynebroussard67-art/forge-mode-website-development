@@ -1,5 +1,6 @@
 import type { SiteContent, Theme, ThemeLayout } from "./types";
 import type { CardStyle, HeroStyle, NavStyle, Rhythm } from "./types";
+import { DEFAULT_FEATURES, FEATURE_CLOSET, featurePrice } from "../data/featureCloset";
 
 /* Renders a complete, standalone website from a theme + content.
  *  - 1 page  → long-scroll single page
@@ -23,7 +24,7 @@ export interface SocialConfig {
 
 export interface RenderOpts {
   pageCount: number;
-  /** Omitted preserves the full template; explicit selections control optional blocks. */
+  /** Omitted uses ready included features; explicit selections control available optional blocks. */
   features?: readonly string[];
   edit?: boolean;
   onlyPage?: PageId;
@@ -132,6 +133,9 @@ const tel = (s: string) => s.replace(/[^0-9+]/g, "");
 const isPlaceholder = (s: string) => s.trim().startsWith("[");
 const hasPhone = (s: string) => tel(s).replace(/\D/g, "").length >= 7;
 const hasEmail = (s: string) => !isPlaceholder(s) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+const hasAddress = (s: string) => !!s.trim() && !isPlaceholder(s);
+const directionsHref = (address: string) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address.trim())}`;
 const town = (c: SiteContent) =>
   isPlaceholder(c.address) ? "[Add your city]" : c.address.split(",").slice(-2).join(",").trim();
 
@@ -153,9 +157,19 @@ const sec = (id: string, title: string, kicker: string, inner: string) => `
 
 /* ── heroes ───────────────────────────────────────────────────────── */
 
+function contactCtaLabel(value: string): string {
+  const label = value.trim();
+  if (/^(?:call|phone)\b/i.test(label)) return "View contact details";
+  if (/\b(book|booking|appointment|schedule)\b/i.test(label)) return "Ask about appointments";
+  if (/\b(reserve|reservation|waitlist)\b/i.test(label)) return "Ask about reservations";
+  if (/\b(order|online|shop|buy|purchase|pickup|pre[- ]?order)\b/i.test(label)) return "Ask about ordering";
+  if (/\b(available|availability|day pass)\b/i.test(label)) return "Ask about availability";
+  return label || "Get in touch";
+}
+
 const heroCta = (t: Theme, c: SiteContent, contactHref: string) => `
     <div class="hero-cta">
-      <a class="btn" href="${contactHref}" data-nav="contact">${esc(t.cta ?? "Get in touch")}</a>
+      <a class="btn" href="${contactHref}" data-nav="contact">${esc(contactCtaLabel(t.cta ?? "Get in touch"))}</a>
       ${hasPhone(c.phone) ? `<a class="btn ghost" href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : `<span class="btn ghost">${esc(c.phone)}</span>`}
     </div>`;
 
@@ -472,11 +486,12 @@ const newsHtml = (c: SiteContent) => sec("news", "News & notes", "Happening now"
       </article>`).join("")}
   </div>`);
 
-const contactHtml = (c: SiteContent, includeForm = true) => sec("contact", "Come see us", "Contact", `
+const contactHtml = (c: SiteContent, includeForm = false, includeMap = false) => sec("contact", "Come see us", "Contact", `
   <div class="split">
     <div class="card solid">
       <h3>${esc(c.businessName)}</h3>
       <p>${esc(c.address)}</p>
+      ${includeMap && hasAddress(c.address) ? `<p><a data-map-directions href="${esc(directionsHref(c.address))}" target="_blank" rel="noopener noreferrer">Get directions</a></p>` : ""}
       <p>${hasPhone(c.phone) ? `<a href="tel:${esc(tel(c.phone))}">${esc(c.phone)}</a>` : esc(c.phone)}</p>
       ${hasEmail(c.email) ? `<p><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>` : ""}
       <table class="hours">
@@ -582,13 +597,15 @@ const NAVS: Record<NavStyle, (p: {
 /* ── assemble ─────────────────────────────────────────────────────── */
 
 const SECTION_FEATURE: Partial<Record<PageId, string>> = { gallery: "gallery", reviews: "testimonials", faq: "faq" };
+const RENDERABLE_FEATURES = new Set(FEATURE_CLOSET.filter((feature) => featurePrice(feature).orderable).map((feature) => feature.id));
 
 export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
   const layout = layoutOf(t);
   const plan = planPages(opts.pageCount, layout.order);
-  const enabled = (id: string) => opts.features === undefined || opts.features.includes(id);
+  const selectedFeatures = new Set(opts.features ?? DEFAULT_FEATURES);
+  const enabled = (id: string) => RENDERABLE_FEATURES.has(id) && selectedFeatures.has(id);
   const allowed = (id: PageId) => !SECTION_FEATURE[id] || enabled(SECTION_FEATURE[id]!);
-  const section = (id: PageId) => !allowed(id) ? "" : id === "contact" ? contactHtml(c, enabled("lead-form")) : sectionFor(id, t, c);
+  const section = (id: PageId) => !allowed(id) ? "" : id === "contact" ? contactHtml(c, enabled("lead-form"), enabled("map")) : sectionFor(id, t, c);
   // A capability is a block, not a page purchase. Keep every page and URL
   // in the purchased plan even when its optional block is switched off.
   const pageBody = (id: PageId) => allowed(id) ? section(id) :
