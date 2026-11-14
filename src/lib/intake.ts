@@ -220,7 +220,7 @@ export function resolveIntake(a: IntakeAnswers): IntakeResult {
   const groupId = theme.industry;
   const reason = [
     a.kind ? `it's built for ${theme.industry.toLowerCase()}` : `it suits ${theme.industry.toLowerCase()} businesses`,
-    `it leads with “${theme.cta ?? theme.name}” which matches “${goal.label.toLowerCase()}”`,
+    `its draft wording is aimed at “${goal.label.toLowerCase()}”`,
     `and its palette reads ${vibe.label.toLowerCase()}`,
   ].join(", ");
 

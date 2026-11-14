@@ -103,7 +103,7 @@ const PRICING = (() => {
     pagePricing: { "1": 149, "2": 149, "3": 249, "4": 329, "5": 399, "6": 469, "7": 539, "8": 609, "9": 679, "10": 749 },
     membershipPrice: 49, featureAddonPrice: 150, featureCustomFloor: 500,
     featurePrices: {
-      "social-share": 0, "seo-basics": 0, "lead-form": 0, "mobile": 0,
+      "social-share": 0, "seo-basics": 0, "mobile": 0,
       map: 0, testimonials: 0, gallery: 0, faq: 0,
     },
     sentinelTiers: {

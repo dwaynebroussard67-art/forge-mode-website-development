@@ -363,6 +363,17 @@ try {
   });
   assert.equal(unreadyFeatureCheckout.response.status, 400);
   assert.equal(unreadyFeatureCheckout.json.error, "feature-not-orderable:sticky-cta");
+  const roadmapLeadFormCheckout = await request("/api/checkout", {
+    method: "POST",
+    body: {
+      id: "FM-2234567890ABCDEF1234567890ABCDEF", orderId: "FM-2234567890ABCDEF1234567890ABCDEF", plan: "onetime", pages: 3,
+      features: [{ id: "lead-form", name: "Lead Capture Form", price: 0 }],
+      form: { customerName: "Security Test Customer", customerEmail: "security-test@example.test" },
+    },
+  });
+  assert.equal(roadmapLeadFormCheckout.response.status, 400);
+  assert.equal(roadmapLeadFormCheckout.json.error, "feature-not-orderable:lead-form");
+  recordCheck("unverified lead-form remains unorderable through the checkout endpoint");
   const checkout = await request("/api/checkout", {
     method: "POST",
     body: {
