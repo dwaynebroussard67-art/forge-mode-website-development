@@ -124,6 +124,73 @@ try {
       await context.close();
     }
   }
+  // Template-library journey: click a template card, preview a rendered website,
+  // navigate its real pages, flip templates, then carry that choice into Builder.
+  const bookContext = await browser.newContext({ viewport: { width: 1440, height: 980 }, reducedMotion: 'reduce' });
+  await bookContext.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== base) return route.fulfill({ status: 204, body: '' });
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"pilot-api-disabled"}' });
+    return route.continue();
+  });
+  const bookPage = await bookContext.newPage();
+  bookPage.setDefaultTimeout(15000);
+  const bookErrors = [];
+  bookPage.on('pageerror', error => bookErrors.push(error.message));
+  try {
+    await bookPage.goto(`${base}/templates`);
+    await bookPage.getByRole('button', { name: /Every page/i }).click();
+    const card = bookPage.locator('article.fm-card').first();
+    const buildHref = await card.getByRole('link', { name: /Build/i }).getAttribute('href');
+    const expectedId = new URL(buildHref, base).searchParams.get('template');
+    await card.getByRole('button', { name: /Open live/i }).click();
+    const frame = bookPage.frameLocator('iframe[title$="live preview"]');
+    await frame.locator('body').waitFor();
+    const firstId = new URL(bookPage.url()).searchParams.get('t');
+    const firstName = (await frame.locator('h1').first().innerText()).trim();
+    const pageIds = await frame.locator('[data-page]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-page')));
+    assert.equal(firstId, expectedId, 'Clicking a template card must open that exact template');
+    assert.ok(firstName, 'The preview must contain a rendered business site, not a screenshot');
+    assert.equal(await frame.locator('[data-fm-draft-note]').count(), 1, 'Sample claims must remain marked as draft');
+    assert.equal(await frame.locator('[data-contact-form]').count(), 0, 'Unverified lead delivery must not ship as an active form');
+    const heroCtaLabel = (await frame.locator('.hero-cta a[data-nav="contact"]').innerText()).trim();
+    assert.doesNotMatch(heroCtaLabel, /^(Book|Reserve|Order|Shop|Buy|Schedule)\b/i, 'Contact links must not promise an unavailable transaction or booking integration');
+    assert.equal(pageIds.length, 3, 'The template preview must render the selected site size');
+
+    await bookPage.getByRole('button', { name: /Open this website/i }).click();
+    for (const id of pageIds.filter(id => id !== 'home')) {
+      const nav = frame.locator(`a[data-nav="${id}"]`).first();
+      assert.equal(await nav.count(), 1, `The live site must link to ${id}`);
+      await nav.click();
+      assert.deepEqual(await frame.locator('[data-page]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-page'))), [id], `Clicking ${id} must open that rendered page`);
+    }
+    await bookPage.getByRole('button', { name: /Back to the book/i }).click();
+    await bookPage.getByRole('button', { name: /Next page/i }).click();
+    await bookPage.waitForFunction(id => new URL(location.href).searchParams.get('t') !== id, firstId);
+    const selectedId = new URL(bookPage.url()).searchParams.get('t');
+    assert.notEqual(selectedId, firstId, 'Turning the page must load a different template');
+    const selectedFrame = bookPage.frameLocator('iframe[title$="live preview"]');
+    await selectedFrame.locator('body').waitFor();
+    const selectedName = (await selectedFrame.locator('h1').first().innerText()).trim();
+
+    await bookPage.getByRole('link', { name: /Make it mine/i }).click();
+    const nameField = bookPage.getByLabel('Business name');
+    await nameField.waitFor();
+    assert.equal(new URL(bookPage.url()).searchParams.get('template'), selectedId, 'Builder handoff must preserve the chosen template');
+    assert.equal(new URL(bookPage.url()).searchParams.get('pages'), '3', 'Builder handoff must preserve site size');
+    assert.equal(new URL(bookPage.url()).searchParams.get('sample'), selectedName, 'Builder handoff must preserve the sample site name');
+    assert.equal(await nameField.inputValue(), selectedName);
+    const draft = bookPage.frameLocator('iframe[title="Draft site preview"]');
+    await draft.locator('[data-page="home"]').waitFor({ timeout: 15000 });
+    assert.equal(await draft.locator('[data-page]').count(), 3, 'The selected site must still render in Builder');
+    assert.deepEqual(bookErrors, [], 'Template browse/build browser runtime exceptions');
+    results.push({ fixture: 'template-book', passed: true, templateId: selectedId, pages: 3, checks: ['template-card click opens that exact HTML site', 'draft disclosure visible', 'no unverified lead form', 'contact CTA avoids unsupported booking/commerce claims', 'live page navigation', 'template turn changes the site', 'Make it mine preserves template, name and size'] });
+  } catch (error) {
+    failures.push({ fixture: 'template-book', error: error.stack });
+  } finally {
+    await bookContext.close();
+  }
+
   // Same browser storage, two builds: one project's choices must not leak.
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.route('**/*', route => {
