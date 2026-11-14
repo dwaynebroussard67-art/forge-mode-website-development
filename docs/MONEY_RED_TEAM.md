@@ -84,10 +84,10 @@ Revenue lines in the code today:
 
 Not revenue yet:
 
-- Sentinel monthly tiers ($29, $79, $199) appear only in the proposal. They are not live (`docs/BUSINESS_PLAN.md`).
+- Sentinel monthly tiers ($29, $79, $199) are implemented and orderable once Stripe subscription checkout is configured; 14-day Watch trial otherwise. Actual recurring revenue depends on configured billing and customers (`docs/BUSINESS_PLAN.md`).
 - The ownership concept is blocked pending counsel. It must not take payment (`docs/OWNERSHIP-PROPOSAL_COUNSEL_REVIEW.md`).
 
-**Structural weakness:** revenue is project-based, so it stops when sales stop. Recurring revenue is zero. Hosting and maintenance are not sold, even though the company pays Render and Vercel every month.
+**Structural weakness:** revenue is mostly project-based, so it stops when sales stop. Sentinel is the only recurring line, and it needs configured billing and paying monitors before it counts. Hosting and maintenance are not sold, even though the company pays Render and Vercel every month.
 
 ---
 

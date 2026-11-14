@@ -46,7 +46,9 @@ The current handler marks an order paid only when the signed Checkout session ma
 
 Before production, set `FM_SERVER_SECRET` to at least 32 random characters. Set `FM_TRUST_PROXY=true` **only** behind a trusted reverse proxy that overwrites forwarded-IP headers. The production API reflects only the HTTPS origins in `FM_PUBLIC_ORIGIN` and `FM_CORS_ORIGINS`; configure the actual jobs-site origin there or its browser requests will be blocked. Do not put `FM_SERVER_SECRET`, Stripe secrets, or staff credentials in Vercel's public/client variables.
 
-The API stores application, order, and portal data in `server/data/*.json`; use a persistent disk and a single API instance. The JSON-file store is not a multi-instance database. After installing, check `https://api.forgemodedevelopment.com/api/health` and verify that the frontend can reach the API.
+The API stores application, order, portal, and **Sentinel monitoring** data in `server/data/*.json` (`sentinel_sites.json`, `sentinel_scans.json`, `sentinel_alerts.json`, `sentinel_repairs.json`, `sentinel_events.json`). Use a persistent disk and a single API instance. The JSON-file store is not a multi-instance database.
+
+Sentinel's scan scheduler runs inside that single API process and starts automatically (`FM_SENTINEL_ENABLED`, default on). Running two instances against one data directory would double-scan and can lose updates; if you ever need more than one instance, move Sentinel to a real database and a single leader-elected worker first. After installing, check `https://api.forgemodedevelopment.com/api/health` and confirm `sentinelMonitoring` and `sentinelScheduler` are both true; `sentinelBilling` is true only when Stripe subscription checkout is configured.
 
 ## Static-only behavior and access boundary
 

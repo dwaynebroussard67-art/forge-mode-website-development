@@ -1,5 +1,5 @@
 {
-  "_note": "Single source of truth for customer pricing, feature orderability, solo and team rep commission rates. monthlyPlanBonus and its tier thresholds are retained for future planning only: no tiered monthly customer product is offered, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value.",
+  "_note": "Single source of truth for customer pricing, feature orderability, solo and team rep commission rates. monthlyPlanBonus and its tier thresholds are retained for future planning only: no tiered monthly customer product is offered, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value. sentinelTiers lists the three published monitoring plans; server/sentinelMonitor.mjs enforces the site counts and scan intervals.",
   "customBuildMinimum": 500,
   "commissionRate": 0.25,
   "teamCommissionRate": 0.45,
@@ -31,5 +31,19 @@
     "testimonials": 0,
     "gallery": 0,
     "faq": 0
+  },
+  "sentinelTiers": {
+    "watch": {
+      "price": 29,
+      "sites": 1
+    },
+    "autoheal": {
+      "price": 79,
+      "sites": 1
+    },
+    "agency": {
+      "price": 199,
+      "sites": 20
+    }
   }
 }

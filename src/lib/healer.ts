@@ -50,6 +50,14 @@ export function healSite(html: string, report: AuditReport, opts?: { themeFallba
       return `href=${qq}https://${rest}${qq}`;
     });
     if (out !== before2) fixes.push({ checkId: "security", what: "Upgraded http:// to https:// where safe" });
+
+    // Insecure script and form targets: the check already fails on these, so
+    // the repair must actually change them rather than reporting a fix it
+    // did not make.
+    const before3 = out;
+    out = out.replace(/<script([^>]*?)src=(["'])http:\/\/([^"']+)\2/gi, (_m, pre, q, rest) => `<script${pre}src=${q}https://${rest}${q}`);
+    out = out.replace(/<form([^>]*?)action=(["'])http:\/\/([^"']+)\2/gi, (_m, pre, q, rest) => `<form${pre}action=${q}https://${rest}${q}`);
+    if (out !== before3) fixes.push({ checkId: "security", what: "Upgraded insecure script/form targets to https" });
   }
 
   // 2. Links: remove empty href="javascript:void(0)" -> replace with #

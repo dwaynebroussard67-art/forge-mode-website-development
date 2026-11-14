@@ -293,18 +293,30 @@ async function deliverOnce(cfg, message, envelopeFrom, envelopeTo) {
  * cannot open a dozen simultaneous sessions against one mailbox, and retried
  * once because a cold TLS handshake or a transient 4xx is not a real failure.
  */
-function enqueue(subject, text, kind) {
+function enqueue(subject, text, kind, recipients) {
   const task = chain.then(async () => {
     if (!config) {
       counters.skipped += 1;
       record(false, subject, kind, configReason);
       return { ok: false, error: configReason };
     }
-    const message = buildMessage({ from: config.fromHeader, to: config.to, subject, text });
+    /* Recipients are either the operator's configured mailbox (applications,
+     * digests) or an explicit list built from stored, verified records — a
+     * customer's own Sentinel contact address. Never from a raw request. */
+    const requested = Array.isArray(recipients)
+      ? recipients.map((entry) => addressOf(entry)).filter(Boolean)
+      : [];
+    const to = [...new Set([...config.to, ...requested])].slice(0, 5);
+    if (!to.length) {
+      counters.skipped += 1;
+      record(false, subject, kind, "no-valid-recipient");
+      return { ok: false, error: "no-valid-recipient" };
+    }
+    const message = buildMessage({ from: config.fromHeader, to, subject, text });
     let lastError = "";
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
-        await deliverOnce(config, message, addressOf(config.from), config.to);
+        await deliverOnce(config, message, addressOf(config.from), to);
         counters.delivered += 1;
         record(true, subject, kind, "");
         return { ok: true };
@@ -482,4 +494,35 @@ export function notifyAssistantLead(lead) {
     "",
   ];
   return enqueue(subject, lines.join("\r\n"), "assistant-lead");
+}
+
+/**
+ * Sentinel alert. Sent to the operator mailbox and to the site's verified
+ * contact address, because a site owner needs to know their page broke even
+ * when the operator is asleep. Recipients are limited to addresses stored on
+ * the site record; a scan result cannot redirect mail anywhere else.
+ *
+ * Delivery failure never changes a scan result: the alert is still stored in
+ * the Sentinel log with the delivery outcome attached.
+ */
+export function notifySentinelAlert({ site, alert, body } = {}) {
+  const label = String(site?.label || site?.url || "A monitored site").slice(0, 120);
+  const level = String(alert?.level || "warning").toUpperCase();
+  const subject = String(alert?.title || `[Sentinel] ${label} — ${level}`).slice(0, 180);
+  const lines = [
+    body || `${label} (${site?.url || ""}) scanned ${level.toLowerCase()}.`,
+    "",
+    `Monitor: ${site?.id || "—"}`,
+    `Contact: ${site?.contactEmail || "—"}`,
+    "",
+    "Reply to this message only if you are the site owner and want monitoring",
+    "changed. Sentinel does not deploy a repair without an explicit approval.",
+    "",
+  ];
+  return enqueue(subject, lines.join("\r\n"), "sentinel-alert", [site?.contactEmail]);
+}
+
+/** Whether the mailer would deliver at all — used by tests and status pages. */
+export function sentinelMailReady() {
+  return Boolean(config);
 }

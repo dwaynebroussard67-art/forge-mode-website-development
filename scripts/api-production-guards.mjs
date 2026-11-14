@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dataDir = path.join(root, "server/data");
-const names = ["applications.json", "staff.json", "targets.json", "codes.json", "sentinel.json", "orders.json", "deals.json"];
+const names = ["applications.json", "staff.json", "targets.json", "codes.json", "sentinel.json", "orders.json", "deals.json",
+  "sentinel_sites.json", "sentinel_scans.json", "sentinel_alerts.json", "sentinel_repairs.json", "sentinel_events.json"];
 const backups = new Map(names.map((name) => {
   const file = path.join(dataDir, name);
   return [file, fs.existsSync(file) ? fs.readFileSync(file) : null];

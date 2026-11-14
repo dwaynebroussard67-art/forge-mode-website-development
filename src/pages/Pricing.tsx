@@ -1,9 +1,15 @@
 import { ArrowRight, BadgeCheck, Check, ShieldCheck, Wrench, Zap, Activity } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
-import { CUSTOM_MIN, MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SITE } from "../config/site";
+import { CUSTOM_MIN, MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SENTINEL_PLANS, SITE } from "../config/site";
+import { health, type HealthStatus } from "../lib/store";
 
 export default function Pricing() {
+  const [status, setStatus] = useState<HealthStatus | null>(null);
+  useEffect(() => { void health().then(setStatus); }, []);
+  const schedulerLive = Boolean(status?.sentinelScheduler);
+  const selfServe = Boolean(status?.sentinelBilling);
   return (
     <div className="mx-auto max-w-7xl px-5 pb-24 pt-32 md:px-8 md:pt-40">
       <SectionHead label="Pricing — Builds + Sentinel" title={<>A clear build price. <Italic>A feature plan you can see.</Italic></>}>
@@ -46,13 +52,13 @@ export default function Pricing() {
               },
               {
                 id: "watch",
-                q: "I want monitoring later",
-                a: "Scheduled monitoring is planned, not live yet.",
-                price: "Coming later",
+                q: "I want my site watched",
+                a: "Scheduled scans, real alerts, and human-approved repairs.",
+                price: `from $${SENTINEL_PLANS[0].price}/mo`,
                 anchor: "sentinel",
                 image: "/images/brand-ember.jpg",
                 alt: "The Sentinel ember watching over a finished site",
-                points: ["Free manual audit available now", "Daily scans are not running", "Email alerts are not live", "No Sentinel subscription is sold"],
+                points: ["Free 14-day Watch trial", "Hourly, daily, or weekly scans", "Email and webhook alerts", "Free manual audit always available"],
               },
             ].map((c) => (
               <a
@@ -155,29 +161,34 @@ export default function Pricing() {
             </div>
           </div>
 
-          {/* Sentinel roadmap — do not sell until monitoring and billing exist. */}
+          {/* Sentinel monitoring — real schedules, alerts, and approved repairs. */}
           <div id="sentinel" className="mt-8">
-            <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-              <strong>Roadmap only:</strong> the prices below are proposed. Scheduled monitoring, alerts, hosted repairs, and Sentinel subscription checkout are not available today. The free manual audit is available now.
+            <div className="mb-4 rounded-xl border border-ember/30 bg-ember/5 p-4 text-sm text-ink/80">
+              <strong>Sentinel is live:</strong> {schedulerLive
+                ? "the scheduler is running on this deployment, so registered sites are scanned on their own schedule."
+                : "start the Forge API (npm start) to run the scheduler; the console says so plainly when it is offline."}{" "}
+              {selfServe
+                ? "Subscribe from the Sentinel console — Stripe handles the recurring payment and cancellation."
+                : "On this deployment the owner activates a plan by email after checkout is connected; the console never pretends a card was charged."}{" "}
+              Every plan includes a 14-day Watch trial, no card required. The free manual audit stays free.
             </div>
             <div className="grid gap-4 md:grid-cols-3">
-            {[
-              { name: "Sentinel Watch", price: "$29", cadence: "/mo", availability: "Planned — not available", perks: ["Daily scans (planned)", "9-check manual audit available", "Email alerts (planned)", "Manifest checks (manual)", "Monitoring history (planned)"], cta: "Not available yet" },
-              { name: "Sentinel Auto-Heal", price: "$79", cadence: "/mo", availability: "Planned — not available", perks: ["Watch features (planned)", "Local repair preview available", "Hosted auto-patching (planned)", "Deployment hooks (planned)", "Alerts (planned)"], cta: "Not available yet", popular: true },
-              { name: "Agency Sentinel", price: "$199", cadence: "/mo", availability: "Planned — not available", perks: ["20 monitored sites (planned)", "White-label reports (planned)", "API access (planned)", "Client PDF reports (planned)", "Priority repair queue (planned)"], cta: "Not available yet" },
-            ].map((tier) => (
-              <div key={tier.name} className={`fm-card p-6 ${tier.popular ? "border-ember ring-2 ring-ember/20" : ""}`}>
+            {SENTINEL_PLANS.map((tier) => (
+              <div key={tier.id} className={`fm-card p-6 ${tier.popular ? "border-ember ring-2 ring-ember/20" : ""}`}>
                 {tier.popular && <span className="mb-2 inline-block rounded-full bg-ember px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-white">Most Popular</span>}
                 <h4 className="font-display font-bold">{tier.name}</h4>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-widest text-ember">{tier.availability}</p>
-                <p className="font-display mt-2 text-3xl font-extrabold">{tier.price}<span className="text-sm font-medium text-muted">{tier.cadence}</span></p>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-widest text-ember">{tier.sites === 1 ? "1 monitored site" : `Up to ${tier.sites} monitored sites`}</p>
+                <p className="font-display mt-2 text-3xl font-extrabold">${tier.price}<span className="text-sm font-medium text-muted">{tier.cadence}</span></p>
                 <ul className="mt-4 space-y-2">
                   {tier.perks.map((pk) => <li key={pk} className="flex gap-2 text-xs"><Check size={12} className="mt-0.5 shrink-0 text-go" />{pk}</li>)}
                 </ul>
-                <Link to="/sentinel" className={`btn-ghost mt-5 w-full justify-center !py-2 !text-xs ${tier.popular ? "border-ember text-ember" : ""}`}>Try the free manual audit <ArrowRight size={12} /></Link>
+                <Link to="/sentinel" className={`mt-5 w-full justify-center !py-2 !text-xs ${tier.popular ? "btn-ember" : "btn-ghost"}`}>Start monitoring <ArrowRight size={12} /></Link>
               </div>
             ))}
             </div>
+            <p className="mt-4 text-center text-xs text-muted">
+              Sentinel scans the public HTML the site serves. It is not an uptime SLA, and a clean scan is not a guarantee of accessibility, ranking, or security. Repairs ship only after you approve them and only through your own deploy hook.
+            </p>
           </div>
         </Reveal>
 
@@ -205,15 +216,15 @@ export default function Pricing() {
             </div>
 
             <div className="fm-card border-ember/30 bg-ember/5 p-6">
-              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Sentinel — current scope</p>
+              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Sentinel — what runs</p>
               <ul className="mt-3 space-y-2 text-xs leading-relaxed">
-                <li><strong>Manual audit:</strong> paste HTML for an in-browser 9-check report</li>
-                <li><strong>Public URL:</strong> requires the separately hosted API</li>
-                <li><strong>Repair:</strong> download and review a patched copy; no live deploy</li>
-                <li><strong>Not connected:</strong> scheduled site scans, email alerts, paid tiers, and auto-deploy</li>
-                <li><strong>Current history:</strong> server scans may be recorded when the API is configured</li>
+                <li><strong>Registration:</strong> add a site and publish a verification token you control</li>
+                <li><strong>Scheduled scans:</strong> hourly to weekly, recorded with check-level detail</li>
+                <li><strong>Alerts:</strong> email and signed webhooks on degradation and recovery</li>
+                <li><strong>Repairs:</strong> proposed by Sentinel, reviewed and approved by you, delivered to your deploy hook</li>
+                <li><strong>Manual audit:</strong> paste HTML or a public URL for a free 9-check report</li>
               </ul>
-              <Link to="/sentinel" className="btn-ghost mt-4 w-full justify-center !py-2 !text-xs"><Activity size={12} /> Try the manual audit</Link>
+              <Link to="/sentinel" className="btn-ghost mt-4 w-full justify-center !py-2 !text-xs"><Activity size={12} /> Open the Sentinel console</Link>
             </div>
           </div>
         </Reveal>
@@ -225,8 +236,8 @@ export default function Pricing() {
           <p className="mt-1">
             Email {SITE.email}; we’ll follow up when available. We confirm scope, pricing, and
             expected delivery timing for each project before work begins. “If the price is right, we
-            start tonight” is our slogan, not a 24-hour turnaround guarantee. Sentinel’s free manual
-            audit is available now; ongoing monitoring is not live.
+            start tonight” is our slogan, not a 24-hour turnaround guarantee. Sentinel monitoring is
+            available on a 14-day trial, and the free manual audit never goes away.
           </p>
         </div>
       </Reveal>

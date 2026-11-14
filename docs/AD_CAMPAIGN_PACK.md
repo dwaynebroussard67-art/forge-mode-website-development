@@ -1,7 +1,7 @@
 # Forge Mode Development — Multi-Platform Ad Campaign Pack
 ### "Louisiana Bayou Grit. Built with care."
 
-> **Draft only — verify before publishing:** This campaign contains proposed creative, pricing, and product claims. Do not publish unsupported market statistics, competitor comparisons, uptime guarantees, or Sentinel monitoring claims. The current Sentinel release is a free manual audit and local repair preview; paid monitoring is not live.
+> **Draft only — verify before publishing:** This campaign contains proposed creative, pricing, and product claims. Do not publish unsupported market statistics, competitor comparisons, or uptime guarantees. Sentinel monitoring plans ($29/$79/$199 per month, 14-day Watch trial) are implemented; describe them as scheduled HTML checks with alerts and approved repairs — never as continuous monitoring, an uptime SLA, or automatic deployment.
 >
 > **Brand Voice:** Humble, strong, stubborn, and clear about what is included.
 > **The Offer:** Forge Mode builds static websites for local businesses. Customers receive exported files and choose where to host them; project timing is confirmed individually.
@@ -21,7 +21,7 @@
 - **Project-specific timing:** Scope, price, and expected delivery timing are confirmed individually. “If the price is right, we start tonight” is a slogan, not a 24-hour service guarantee.
 - **Exportable files:** Customers receive site files and choose where to host them. The optional build manifest uses non-cryptographic checksums; it is not a security signature.
 - **The Feature Closet:** Eight Ready features are currently orderable. Beta and Roadmap entries are previews, not paid deliverables.
-- **Forge Sentinel:** Free manual audit and local repair preview. Scheduled monitoring, alerts, paid plans, and automatic deployment are not live.
+- **Forge Sentinel:** Scheduled site scans with email and webhook alerts, per-site history, printable reports, and human-approved repairs delivered to the customer's own deploy hook. Plans from $29/month with a 14-day free trial; the manual nine-check audit is free.
 - **Direct contact:** Email ForgeModeIncorporated@gmail.com. Response timing varies.
 
 ---

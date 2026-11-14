@@ -60,7 +60,6 @@ export const FEATURE_CLOSET: ClosetFeature[] = [
   { id: "personalization", name: "Audience Personalization", description: "Approved offer and content variants for known campaign audiences.", category: "Conversion", tier: "founder", icon: WandSparkles, state: "roadmap", evidence: "Personalization and smart traffic are praised by conversion teams." },
   { id: "roles", name: "Team Roles & Approvals", description: "Owner, editor and reviewer permissions with publish approval gates.", category: "Trust", tier: "founder", icon: LockKeyhole, state: "roadmap", evidence: "Collaboration, audit logs and governance matter as customers scale." },
   { id: "multisite", name: "Multi-site Command Center", description: "Manage locations, brands and client sites from one workspace.", category: "Business", tier: "founder", icon: Globe2, state: "roadmap", evidence: "Agencies favor reusable systems and multi-client management." },
-  { id: "sentinel", name: "Sentinel Auto-Heal", description: "Future managed monitoring and reversible production repairs; this service is not offered yet.", category: "Trust", tier: "founder", icon: ShieldCheck, state: "roadmap", evidence: "Reliability and approved rollback are planned capabilities, not current delivery promises." },
 
   /* Research expansion — the second rack. These stay visible but cannot be
    * sold until their state advances to ready. */

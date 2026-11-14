@@ -67,11 +67,70 @@ export const MEMBERSHIP = {
   ],
 };
 
+/* ── Sentinel monitoring plans ───────────────────────────────────────
+ * Prices live in pricing.json so the API and the page cannot drift. The
+ * capabilities below mirror the enforced tiers in server/sentinelMonitor.mjs:
+ * Watch = schedule + alerts + history, Auto-Heal adds repair proposals and
+ * approved deploys, Agency adds 20 sites, white-label reports and API access. */
+export const SENTINEL_PLANS: {
+  id: "watch" | "autoheal" | "agency";
+  name: string;
+  price: number;
+  cadence: string;
+  sites: number;
+  popular?: boolean;
+  perks: string[];
+}[] = [
+  {
+    id: "watch",
+    name: "Sentinel Watch",
+    price: Number(pricing.sentinelTiers?.watch?.price ?? 29),
+    cadence: "/month",
+    sites: 1,
+    perks: [
+      "Scans every hour, day, or week — your choice",
+      "Email and signed-webhook alerts on degradation",
+      "90-scan history per site with check-level detail",
+      "Integrity-manifest checks when a site carries one",
+      "Printable integrity report",
+    ],
+  },
+  {
+    id: "autoheal",
+    name: "Sentinel Auto-Heal",
+    price: Number(pricing.sentinelTiers?.autoheal?.price ?? 79),
+    cadence: "/month",
+    sites: 1,
+    popular: true,
+    perks: [
+      "Everything in Watch",
+      "Repair proposals for deterministic defects",
+      "Side-by-side review before anything ships",
+      "Approved deploys through your own deploy hook, HMAC-signed",
+      "Priority position in the repair queue",
+    ],
+  },
+  {
+    id: "agency",
+    name: "Agency Sentinel",
+    price: Number(pricing.sentinelTiers?.agency?.price ?? 199),
+    cadence: "/month",
+    sites: 20,
+    perks: [
+      "Everything in Auto-Heal",
+      "Up to 20 monitored client sites",
+      "White-label printable reports",
+      "API access with a per-site manage key",
+      "Priority repair queue",
+    ],
+  },
+];
+
 export const ONETIME_PERKS = [
   "A site built from your brief, with scope and delivery timing confirmed before work begins",
   "Forge Mode editing for supported text and styling, then export your files",
   "You keep the exported files and choose where to host them",
-  "Sentinel's free manual audit is available separately; it is not ongoing monitoring",
+  "Sentinel monitoring is sold separately; the free manual audit is always available",
 ];
 
 export function priceFor(pages: number): number {

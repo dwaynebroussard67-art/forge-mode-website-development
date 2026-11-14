@@ -60,10 +60,26 @@ for (const [id, feature] of closetRows) {
 for (const id of Object.keys(configured)) if (!closetRows.has(id)) errors.push(`Price configured for unknown feature ${id}`);
 for (const id of fallbackPrices.keys()) if (!closetRows.has(id)) errors.push(`Server fallback price configured for unknown feature ${id}`);
 
+/* Sentinel monitoring plans are subscriptions, not build features, so they
+ * live outside featurePrices. The three published prices must stay positive,
+ * ordered by capability, and match the site counts the monitor enforces. */
+const sentinelTiers = pricing.sentinelTiers || {};
+const expectedTiers = { watch: 1, autoheal: 1, agency: 20 };
+let previousPrice = 0;
+for (const [id, expectedSites] of Object.entries(expectedTiers)) {
+  const tier = sentinelTiers[id];
+  if (!tier) { errors.push(`Missing Sentinel plan ${id}`); continue; }
+  if (!Number.isInteger(tier.price) || tier.price <= 0) errors.push(`Sentinel plan ${id} needs a positive integer price`);
+  if (!Number.isInteger(tier.sites) || tier.sites <= 0) errors.push(`Sentinel plan ${id} needs a positive site count`);
+  if (tier.price <= previousPrice) errors.push(`Sentinel plans must increase with capability (${id})`);
+  if (tier.sites !== expectedSites) errors.push(`Sentinel plan ${id} must allow ${expectedSites} site(s)`);
+  previousPrice = tier.price;
+}
+
 if (errors.length) {
   console.error("Pricing audit failed:");
   for (const error of errors) console.error(`  - ${error}`);
   process.exitCode = 1;
 } else {
-  console.log(`Pricing audit passed: ${Object.keys(pricing.pagePricing).length} page prices, $${pricing.membershipPrice}/mo, ${Object.keys(configured).length} orderable features.`);
+  console.log(`Pricing audit passed: ${Object.keys(pricing.pagePricing).length} page prices, $${pricing.membershipPrice}/mo, ${Object.keys(configured).length} orderable features, ${Object.keys(sentinelTiers).length} Sentinel plans.`);
 }
