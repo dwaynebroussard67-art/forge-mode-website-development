@@ -4,11 +4,11 @@
 
 The owner approved the maintenance foundation and customer-experience pilot. This is permission to make bounded, tested improvements in the working branch—not permission to merge, deploy, change prices, charge customers, send messages, migrate production data, or enable commercial capabilities.
 
-In this Arena session use only `arena/849c2f62-forge-mode-website-development`. Preserve existing work. Never create/switch branches or push to the default branch. One integrating writer; workers, if introduced, return patches rather than writing concurrently.
+In this Arena session use only `arena/560747ae-forge-mode-website-development`. Preserve existing work. Never create/switch branches or push to the default branch. One integrating writer; workers, if introduced, return patches rather than writing concurrently.
 
 ## Approved migration direction (October 24, 2026)
 
-The owner additionally approved the launch dossier defaults: Cloudflare Pages + the existing `forge-mode` Supabase project, one-time builds only, email-only business contact, optional site-copy model off, and Supabase Auth with admin MFA. Implement and test the migration in bounded work packages. Do not create a duplicate project. Production release, DNS cutover, and Stripe activation remain separate approval gates. Do not treat the approved plan as evidence that the packages are already deployed or verified.
+The owner additionally approved the launch dossier defaults: Cloudflare Pages + the existing `forge-mode` Supabase project, builds plus Sentinel subscriptions, email-only business contact, optional site-copy model off, and Supabase Auth with admin MFA. Implement and test the migration in bounded work packages. Do not create a duplicate project. Production release, DNS cutover, and Stripe activation remain separate approval gates. Do not treat the approved plan as evidence that the packages are already deployed or verified. The latest owner relay supersedes builds-only: implement Sentinel recurring billing in WP4, but never enable charges before Stripe activation approval or describe manual delivery as automated monitoring. See docs/SENTINEL_SUBSCRIPTION_REQUIREMENTS.md.
 
 ## Product invariants (owner confirmed)
 
