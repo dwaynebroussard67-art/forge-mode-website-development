@@ -41,6 +41,61 @@ try {
   const args = chromium.args.filter(arg => !['--disable-web-security', '--allow-running-insecure-content', '--single-process'].includes(arg));
   browser = await browserType.launch({ executablePath: await chromium.executablePath(), args, headless: true,
     env: { ...process.env, LD_LIBRARY_PATH: `${path.join(runtimeDir, 'lib')}:${process.env.LD_LIBRARY_PATH || ''}` } });
+  // A host-level 404 must not be confused with the API's explicit no-match.
+  for (const scenario of [
+    { id: 'portal-host-404', response: { status: 404, contentType: 'text/html', body: '<html>404: NOT_FOUND</html>' }, expected: /couldn't reach the order desk/i },
+    { id: 'portal-api-404', response: { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'no-match' }) }, expected: /No order matches/i },
+    { id: 'portal-other-json-404', response: { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not-found' }) }, expected: /couldn't reach the order desk/i },
+    { id: 'portal-api-503', response: { status: 503, contentType: 'application/json', body: '{}' }, expected: /couldn't reach the order desk/i },
+  ]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== base) return route.fulfill({ status: 204, body: '' });
+      if (url.pathname === '/api/orders/lookup') return route.fulfill(scenario.response);
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, body: '' });
+      return route.continue();
+    });
+    try {
+      await page.goto(base + '/portal');
+      await page.getByPlaceholder('FM- (32-character order code)').fill('FM-00000000000000000000000000000000');
+      await page.getByPlaceholder('you@example.com').fill('pilot@example.com');
+      await page.getByRole('button', { name: /Find my order/ }).click();
+      await page.getByText(scenario.expected).waitFor({ timeout: 12000 });
+      await page.screenshot({ path: path.join(artifacts, `${scenario.id}.png`), animations: 'disabled' });
+      results.push({ fixture: scenario.id, passed: true, checks: ['order lookup error classification'] });
+    } catch (error) {
+      failures.push({ fixture: scenario.id, error: error.stack || String(error) });
+    } finally {
+      await context.close();
+    }
+  }
+  // A healthy order desk still exposes the normal order-request action.
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== base) return route.fulfill({ status: 204, body: '' });
+      if (url.pathname === '/api/health') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stripe: false, checkoutFallback: false }) });
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, body: '' });
+      return route.continue();
+    });
+    try {
+      await page.goto(base + '/builder?template=charter-tide-table&pages=5&sample=Pilot%20Charter');
+      await page.frameLocator('iframe[title="Draft site preview"]').locator('[data-page="home"]').waitFor({ timeout: 20000 });
+      await page.getByRole('checkbox', { name: /I reviewed the current page/ }).check();
+      await page.getByRole('button', { name: /Order this build/ }).click();
+      await page.getByRole('button', { name: /Submit order request/ }).waitFor({ timeout: 12000 });
+      assert.equal(await page.getByText(/Please do not send payment/).count(), 0);
+      results.push({ fixture: 'healthy-order-desk', passed: true, checks: ['normal checkout action remains available'] });
+    } catch (error) {
+      failures.push({ fixture: 'healthy-order-desk', error: error.stack || String(error) });
+    } finally {
+      await context.close();
+    }
+  }
   const fixtures = [
     { id: 'quick-desktop', width: 1440, route: '/quickstart', name: "Bayou Pilot Barber's", quick: true },
     { id: 'quick-mobile', width: 390, route: '/quickstart', name: 'Bayou Pilot Kitchen', quick: true },
@@ -115,7 +170,12 @@ try {
       assert.equal(frameOverflow, false, 'Generated site overflows its frame');
       assert.deepEqual(errors, [], 'Browser runtime exceptions');
       await page.screenshot({ path: path.join(artifacts, `${fixture.id}-after.png`), fullPage: true });
-      results.push({ fixture: fixture.id, passed: true, pages: 5, basePriceBefore: beforePrice, basePriceAfter: await order.innerText(), checks: ['real preview', 'feature toggle', 'stable pages and price', 'page navigation', 'payment gate', 'no horizontal overflow', 'no runtime exceptions'] });
+      await order.click();
+      await page.getByText(/Please do not send payment/).waitFor();
+      assert.equal(await page.getByRole('link', { name: /Cash App|PayPal|Pay .* securely/i }).count(), 0, 'Do not offer untracked payments while the API is unavailable');
+      assert.equal(await page.getByRole('button', { name: /Submit order request|Continue to secure checkout/ }).count(), 0);
+      await page.screenshot({ path: path.join(artifacts, `${fixture.id}-offline-checkout.png`), animations: 'disabled' });
+      results.push({ fixture: fixture.id, passed: true, pages: 5, basePriceBefore: beforePrice, basePriceAfter: await order.innerText(), checks: ['real preview', 'feature toggle', 'stable pages and price', 'page navigation', 'payment gate', 'offline payment blocked', 'no horizontal overflow', 'no runtime exceptions'] });
     } catch (error) {
       failures.push({ fixture: fixture.id, error: error.stack });
       await page.screenshot({ path: path.join(artifacts, `${fixture.id}-failure.png`), fullPage: true }).catch(() => {});

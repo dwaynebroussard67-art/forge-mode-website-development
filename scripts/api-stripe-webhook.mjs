@@ -5,22 +5,13 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const dataDir = path.join(root, "server/data");
-const names = [
-  "orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json",
-  "sentinel_sites.json", "sentinel_scans.json", "sentinel_alerts.json", "sentinel_repairs.json", "sentinel_events.json",
-  "codes.json", "targets.json", "sales.json", "additions.json", "staff.json",
-  "training_modules.json", "training_progress.json", "gifts.json", "pipeline_runs.json",
-];
-fs.mkdirSync(dataDir, { recursive: true });
-const backups = new Map(names.map((name) => {
-  const file = path.join(dataDir, name);
-  return [file, fs.existsSync(file) ? fs.readFileSync(file) : null];
-}));
+// Never touch real server/data during payment tests.
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "fm-webhook-test-"));
 
 const webhookSecret = "whsec_api_stripe_webhook_regression_test_only";
 const orderIds = {
@@ -30,6 +21,7 @@ const orderIds = {
   wrongMode: `FM-${"D".repeat(32)}`,
   wrongLiveMode: `FM-${"E".repeat(32)}`,
   demo: `FM-${"F".repeat(32)}`,
+  processing: `FM-${"1".repeat(32)}`,
 };
 const record = (id, plan, amount, status = "pending") => ({
   id, orderId: id, plan, amount, status, createdAt: new Date().toISOString(),
@@ -42,6 +34,7 @@ fs.writeFileSync(path.join(dataDir, "orders.json"), JSON.stringify([
   record(orderIds.wrongMode, "membership", 49),
   record(orderIds.wrongLiveMode, "onetime", 149),
   record(orderIds.demo, "onetime", 149, "demo"),
+  record(orderIds.processing, "onetime", 149, "processing"),
 ], null, 2));
 
 async function freePort() {
@@ -59,6 +52,7 @@ const child = spawn(process.execPath, [path.join(root, "server/index.mjs")], {
   env: {
     ...process.env,
     NODE_ENV: "test",
+    FM_DATA_DIR: dataDir,
     PORT: String(port),
     FM_SERVER_SECRET: "stripe-webhook-test-server-secret-32-chars-minimum",
     FM_SKIP_DEMO_SEEDS: "true",
@@ -133,6 +127,9 @@ try {
   const invalidSignature = await postEvent(eventFor(orderIds.payment), "t=1,v1=00");
   assert.equal(invalidSignature.status, 400, "invalid webhook signatures are rejected");
 
+  await postEvent(eventFor(orderIds.processing));
+  assert.equal(statusOf(orderIds.processing), "paid", "a matching payment arriving before checkout responds must not be lost");
+
   const paymentEvent = eventFor(orderIds.payment);
   const acceptedPayment = await postEvent(paymentEvent);
   assert.equal(acceptedPayment.status, 200);
@@ -169,8 +166,5 @@ try {
     child.kill("SIGTERM");
     await exited;
   }
-  for (const [file, backup] of backups) {
-    if (backup === null) fs.rmSync(file, { force: true });
-    else fs.writeFileSync(file, backup);
-  }
+  fs.rmSync(dataDir, { recursive: true, force: true });
 }

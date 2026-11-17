@@ -24,7 +24,7 @@ export const EXPANSION5_TEMPLATES: Theme[] = [
     id: "dental-gentle-room",
     name: "Gentle Room",
     industry: "Dental Specialties",
-    image: "/images/ind-dental-gentle.jpg",
+    image: "/images/catalog/dental-gentle-room.jpg",
     realImage: "/images/real/dentist-with-patient.jpg",
     blurb: "A calm, appointment-first dental site for practices that win on bedside manner rather than on being the cheapest chair in town.",
     palette: {

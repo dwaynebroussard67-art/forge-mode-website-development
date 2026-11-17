@@ -14,8 +14,8 @@ import { downloadText, downloadZip } from "../lib/exporter";
 import { buildManualContent, generateContent, normalizeGeneratedContent } from "../lib/contentEngine";
 import { quickStartBrief } from "../lib/quickStart";
 import { renderMulti, renderSite } from "../lib/renderSite";
-import { apiUrl, health, serverUp, validateCode } from "../lib/store";
-import { MEMBERSHIP, MANUAL_PAY, priceFor, SITE, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
+import { apiUrl, health, validateCode } from "../lib/store";
+import { MEMBERSHIP, priceFor, SITE } from "../config/site";
 import { getTemplate, industryList, templates } from "../data/templates";
 import { loadIntake, resolveIntake } from "../lib/intake";
 import { blankManualBrief, type Brief, type FeaturePick, type ManualBrief, type OrderRecord, type SiteContent } from "../lib/types";
@@ -327,7 +327,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
   const [campaign, setCampaign] = useState("website-launch");
   const [stripeLive, setStripeLive] = useState<boolean | null>(null);
   const [payLinkLive, setPayLinkLive] = useState(false);
-  const [apiDown, setApiDown] = useState(false);
+  const [apiDown, setApiDown] = useState(true);
   const [membershipAvailable, setMembershipAvailable] = useState(false);
   const [plan, setPlan] = useState<"onetime" | "membership">("onetime");
   const [customerName, setCustomerName] = useState("");
@@ -422,12 +422,14 @@ function BuilderProject({ projectId }: { projectId: string }) {
     if (!checkoutOpen) return;
     setStripeLive(null);
     setPayLinkLive(false);
-    setApiDown(false);
+    setApiDown(true);
     setMembershipAvailable(false);
-    // No API host at all (static frontend only)? Fall back to the public
-    // Stripe payment link so the customer can still pay tonight.
-    void serverUp().then((up) => setApiDown(!up));
+    // Fail closed until the order desk confirms it is available. An untracked
+    // payment cannot create an order or unlock files.
+    let active = true;
     void health().then((h) => {
+      if (!active) return;
+      setApiDown(h?.ok !== true);
       setStripeLive(!!h?.stripe);
       setPayLinkLive(!!h?.checkoutFallback && !h?.stripe);
       const available = !!h?.membershipAvailable;
@@ -438,6 +440,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
         setCodeMsg("");
       }
     });
+    return () => { active = false; };
   }, [checkoutOpen]);
 
   /* The Quick Start hand-off calls this with the brief it just patched.
@@ -1148,7 +1151,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
       {/* checkout modal */}
       {checkoutOpen && (
         <div className="modal fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" onClick={() => setCheckoutOpen(false)}>
-          <div className="fm-card w-full max-w-lg p-7" onClick={(e) => e.stopPropagation()}>
+          <div className="fm-card max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto p-7" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1163,14 +1166,9 @@ function BuilderProject({ projectId }: { projectId: string }) {
                       Secure Stripe payment link
                     </span>
                   )}
-                  {stripeLive === false && !payLinkLive && !(apiDown && (STRIPE_PAY_LINK || MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal)) && (
+                  {stripeLive === false && !payLinkLive && (
                     <span className="rounded-full bg-ember/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-ember">
                       Online payment unavailable
-                    </span>
-                  )}
-                  {apiDown && (STRIPE_PAY_LINK || MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) && (
-                    <span className="rounded-full bg-go/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-go">
-                      {STRIPE_PAY_LINK ? "Secure Stripe payment" : "Pay from your phone"}
                     </span>
                   )}
                 </div>
@@ -1184,6 +1182,11 @@ function BuilderProject({ projectId }: { projectId: string }) {
               <button onClick={() => setCheckoutOpen(false)} className="text-muted hover:text-ink"><X size={20} /></button>
             </div>
 
+            {apiDown && (
+              <div role="status" className="mt-5 rounded-xl border border-ember/30 bg-ember/5 p-5 text-sm leading-relaxed">
+                The order desk is unavailable or still being checked. Please do not send payment; an order and file access cannot be confirmed here right now. Contact <a className="underline" href={`mailto:${SITE.email}`}>{SITE.email}</a> for help.
+              </div>
+            )}
             <div className="mt-6 grid grid-cols-2 gap-3">
               {(
                 [
@@ -1280,53 +1283,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
               {plan === "membership" && <p className="mt-2 text-right text-[10px] leading-relaxed text-muted">Then ${MEMBERSHIP.price}/mo recurring; selected feature add-ons are charged once. Contact {SITE.email} to request cancellation. Sentinel monitoring is not included.</p>}
             </div>
 
-            {apiDown && (STRIPE_PAY_LINK || MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) ? (
-              <div className="mt-5 rounded-xl border border-go/40 bg-go/5 p-5">
-                <p className="font-display text-sm font-bold">Pay ${amount} now — no account, no waiting</p>
-                {STRIPE_PAY_LINK ? (
-                  <>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">
-                      Secure Stripe payment. Type <strong>${amount}</strong> on the Stripe page and use your
-                      real email{customerEmail.trim() ? ` (${customerEmail.trim()})` : ""} so we can match your
-                      payment instantly. We email to confirm scope and timing right after.
-                    </p>
-                    <a href={STRIPE_PAY_LINK} target="_blank" rel="noreferrer" className="btn-ember mt-4 w-full justify-center !py-3.5">
-                      <CreditCard size={16} /> Pay ${amount} securely
-                    </a>
-                  </>
-                ) : (
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Send <strong>${amount}</strong> with your name in the note, then email the screenshot
-                    to {SITE.email} — we confirm scope and timing right after.
-                  </p>
-                )}
-                {portalOrderId && (
-                  <p className="mt-3 rounded-lg border border-line bg-paper-2 p-3 text-xs leading-relaxed text-ink">
-                    Put your order ID <strong className="font-mono">{portalOrderId}</strong> in the payment note so we can match your money to your order.
-                  </p>
-                )}
-                {(MANUAL_PAY.cashapp || MANUAL_PAY.zelle || MANUAL_PAY.paypal) && (
-                  <div className="mt-3 space-y-2 border-t border-go/30 pt-3">
-                    {MANUAL_PAY.cashapp && (
-                      <a href={cashAppUrl(MANUAL_PAY.cashapp)} target="_blank" rel="noreferrer" className="btn-ghost w-full justify-center !py-2.5 !text-xs">
-                        <CreditCard size={14} /> Cash App {MANUAL_PAY.cashapp} — send ${amount}
-                      </a>
-                    )}
-                    {MANUAL_PAY.paypal && (
-                      <a href={MANUAL_PAY.paypal} target="_blank" rel="noreferrer" className="btn-ghost w-full justify-center !py-2.5 !text-xs">
-                        <CreditCard size={14} /> PayPal — send ${amount}
-                      </a>
-                    )}
-                    {MANUAL_PAY.zelle && (
-                      <p className="text-center text-xs leading-relaxed text-muted">
-                        Zelle <strong>${amount}</strong> to <strong>{MANUAL_PAY.zelle}</strong> from your bank app
-                      </p>
-                    )}
-                  </div>
-                )}
-                <p className="mt-2 text-center text-[11px] text-muted">Prefer to talk first? {SITE.email}</p>
-              </div>
-            ) : (
+            {!apiDown && (
               <button onClick={placeOrder} className="btn-ember mt-5 w-full justify-center !py-3.5">
                 <CreditCard size={16} /> {stripeLive === true || payLinkLive ? "Continue to secure checkout" : "Submit order request"}
               </button>
