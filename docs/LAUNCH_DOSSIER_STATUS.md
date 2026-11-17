@@ -2,7 +2,11 @@
 
 Checked October 24, 2026. **Not production-ready; this is a status audit, not completion certification.** No production schema, auth, billing, DNS, or hosting changes were made in this audit. Stripe credentials are out of scope. Other Misfit/Antisocial projects are out of scope for this repository and were not changed.
 
-## Urgent contact / hiring repairs in this branch
+## Latest owner relay — accepted
+
+PR #40 is merged. The active migration branch is `arena/560747ae-forge-mode-website-development`. Launch scope is **builds plus Sentinel subscriptions**, superseding the earlier builds-only default. Subscription implementation is authorized; charging customers and production activation are not. See `docs/SENTINEL_SUBSCRIPTION_REQUIREMENTS.md` for the recurring-billing and manual-service acceptance requirements. Staff credential reset and revocation of the owner-reported exposed GitHub token remain unverified owner tasks.
+
+## Urgent contact / hiring repairs from PR #40
 
 - Removed the former business phone from source and the three advertising/job documents; business email is the contact channel. Applicant phone input remains optional: it is their contact information, not the removed business number.
 - Successful `/careers` submission now opens `/intake?code=...` using only the server-issued receipt. Retains a receipt fallback, saves the private code if browser storage permits, and does not manufacture an offline application.
@@ -33,7 +37,7 @@ Checked October 24, 2026. **Not production-ready; this is a status audit, not co
 | WP1 | Schema foundation implemented in this branch: 20 RLS tables, typed cents/status/FK constraints, append-only audit, 16 training seeds, catalog-generated types; 127 local PostgreSQL assertions pass | Hosted migration application and Supabase security/performance advisor checks remain pending; see `supabase/README.md` |
 | WP2 | Existing Node PBKDF2/token login remains | Supabase Auth migration, owner bootstrap, admin MFA, auth regressions, retire old token signing |
 | WP3 | Existing long-running Node/file API remains | Edge router, database/Storage adapters, persistent rate limits, route inventory, CORS and adapted integration tests |
-| WP4 | Existing Node checkout/webhook code and tests exist, not an Edge port | Transactional payment/idempotency implementation, audit writes, fixture validation on target runtime; Stripe handoff remains separate |
+| WP4 | Existing Node checkout/webhook code and tests exist, not an Edge port | Transactional payment/idempotency implementation, Sentinel recurring billing lifecycle, audit writes, fixture validation on target runtime; Stripe handoff remains separate |
 | WP5 | Existing Node interval scheduler remains | Leased job queue, authenticated cron dispatch, DST-safe scheduling, crash/concurrency/dead-letter tests |
 | WP6 | Existing Node SMTP notifier remains | Gmail API authorization + implementation, durable delivery/counting and deployed delivery test |
 | WP7 | Current spec-site disk storage remains | Private Storage + isolated Cloudflare preview endpoint and hostile HTML browser tests |
@@ -53,8 +57,8 @@ Checked October 24, 2026. **Not production-ready; this is a status audit, not co
 7. **CSP / previews:** main UI currently uses dynamic inline styles/blob/export/iframe behavior; test a restrictive policy before enforcing it. Hostile generated HTML needs sandbox isolation and must not inherit main-origin authority. Do not expose a Storage service key in Pages output or previews.
 8. **SMTP / Gmail:** connected Gmail access is not automatically an application's durable OAuth refresh token. Establish approved OAuth handling and secret storage; never ask for a token in chat. Email failure must not discard an application; use a durable outbox for retries.
 9. **Backups:** encrypt before artifact upload, cover schema/roles/data and private Storage objects as appropriate, define retention and owner key custody, and prove restoration. A successful upload is not a restore test.
-10. **Branching:** this Arena session is fixed to its existing branch and PR #40. It cannot create a separate branch per work package. Use bounded commits/checklists here, or schedule separate sessions/PRs for the migration packages; never push directly to the default branch.
+10. **Branching:** PR #40 is already merged; this Arena session is fixed to `arena/560747ae-forge-mode-website-development`. It cannot create a separate branch per work package. Use bounded commits/checklists here, or schedule separate sessions/PRs for the migration packages; never push directly to the default branch.
 
 ## Owner decisions — approved October 24, 2026
 
-The owner approved the defaults: D1 Cloudflare Pages + Supabase; D2 one-time builds only with membership disabled; D3 email-only contact; D4 cloud-inaccessible site-copy model off at launch; D5 Supabase Auth + admin MFA; D6 use the already-existing `forge-mode` project (not a duplicate). This authorizes implementation of the migration packages. Production release, DNS cutover and Stripe activation remain separate approval gates. No live schema/auth/data change has yet been performed in this package.
+The owner approved the defaults: D1 Cloudflare Pages + Supabase; D2 builds plus Sentinel subscriptions (corrected by the latest owner relay); D3 email-only contact; D4 cloud-inaccessible site-copy model off at launch; D5 Supabase Auth + admin MFA; D6 use the already-existing `forge-mode` project (not a duplicate). This authorizes implementation of the migration packages. Production release, DNS cutover and Stripe activation remain separate approval gates. No live schema/auth/data change has yet been performed in this package.

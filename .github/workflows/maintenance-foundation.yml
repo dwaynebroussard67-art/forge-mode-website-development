@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:database
+      - run: npm run test:sentinel-monitor
+      - run: npm run test:sentinel-billing
       - run: npm run check:foundation
       - run: npm run test:customer-pilot
         env:

@@ -1,4 +1,4 @@
-import { Check, HandCoins, KeyRound, LogOut, Package, Plus, Settings, Tags, Trash2, Users } from "lucide-react";
+import { Check, HandCoins, KeyRound, LogOut, Package, Plus, Settings, ShieldCheck, Tags, Trash2, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { MLabel } from "../components/ui";
 import {
@@ -13,6 +13,7 @@ import { HIRING_LANGUAGES, HIRING_MARKETS } from "../data/hiringLocales";
 import { isAdmin } from "../lib/portal";
 import TeamTab from "./admin/TeamTab";
 import TrainingTab from "./admin/TrainingTab";
+import SentinelTab from "./admin/SentinelTab";
 import type { ApplicationRecord, CodeRecord, DealRecord, LeadRecord, OrderRecord } from "../lib/types";
 import { cn } from "../utils/cn";
 
@@ -50,7 +51,7 @@ export default function Admin() {
   const [pass, setPass] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"pipeline" | "team" | "training" | "deals" | "orders" | "codes" | "setup" | "intake">("pipeline");
+  const [tab, setTab] = useState<"pipeline" | "team" | "training" | "deals" | "orders" | "codes" | "intake" | "sentinel" | "setup">("pipeline");
 
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -401,6 +402,7 @@ export default function Admin() {
             ["orders", "Orders", <Package size={14} key="p" />],
             ["codes", "Codes", <Tags size={14} key="t" />],
             ["intake", "Intake", <KeyRound size={14} key="k" />],
+            ["sentinel", "Sentinel", <ShieldCheck size={14} key="s2" />],
             ["setup", "Setup", <Settings size={14} key="s" />],
           ] as const
         ).map(([id, label, icon]) => (
@@ -422,6 +424,9 @@ export default function Admin() {
 
       {/* ── training content (dossier §2, §5) ── */}
       {tab === "training" && <TrainingTab />}
+
+      {/* ── Sentinel monitors (owner grants; no billing required) ── */}
+      {tab === "sentinel" && <SentinelTab />}
 
       {/* ── pipeline ── */}
       {tab === "pipeline" && (

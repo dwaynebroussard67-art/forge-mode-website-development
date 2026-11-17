@@ -21,7 +21,7 @@ Customer prices are read from `src/config/pricing.json`; the frontend and API us
 | One-rep sales and additions | 25% of the recorded sale amount |
 | Shared sale | 45% combined commission, split evenly (22.5% of sale per rep), recorded through `/queue` with a second active rep account |
 | Forge Membership | $49/month reference price; recurring checkout is disabled by default and must not be offered until production fulfillment, renewal, payment, and cancellation handling are verified |
-| Forge Sentinel | Free manual audit and local repair preview; proposed $29/$79/$199 plans are not available for purchase |
+| Forge Sentinel | Scheduled monitoring plans at $29/$79/$199 per month with a 14-day Watch trial; free manual audit always available |
 
 The former $50 tier-3/4 monthly-plan bonus is inactive for new sales. New client-supplied tier labels do not create a bonus; historical records may retain legacy values.
 

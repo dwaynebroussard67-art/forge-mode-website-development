@@ -89,9 +89,9 @@ export default function Templates() {
         label="Template library"
         title={<>Pick the vibe. <Italic>We forge the rest.</Italic></>}
       >
-        {totalTemplates} finished websites across {totalGroups} categories. Open a category like a book,
-        flip through its pages, and click any page to open the actual site — live, clickable, one to ten
-        pages deep. Nothing here is a screenshot.
+        {totalTemplates} browsable website drafts across {totalGroups} categories. Open a category like a book,
+        flip through its pages, and preview each site's real rendered HTML — clickable, one to ten pages deep.
+        These are examples, not publish-ready business websites: verify every fact and replace sample content before launch. Nothing here is a screenshot.
       </SectionHead>
 
       {/* ── controls ── */}

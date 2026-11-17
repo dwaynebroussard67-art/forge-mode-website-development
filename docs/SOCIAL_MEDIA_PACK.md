@@ -9,7 +9,7 @@ This replaces the earlier draft in this file. Do not reuse old claims about 24-h
 - Customers can preview and export files from the Builder. Draft/sample business claims must be reviewed and verified or removed by the customer before export.
 - Scope, add-ons, and expected timing are agreed project by project. “If the price is right, we’ll start tonight” is a slogan, not a start-date or 24-hour delivery guarantee.
 - Hosting and domains are separate. Do not claim a site has been published, a domain connected, or hosting included unless that specific job is confirmed.
-- Forge Sentinel offers a free manual audit and local repair preview. Scheduled monitoring, customer-site alerts, paid Sentinel plans, and automatic deployment are not live.
+- Forge Sentinel monitors registered sites on a schedule with email and signed-webhook alerts, per-site history, printable reports, and repairs that ship only after the customer approves them (delivered to the customer's own deploy hook). Plans are $29 / $79 / $199 per month with a 14-day Watch trial; the manual nine-check audit is free. Never describe Sentinel as continuous monitoring, an uptime SLA, or an automatic deployment service.
 - The $49/month membership is a reference price only. Recurring checkout is disabled until fulfillment, renewal, and cancellation handling are ready.
 - App development and free ministry websites are not currently offered products. Do not advertise either as available.
 

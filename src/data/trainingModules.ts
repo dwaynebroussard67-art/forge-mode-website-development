@@ -47,7 +47,7 @@ Forge Mode Development is based in Abbeville, Louisiana. Project scope and timin
 - **Custom builds** start at **$500** and require an approved scope and quote. Do not describe unbuilt or untested work as available.
 - **Forge Membership** is listed at **$49/month**, but recurring checkout is disabled unless the owner enables and configures it. Do not offer it as available until payment handling, fulfillment, renewal, and cancellation are verified in the live environment.
 - **One-time builds** include an export of the agreed site files. Customers choose and pay for hosting and domains separately unless their written scope says otherwise.
-- **Forge Sentinel** currently offers a free manual audit of supplied HTML and a local repair preview. Scheduled monitoring, alerts, paid monitoring plans, and automatic deployment are not live.
+- **Forge Sentinel** offers scheduled monitoring for registered sites: hourly-to-weekly scans, email and signed-webhook alerts, per-site history, and printable reports. Auto-Heal plans add repair proposals that the customer must review and approve before anything is delivered to their own deploy hook. Plans are $29 / $79 / $199 per month with a 14-day Watch trial; Stripe activates them when billing is configured, otherwise the owner activates them. The manual nine-check audit is free. Never describe Sentinel as an uptime SLA or as automatic deployment.
 
 Commission: **25% base on the amount recorded for the sale**. The server recalculates it from the current pricing file; new monthly-tier labels do not create a bonus. The former $50 tier-3/4 bonus is inactive for new sales, and no tiered monthly customer plan is currently offered. Example base amounts: a $149 starter pays $37.25; a $399 five-page build pays $99.75; a $500 custom build pays $125. Confirm figures against current terms; these are arithmetic examples, not payout guarantees.`,
   },
@@ -108,7 +108,7 @@ If they agree, explain what information you used and ask permission before shari
 
 > “A one- or two-page build is $149; three pages are $249. We will confirm the scope, included features, price, and expected timing for your project before you order. You receive the agreed exported files; hosting and domain costs are separate.”
 
-Forge Membership is listed at $49/month, but recurring checkout is disabled unless the owner enables and configures it. Do not describe it as available until production payment handling, fulfillment, renewal, and cancellation are verified. Sentinel is a free manual audit and local repair preview, not ongoing monitoring. Do not promise SEO results, lead volume, overnight delivery, or unsupported features.
+Forge Membership is listed at $49/month, but recurring checkout is disabled unless the owner enables and configures it. Do not describe it as available until production payment handling, fulfillment, renewal, and cancellation are verified. Sentinel monitoring is a separate monthly plan ($29 Watch, $79 Auto-Heal, $199 Agency) with a 14-day trial. Scans check the HTML a site serves; they are not an uptime SLA, and repairs ship only after the customer approves them. Do not promise SEO results, lead volume, overnight delivery, or unsupported features.
 
 Requests outside current Ready features require review. Custom builds start at **$500** and must be scoped and quoted before the customer agrees.`,
   },

@@ -65,7 +65,7 @@ try {
   assert.match(html, /src="\/images\/brand-studio\.jpg"/, "unsafe image schemes are replaced");
   assert.doesNotMatch(html, /javascript:window\.__forgeXss/, "active image schemes are never rendered");
   assert.doesNotMatch(html, /<\/script><script>window\.__forgeXss/, "script-context data cannot break out of its script");
-  assert.match(html, /data-forge-contact/, "contact handling uses the safe script bridge");
+  assert.doesNotMatch(html, /data-forge-contact|data-contact-form/, "roadmap lead capture is not emitted in generated sites");
 
   const dom = new JSDOM(html, { url: "https://forge.test/", runScripts: "dangerously" });
   assert.equal(dom.window.__forgeXss, undefined, "hostile customer/model strings do not execute");

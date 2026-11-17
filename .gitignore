@@ -26,6 +26,11 @@ server/data/training_progress.json
 server/data/gifts.json
 server/data/pipeline_runs.json
 server/data/spec-sites/
+server/data/sentinel_sites.json
+server/data/sentinel_scans.json
+server/data/sentinel_alerts.json
+server/data/sentinel_repairs.json
+server/data/sentinel_events.json
 
 # Temp test harnesses and archives
 .smoke/

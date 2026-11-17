@@ -9,6 +9,7 @@ import { generateContent } from "../lib/contentEngine";
 import type { Brief } from "../lib/types";
 import { cn } from "../utils/cn";
 import { downloadText } from "../lib/exporter";
+import SentinelConsole from "../components/SentinelConsole";
 
 const SAMPLE_HTML = `<!doctype html><html><head><title>Test</title></head><body><h1>Coco's Barbershop</h1><p>Walk in a stranger, walk out family.</p><a href="javascript:void(0)"></a><img src="/images/ind-barber.jpg"><a href="http://example.com" target="_blank">External</a></body></html>`;
 
@@ -22,6 +23,7 @@ export default function Sentinel() {
   const [scanError, setScanError] = useState("");
   const [activeTab, setActiveTab] = useState<"audit" | "manifest" | "heal">("audit");
   const [demoMode, setDemoMode] = useState(true);
+  const [view, setView] = useState<"monitor" | "audit">("monitor");
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // Generate demo site on mount
@@ -116,28 +118,51 @@ export default function Sentinel() {
         <div className="mb-8 rounded-[24px] bg-ink p-8 text-white md:p-12">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-3xl">
-              <p className="mlabel on-dark flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> Forge Sentinel — Site Audit Preview</p>
-              <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">Find the rough edges. <span className="text-ember">Review the repair.</span></h1>
-              <p className="mt-4 max-w-2xl text-white/70">Run a manual 9-check audit on pasted HTML or a public URL, then preview safe HTML fixes. Scheduled customer-site monitoring, alerts, subscriptions, and automatic deployment are not live.</p>
+              <p className="mlabel on-dark flex items-center gap-2"><ShieldCheck size={14} className="text-ember" /> Forge Sentinel — Site Monitoring</p>
+              <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">Watch the site. <span className="text-ember">Approve the repair.</span></h1>
+              <p className="mt-4 max-w-2xl text-white/70">Register a site, prove you control it, and Sentinel scans it on your schedule — recording every result, emailing and webhooking you when it degrades, and proposing safe repairs you approve before anything ships. The manual 9-check audit is still free below.</p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Build manifest</span>
-                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Intent checks</span>
-                <span className="rounded-full border border-ember/40 bg-ember/20 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest text-ember">Manual preview</span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Scheduled scans</span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest">Email + webhook alerts</span>
+                <span className="rounded-full border border-ember/40 bg-ember/20 px-4 py-1.5 font-mono text-[11px] uppercase tracking-widest text-ember">Approved repairs</span>
               </div>
             </div>
             <div className="grid gap-3 rounded-[18px] border border-white/15 bg-white/5 p-5">
-              <div className="flex items-center gap-3"><Activity size={18} className="text-ember" /><span className="font-mono text-xs">Manual scans only — no customer-site schedule</span></div>
-              <div className="flex items-center gap-3"><Lock size={18} className="text-ember" /><span className="font-mono text-xs">Pasted HTML is checked in your browser; URL scans go to the API</span></div>
-              <div className="flex items-center gap-3"><FileCheck size={18} className="text-ember" /><span className="font-mono text-xs">Manifests are checksums, not cryptographic signatures</span></div>
+              <div className="flex items-center gap-3"><Activity size={18} className="text-ember" /><span className="font-mono text-xs">Owner-verified sites scanned on a schedule</span></div>
+              <div className="flex items-center gap-3"><Lock size={18} className="text-ember" /><span className="font-mono text-xs">A manage key per site; no shared passwords</span></div>
+              <div className="flex items-center gap-3"><FileCheck size={18} className="text-ember" /><span className="font-mono text-xs">Repairs ship only when you approve them</span></div>
               <div className="mt-2 grid grid-cols-3 gap-3 text-center">
                 <div><p className="font-display text-2xl font-bold text-ember">9</p><p className="font-mono text-[10px] uppercase">checks</p></div>
                 <div><p className="font-display text-2xl font-bold text-ember">2 MB</p><p className="font-mono text-[10px] uppercase">input cap</p></div>
-                <div><p className="font-display text-2xl font-bold text-ember">Free</p><p className="font-mono text-[10px] uppercase">manual audit</p></div>
+                <div><p className="font-display text-2xl font-bold text-ember">14 days</p><p className="font-mono text-[10px] uppercase">free trial</p></div>
               </div>
             </div>
           </div>
         </div>
 
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          {([
+            ["monitor", "Monitoring console"],
+            ["audit", "Manual audit"],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setView(id)}
+              className={cn("rounded-full px-5 py-2.5 font-display text-sm font-bold", view === id ? "bg-ink text-white" : "border border-line bg-white hover:border-ember")}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="ml-auto font-mono text-[10px] uppercase tracking-widest text-muted">
+            {view === "monitor" ? "Registered sites · schedules · alerts · repairs" : "Paste HTML or a public URL · 9 checks"}
+          </span>
+        </div>
+
+        {view === "monitor" && <SentinelConsole />}
+
+        {view === "audit" && (
+        <>
         <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
           {/* Left controls */}
           <div className="space-y-5">
@@ -199,12 +224,13 @@ export default function Sentinel() {
             )}
 
             <div className="fm-card border-ember/30 bg-ember/5 p-6">
-              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> Current availability</p>
+              <p className="mlabel ember flex items-center gap-2"><Zap size={13} /> What this tab does</p>
               <ul className="mt-3 space-y-2 text-xs leading-relaxed">
-                <li><strong>Available:</strong> Free manual audit and local repair preview</li>
-                <li><strong>URL scan:</strong> Requires the separately hosted Forge API</li>
-                <li><strong>Not live:</strong> Scheduled monitoring, email alerts, hosted auto-heal, and agency controls</li>
-                <li><strong>Planned prices:</strong> $29 / $79 / $199 per month; no Sentinel subscription is currently sold here</li>
+                <li><strong>Free:</strong> ninth-check audit on pasted HTML or a public URL</li>
+                <li><strong>Local:</strong> pasted HTML is checked in your browser; URL scans go to the API</li>
+                <li><strong>Repair preview:</strong> deterministic safe fixes you can inspect or download</li>
+                <li><strong>Deploy:</strong> nothing is written to a live site from this tab</li>
+                <li><strong>Ongoing:</strong> scheduled monitoring lives in the Monitoring console tab</li>
               </ul>
               <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-muted">A local repair preview does not deploy changes to a customer site.</p>
             </div>
@@ -308,10 +334,12 @@ export default function Sentinel() {
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-3">
-          <div className="fm-card p-6"><p className="mlabel ember">Audit</p><h3 className="font-display mt-2 font-bold">Check a supplied page</h3><p className="mt-2 text-xs leading-relaxed text-muted">The manual audit checks links, images, accessibility hints, SEO, contact details, performance signals, security patterns, and the optional manifest.</p></div>
+          <div className="fm-card p-6"><p className="mlabel ember">Audit</p><h3 className="font-display mt-2 font-bold">Check a supplied page</h3><p className="mt-2 text-xs leading-relaxed text-muted">The audit checks links, images, accessibility hints, SEO, contact details, performance signals, security patterns, provenance, and intent.</p></div>
           <div className="fm-card p-6"><p className="mlabel ember">Repair</p><h3 className="font-display mt-2 font-bold">Review a patched copy</h3><p className="mt-2 text-xs leading-relaxed text-muted">Safe changes are previewed in a downloadable HTML copy. Nothing is deployed to a live site; inspect the output before using it.</p></div>
-          <div className="fm-card border-ink bg-ink p-6 text-white"><p className="mlabel on-dark">Availability</p><h3 className="font-display mt-2 font-bold">Manual beta — free</h3><p className="mt-2 text-xs leading-relaxed text-white/70">The $29 / $79 / $199 monitoring tiers are planned, not available for purchase. There is no scheduled customer-site monitoring or subscription checkout today.</p></div>
+          <div className="fm-card border-ink bg-ink p-6 text-white"><p className="mlabel on-dark">Ongoing</p><h3 className="font-display mt-2 font-bold">Monitoring console</h3><p className="mt-2 text-xs leading-relaxed text-white/70">Register a site, publish the verification token, and Sentinel scans it on your schedule with alerts, history, and approved repairs.</p></div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

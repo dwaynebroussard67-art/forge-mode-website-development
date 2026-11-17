@@ -43,7 +43,9 @@
     "test:customer-pilot": "node scripts/customer-experience-pilot.mjs",
     "test:hiring": "node scripts/test-hiring-journey.mjs",
     "test:database": "node scripts/test-database-foundation.mjs",
-    "db:generate": "node scripts/test-database-foundation.mjs --generate"
+    "db:generate": "node scripts/test-database-foundation.mjs --generate",
+    "test:sentinel-monitor": "node scripts/test-sentinel-monitor.mjs",
+    "test:sentinel-billing": "node scripts/test-sentinel-billing.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
@@ -67,6 +69,6 @@
     "playwright-core": "1.64.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
-    "vite": "7.3.6"
+    "vite": "7.3.8"
   }
 }

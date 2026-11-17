@@ -46,6 +46,7 @@ The offline content engine still works without a model; one-time live checkout a
 | Public site (home, Headliners, templates, pricing, about, contact, **hiring/application form**) | `src/pages/*` |
 | **Build Studio** — brief → AI populate → live preview → Forge Mode → extract → Stripe checkout | `src/pages/Builder.tsx` |
 | **Notes ingest** — organize operator-supplied material into the brief (auto-picks the template); it does not independently research or verify facts | `src/lib/intel.ts`, `src/components/IntelIngest.tsx` |
+| **Forge Sentinel** — scheduled site monitoring, alerts, approved repairs, printable reports; plus the free nine-check manual audit | `server/sentinelMonitor.mjs`, `src/components/SentinelConsole.tsx`, `src/lib/sentinel.ts` |
 | Template themes — 132 original templates across 50 categories (base 44, five catalog waves, plus four South Louisiana headliners in `templatesExpansion4.ts`) | `src/data/templates.ts`, `src/data/templatesExpansion*.ts` |
 | **Headliners** — four featured, ready-to-personalize starting points; Big Dog (10), Big (7), Stout (4), and Stocky (3) page presets link directly to the Builder | `src/data/headliners.ts`, `src/components/HeadlinerGrid.tsx`, `src/pages/Headliners.tsx` |
 | **The library shelf** — department → book (category) → page (template); uncurated categories still get a cover | `src/data/templateGroups.ts` |
@@ -99,11 +100,15 @@ The offline content engine still works without a model; one-time live checkout a
   computes both ledger shares. The owner controls paid status for the sale. The former $50
   tier-3/4 monthly-plan bonus is inactive for new sales; client-supplied tiers are ignored.
   Historical records may retain legacy values.
-- **Forge Sentinel (manual beta).** The app can run a 9-check audit on pasted
-  HTML and preview safe local repairs. Public URL scans require the separately
-  hosted API. Scheduled customer-site monitoring, alerts, paid plans, and
-  automatic deployment are not live. Build manifests use non-cryptographic
-  hashes and are not signatures. See `docs/AUTOMATION.md` for the current scope.
+- **Forge Sentinel (monitoring + free audit).** Register a site, publish a
+  verification token, and the API scans it on a schedule with email and signed
+  webhook alerts, per-site history, and printable reports. Auto-Heal plans add
+  repair proposals that ship only after approval, through the customer's own
+  deploy hook. Plans are $29 / $79 / $199 per month with a 14-day Watch trial;
+  Stripe checkout activates them when configured, otherwise the owner does. The
+  nine-check manual audit on pasted HTML or a public URL is always free. Build
+  manifests use non-cryptographic hashes and are not signatures. See
+  `docs/SENTINEL_STANDALONE_README.md` and `docs/AUTOMATION.md`.
 - **The qualification checklist.** Reps record assertions about private ownership,
   five-plus years in business, and limited web presence. The pipeline does not verify
   those claims; document sources and confirm them before outreach.

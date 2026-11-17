@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pricing = JSON.parse(fs.readFileSync(path.join(root, "src/config/pricing.json"), "utf8"));
 const closet = fs.readFileSync(path.join(root, "src/data/featureCloset.ts"), "utf8");
+const serverIndex = fs.readFileSync(path.join(root, "server/index.mjs"), "utf8");
 const errors = [];
 
 for (let pages = 1; pages <= 10; pages++) {
@@ -28,6 +29,12 @@ for (const line of closet.split(/\r?\n/)) {
   if (id && tier && state) closetRows.set(id, { tier, state });
 }
 const configured = pricing.featurePrices || {};
+const fallbackPriceBlock = serverIndex.match(/featurePrices:\s*\{([\s\S]*?)\n\s*\}/)?.[1];
+const fallbackPrices = new Map();
+if (!fallbackPriceBlock) errors.push("Server fallback feature price map is missing");
+else for (const match of fallbackPriceBlock.matchAll(/["']?([a-z0-9-]+)["']?\s*:\s*(-?\d+(?:\.\d+)?)/gi)) {
+  fallbackPrices.set(match[1], Number(match[2]));
+}
 for (const [id, feature] of closetRows) {
   const hasPrice = Object.hasOwn(configured, id);
   if (feature.state !== "ready" && hasPrice) errors.push(`${feature.state} feature ${id} must not be orderable`);
@@ -40,12 +47,39 @@ for (const [id, feature] of closetRows) {
     if (feature.tier === "founder" && price !== pricing.featureCustomFloor) errors.push(`Founder feature ${id} must use featureCustomFloor`);
   }
 }
+for (const [id, feature] of closetRows) {
+  const hasFallbackPrice = fallbackPrices.has(id);
+  if (feature.state === "ready" && !hasFallbackPrice) errors.push(`Ready feature ${id} has no server fallback price`);
+  if (feature.state !== "ready" && hasFallbackPrice) errors.push(`Server fallback must not make ${feature.state} feature ${id} orderable`);
+  if (hasFallbackPrice) {
+    const fallbackPrice = fallbackPrices.get(id);
+    if (!Number.isInteger(fallbackPrice) || fallbackPrice < 0) errors.push(`Server fallback price for ${id} is invalid`);
+    if (configured[id] !== fallbackPrice) errors.push(`Server fallback price for ${id} does not match pricing.json`);
+  }
+}
 for (const id of Object.keys(configured)) if (!closetRows.has(id)) errors.push(`Price configured for unknown feature ${id}`);
+for (const id of fallbackPrices.keys()) if (!closetRows.has(id)) errors.push(`Server fallback price configured for unknown feature ${id}`);
+
+/* Sentinel monitoring plans are subscriptions, not build features, so they
+ * live outside featurePrices. The three published prices must stay positive,
+ * ordered by capability, and match the site counts the monitor enforces. */
+const sentinelTiers = pricing.sentinelTiers || {};
+const expectedTiers = { watch: 1, autoheal: 1, agency: 20 };
+let previousPrice = 0;
+for (const [id, expectedSites] of Object.entries(expectedTiers)) {
+  const tier = sentinelTiers[id];
+  if (!tier) { errors.push(`Missing Sentinel plan ${id}`); continue; }
+  if (!Number.isInteger(tier.price) || tier.price <= 0) errors.push(`Sentinel plan ${id} needs a positive integer price`);
+  if (!Number.isInteger(tier.sites) || tier.sites <= 0) errors.push(`Sentinel plan ${id} needs a positive site count`);
+  if (tier.price <= previousPrice) errors.push(`Sentinel plans must increase with capability (${id})`);
+  if (tier.sites !== expectedSites) errors.push(`Sentinel plan ${id} must allow ${expectedSites} site(s)`);
+  previousPrice = tier.price;
+}
 
 if (errors.length) {
   console.error("Pricing audit failed:");
   for (const error of errors) console.error(`  - ${error}`);
   process.exitCode = 1;
 } else {
-  console.log(`Pricing audit passed: ${Object.keys(pricing.pagePricing).length} page prices, $${pricing.membershipPrice}/mo, ${Object.keys(configured).length} orderable features.`);
+  console.log(`Pricing audit passed: ${Object.keys(pricing.pagePricing).length} page prices, $${pricing.membershipPrice}/mo, ${Object.keys(configured).length} orderable features, ${Object.keys(sentinelTiers).length} Sentinel plans.`);
 }
