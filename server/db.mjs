@@ -35,17 +35,59 @@ try { fs.chmodSync(DATA_DIR, 0o700); } catch {}
 try { fs.chmodSync(SPEC_SITES_DIR, 0o700); } catch {}
 
 export const dataFile = (n) => path.join(DATA_DIR, n);
+
+/* A table file that cannot be parsed is never silently treated as empty
+ * data: it is set aside as `<name>.corrupt-<timestamp>-<rand>` so an operator
+ * can inspect or restore it, and only then does the reader fall back. Losing
+ * the reference to a bad file destroys evidence silently; keeping it is the
+ * difference between "restore from backup" and "recreate from memory". */
 export const readJson = (n, fb) => {
+  const file = dataFile(n);
   try {
-    return JSON.parse(fs.readFileSync(dataFile(n), "utf8"));
-  } catch {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (err) {
+    /* ENOENT means "never written yet" — the normal first-boot path. Only
+     * quarantine files that exist but cannot be read or parsed. */
+    if (err?.code !== "ENOENT") {
+      try {
+        const quarantine = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(3).toString("hex")}`;
+        fs.renameSync(file, quarantine);
+        console.error(`[db] could not read ${n} (${err?.message || err}); moved aside to ${path.basename(quarantine)}`);
+      } catch { /* nothing more we can do — fall through to the fallback */ }
+    }
     return fb;
   }
 };
+
+/* Writes are crash-safe: serialize to a temp file in the same directory,
+ * fsync it, atomically rename it over the target, then fsync the directory.
+ * A reader always sees either the previous complete file or the new complete
+ * file — never a half-written one. A `.bak` of the last good write is kept
+ * beside the live file so a single bad write is not the end of the data. */
 export const writeJson = (n, v) => {
   const file = dataFile(n);
-  fs.writeFileSync(file, JSON.stringify(v, null, 2), { mode: 0o600 });
+  const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
+  const payload = JSON.stringify(v, null, 2);
+  let fd;
+  try {
+    fd = fs.openSync(tmp, "w", 0o600);
+    fs.writeSync(fd, payload);
+    fs.fsyncSync(fd);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch {}
+    throw err;
+  }
   try { fs.chmodSync(file, 0o600); } catch {}
+  try {
+    const dirFd = fs.openSync(DATA_DIR, "r");
+    try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); }
+  } catch { /* directory fsync is best-effort on filesystems that refuse it */ }
+  try { fs.copyFileSync(file, `${file}.bak`); } catch {}
 };
 
 /* Short uppercase id with a prefix, e.g. T-4F7Q2X. */
@@ -119,6 +161,49 @@ export function publicUser(a, extra = {}) {
     ...extra,
   };
 }
+/** Legacy hash: pbkdf2-sha512 ×50,000. Retained so existing accounts keep
+ * working; do not use for new passwords. */
 export function hashPassword(pass, salt) {
   return crypto.pbkdf2Sync(String(pass ?? ""), salt, 50000, 64, "sha512").toString("hex");
+}
+
+/* ── staff password hashing (strong, async) ──────────────────────────
+ * Legacy accounts verify against pbkdf2-sha512 ×50,000 and are transparently
+ * upgraded to scrypt (N=16384, r=8, p=1) the next time they log in — see
+ * verifyPassword's needsUpgrade. Both paths run async so a slow password
+ * check never freezes the request loop. Strong hashes carry a "s1:" marker
+ * so future parameter bumps are a new marker, not a guessing game. */
+const SCRYPT_PARAMS = Object.freeze({ N: 16384, r: 8, p: 1 });
+
+export function hashPasswordStrong(pass, salt) {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(String(pass ?? ""), String(salt ?? ""), 64, SCRYPT_PARAMS, (err, dk) => {
+      if (err) reject(err);
+      else resolve(`s1:${dk.toString("hex")}`);
+    });
+  });
+}
+
+/** Verify a password against either hash family.
+ *  Returns { ok, needsUpgrade } — needsUpgrade is true only when a legacy
+ *  password verified and should be re-hashed with hashPasswordStrong now. */
+export function verifyPassword(pass, salt, stored) {
+  return new Promise((resolve) => {
+    const storedStr = typeof stored === "string" ? stored : "";
+    if (storedStr.startsWith("s1:")) {
+      const expected = Buffer.from(storedStr.slice(3), "hex");
+      if (expected.length === 0) return resolve({ ok: false, needsUpgrade: false });
+      crypto.scrypt(String(pass ?? ""), String(salt ?? ""), expected.length, SCRYPT_PARAMS, (err, dk) => {
+        if (err) return resolve({ ok: false, needsUpgrade: false });
+        resolve({ ok: crypto.timingSafeEqual(expected, dk), needsUpgrade: false });
+      });
+      return;
+    }
+    crypto.pbkdf2(String(pass ?? ""), String(salt ?? ""), 50000, 64, "sha512", (err, dk) => {
+      if (err) return resolve({ ok: false, needsUpgrade: false });
+      const expected = Buffer.from(storedStr, "hex");
+      const ok = expected.length === dk.length && crypto.timingSafeEqual(expected, dk);
+      resolve({ ok, needsUpgrade: ok });
+    });
+  });
 }

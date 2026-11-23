@@ -6,11 +6,9 @@
  *   Forge it hands off to the full Builder, where checkout happens.
  *
  * The full template library and advanced studio are one tap away for
- * folks who want to browse everything. The AI helper is the same
- * smart-fill engine that already powers the Builder; it does not call
- * out to an external service until a paid API key is wired in, but
- * the UI slot is here and clearly marked so the moment we have keys
- * it's a one-line swap.
+ * folks who want to browse everything. The vibe quick-fill is the
+ * same offline content engine that powers the Builder preview; it does
+ * not call any model or external service.
  */
 
 import {
@@ -55,7 +53,7 @@ export default function QuickStart() {
     tagline: "",
     about: "",
   });
-  const [aiHelper, setAiHelper] = useState(true);
+  const [quickFill, setQuickFill] = useState(true);
 
   const theme = useMemo(() => templates.find((t) => t.id === pick) || templates[0], [pick]);
 
@@ -68,10 +66,10 @@ export default function QuickStart() {
 
   const ready = details.businessName.trim().length > 1 && details.phone.trim().length > 5;
   const handoff = useMemo(() => new URLSearchParams({
-    template: pick, pages: String(pages), quickstart: "1", ai: aiHelper ? "1" : "0",
+    template: pick, pages: String(pages), quickstart: "1", quickfill: quickFill ? "1" : "0",
     name: details.businessName, phone: details.phone, city: details.city,
     tagline: details.tagline, about: details.about, vibe,
-  }), [pick, pages, aiHelper, details, vibe]);
+  }), [pick, pages, quickFill, details, vibe]);
   const builderHref = `/builder?${handoff}`;
   const previewHtml = useMemo(() => step === 3 ? buildPreviewHtml(theme, {
     pages, brief: quickStartBrief(handoff),
@@ -83,7 +81,7 @@ export default function QuickStart() {
         {/* Head */}
         <div className="mb-6 text-center">
           <MLabel ember className="mx-auto justify-center">
-            <Zap size={12} /> Fast start · under 2 minutes
+            <Zap size={12} /> Fast start · in minutes
           </MLabel>
           <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight md:text-4xl">
             Four taps <span className="text-ember">to a live preview.</span>
@@ -128,20 +126,20 @@ export default function QuickStart() {
                 <Sparkles size={18} className="mt-0.5 shrink-0 text-ember" />
                 <div>
                   <p className="font-display text-sm font-bold">
-                    Let the AI guide you (optional, free)
+                    Let the quick-fill guide you (optional, free)
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Answer one question about your vibe and we auto-fill the rest for a faster preview. When paid AI is hooked up this gets smarter — same button, smarter answers.
+                    Answer one question about your vibe and we auto-fill the rest from the offline content engine — no AI is called, nothing leaves your browser. Review every word before you pay.
                   </p>
                   <button
                     type="button"
-                    onClick={() => setAiHelper((v) => !v)}
+                    onClick={() => setQuickFill((v) => !v)}
                     className={cn(
                       "mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-display text-xs font-bold transition-all",
-                      aiHelper ? "bg-ember text-white" : "border border-line bg-white text-muted",
+                      quickFill ? "bg-ember text-white" : "border border-line bg-white text-muted",
                     )}
                   >
-                    <Wand2 size={12} /> {aiHelper ? "AI helper ON" : "AI helper OFF — I'll pick"}
+                    <Wand2 size={12} /> {quickFill ? "Quick-fill ON" : "Quick-fill OFF — I'll pick"}
                   </button>
                 </div>
               </div>
@@ -205,7 +203,7 @@ export default function QuickStart() {
               </div>
             </div>
 
-            {aiHelper && (
+            {quickFill && (
               <div>
                 <p className="mlabel mb-3">What vibe fits you?</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -256,7 +254,7 @@ export default function QuickStart() {
                   autoComplete="organization"
                 />
               </Field>
-              <Field label="Phone * (we'll confirm by text)">
+              <Field label="Phone * (used on your site draft)">
                 <input
                   className="fm-input"
                   type="tel"
@@ -294,7 +292,7 @@ export default function QuickStart() {
               </Field>
             </div>
 
-            {aiHelper && (
+            {quickFill && (
               <div className="flex items-start gap-2 rounded-xl border border-ember/30 bg-ember/5 p-3 text-xs">
                 <Wand2 size={14} className="mt-0.5 shrink-0 text-ember" />
                 <p className="text-ink/80">
@@ -372,7 +370,7 @@ export default function QuickStart() {
         {/* Foot trust row */}
         <div className="mt-8 grid grid-cols-3 gap-3 border-t border-line pt-6 text-center">
           {[
-            [<Clock size={14} />, "~2 minutes"],
+            [<Clock size={14} />, "a few minutes"],
             [<CheckCircle2 size={14} />, "You own the files"],
             [<Phone size={14} />, "We call to confirm"],
           ].map(([icon, label], i) => (

@@ -166,3 +166,7 @@ Full build note, defaults and env knobs: `docs/SALES_PIPELINE.md`.
 
 Studio imagery generated in-house; people & workplace photography from Pexels
 contributors (free license), credited in the footer.
+
+## A note on `docs/`
+
+Most files under `docs/` are working plans, red-team notes and dated audits — not promises and not live state. [`docs/README.md`](docs/README.md) sorts them into **current** (accurate now), **historical** (superseded; kept for the record, not authoritative) and **reference**. When a doc and this README disagree, trust the current docs — and the code.

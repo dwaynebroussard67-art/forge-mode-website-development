@@ -1,6 +1,6 @@
 # Forge Mode database foundation (WP1)
 
-Owner approved the Cloudflare/Supabase defaults on October 24, 2026. Target the **existing** `forge-mode` project, ref `igntycrdenhiyzjsxpwk`; never create a duplicate or touch Misfit projects. This directory is reviewed migration source, not proof of a cloud deployment. No live migration has been executed by this work package.
+Owner approved the Cloudflare/Supabase defaults on October 24, 2026. Target the **existing** `forge-mode` project, ref `igntycrdenhiyzjsxpwk`; never create a duplicate or touch Misfit projects. This directory is reviewed migration source. Update 2026-11-23: WP1+WP2 have since been applied to the hosted `forge-mode` project (ref `igntycrdenhiyzjsxpwk`) after the owner-approved archive of the previously empty Reanchor schema into `archive_reanchor`; see `docs/SUPABASE_SPLIT.md`. Application was via direct SQL in explicit transactions because this project's migration-history table predates the Supabase Management API runner; `list_migrations` therefore still shows 0001–0005. Advisors have not been run.
 
 ## Files / reproducible checks
 
@@ -48,4 +48,4 @@ After applying, record migration versions and run hosted checks for:
 4. Generated types versus the hosted catalog and a fresh-project migration rehearsal.
 5. Exactly 16 curriculum rows and zero synthetic/customer/staff rows before real onboarding.
 
-**WP1 is pending hosted application/advisor validation.** The website still uses the old Node API until WP2/WP3 are implemented and tested. Nothing here deploys the hiring backend, configures Cloudflare, sends email, places a charge, switches DNS or exposes the service role.
+**WP1/WP2 applied 2026-11-23** (schema + curriculum; see `docs/SUPABASE_SPLIT.md`). Advisor validation (security + performance), generated-types refresh against the hosted catalog, and the WP3 service-layer port are still pending. The website still uses the old Node API until WP3 is implemented and tested. Nothing here deploys the hiring backend, configures Cloudflare, sends email, places a charge, switches DNS or exposes the service role.

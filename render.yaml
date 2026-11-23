@@ -34,6 +34,11 @@ services:
       # Render terminates HTTPS at its proxy and forwards plain HTTP.
       - key: FM_TRUST_PROXY
         value: "true"
+      # Trusted proxy hops in front of Node: 1 = Render only. If Cloudflare is
+      # also proxied in front, change this to 2 (rate limiting reads the
+      # X-Forwarded-For entry this many positions from the right).
+      - key: FM_TRUST_PROXY_HOPS
+        value: "1"
       - key: FM_MEMBERSHIP_ENABLED
         value: "false"
       # ── fill once in the Render dashboard ──

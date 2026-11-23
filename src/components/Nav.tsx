@@ -165,7 +165,7 @@ export default function Nav() {
             </div>
           )}
           <Link to="/quickstart" className="btn-ember w-full justify-center">
-            Start a build — under 2 minutes
+            Start a build — in minutes
           </Link>
           <Link to="/admin" className="block text-center font-mono text-[11px] uppercase tracking-widest text-muted-dark hover:text-ember">
             Staff sign in

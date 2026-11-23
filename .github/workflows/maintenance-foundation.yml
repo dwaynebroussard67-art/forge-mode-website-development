@@ -14,7 +14,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
@@ -24,9 +24,37 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+
+      # ── supply-chain and source hygiene ─────────────────────────────
+      - run: npm run secret:scan
+
+      # ── security regressions (launch gate) ─────────────────────────
+      # These used to be manual-only; anything not enforced in CI drifts.
+      - run: npm run test:json-store
+      - run: npm run test:data-safety
+      - run: npm run test:url-safety
+      - run: npm run test:api-security
+      - run: npm run test:api-payment
+      - run: npm run test:api-stripe-webhook
+      - run: npm run test:api-host
+      - run: npm run test:api-proxy
+      - run: npm run security:render
+
+      # ── template/catalog foundation audits ─────────────────────────
+      - run: npm run audit:stack
+      - run: npm run audit:industries
+      - run: npm run audit:variety
+
+      # ── service and pipeline behavior ───────────────────────────────
       - run: npm run test:database
       - run: npm run test:sentinel-monitor
       - run: npm run test:sentinel-billing
+      - run: npm run test:research-bridge
+      - run: npm run test:pipeline-automation
+      - run: npm run test:sales-bots
+
+      # ── build and customer-facing surfaces ──────────────────────────
       - run: npm run check:foundation
       - run: npm run test:customer-pilot
         env:

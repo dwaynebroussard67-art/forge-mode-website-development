@@ -30,8 +30,7 @@ export default function About() {
               <p>
                 We review each brief and confirm scope and delivery timing for that project before
                 work begins. “If the price is right, we start tonight” is our slogan, not a blanket
-                same-day or 24-hour service guarantee. Call or text us; if we miss you, leave a
-                message and we’ll follow up when available.
+                same-day or 24-hour service guarantee. Email is our only contact channel; we reply as soon as we can, and we'll follow up when we're available.
               </p>
               <p>
                 Forge Mode lets you edit text and selected styling in the builder, then export site
@@ -43,7 +42,7 @@ export default function About() {
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
               {[
                 { icon: <Clock size={18} />, t: "Project-specific timing", d: "Scope and delivery timing are confirmed before work begins." },
-                { icon: <Handshake size={18} />, t: "Direct contact", d: "Call or text; leave a message if we miss you." },
+                { icon: <Handshake size={18} />, t: "Direct contact", d: "Email-only contact; we reply as soon as we can." },
                 { icon: <ShieldCheck size={18} />, t: "You keep the files", d: "Download your export and choose where to host it." },
               ].map((v) => (
                 <div key={v.t} className="fm-card p-5">

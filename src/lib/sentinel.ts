@@ -60,14 +60,14 @@ function checkProvenance(html: string): AuditCheck {
   const status: CheckStatus = result.valid ? "pass" : result.manifest ? "warn" : "fail";
   return {
     id: "provenance",
-    label: "Provenance Ledger Integrity",
+    label: "Provenance Manifest Integrity",
     severity: result.valid ? "low" : "high",
     status,
     score: result.valid ? 100 : result.manifest ? 60 : 0,
     evidence: result.valid
       ? [`Chain valid: ${result.sectionsValid}/${result.sectionsTotal} sections`, `Root: ${result.manifest?.chainRoot.slice(0, 16)}`]
       : result.errors.slice(0, 5),
-    fixHint: result.valid ? "Ledger intact" : result.manifest ? "Re-embed the integrity ledger" : "Generate the integrity ledger in Builder",
+    fixHint: result.valid ? "Manifest intact" : result.manifest ? "Re-embed the integrity manifest" : "Generate the integrity manifest in Builder",
     autoFixable: true,
     meta: { verify: result },
   };
