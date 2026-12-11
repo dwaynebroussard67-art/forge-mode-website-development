@@ -675,6 +675,7 @@ export function renderSite(t: Theme, c: SiteContent, opts: RenderOpts): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; object-src 'none'">
 <title>${esc(socialTitle)}</title>
 <meta name="description" content="${esc(socialDescription)}">
 ${canonicalUrl ? `<link rel="canonical" href="${esc(canonicalUrl)}">` : ""}

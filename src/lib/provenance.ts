@@ -1,5 +1,5 @@
 /**
- * Integrity ledger for Forge-built sites.
+ * Integrity manifest for Forge-built sites.
  *
  * Product feature, not a filing: hash each section, chain it to the previous
  * one, embed the manifest in the HTML so a later scan can run offline.

@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { hashPassword, saveUsers, users } from "../server/db.mjs";
+import { hashPasswordStrong, saveUsers, users } from "../server/db.mjs";
 
 if (!stdin.isTTY || !stdout.isTTY || typeof stdin.setRawMode !== "function") {
   console.error("Run this command in an interactive terminal so the password can be entered without echo.");
@@ -94,7 +94,7 @@ try {
   account.name = account.name || "Forge Mode Owner";
   account.role = "owner";
   account.salt = salt;
-  account.hash = hashPassword(password, salt);
+  account.hash = await hashPasswordStrong(password, salt);
   account.tokenVersion = (Number(account.tokenVersion) || 0) + 1;
   account.mustChangePassword = false;
   account.passwordChangedAt = now;

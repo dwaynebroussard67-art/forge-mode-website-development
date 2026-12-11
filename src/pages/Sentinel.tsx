@@ -286,7 +286,7 @@ export default function Sentinel() {
 
             {activeTab==="manifest" && (
               <div className="fm-card p-6">
-                <p className="mlabel">Embedded integrity ledger</p>
+                <p className="mlabel">Embedded integrity manifest</p>
                 <p className="mt-2 text-xs text-muted">This JSON lives in the site as <code>&lt;script id="forge-proof-manifest"&gt;</code> plus <code>data-fp-hash</code> attributes. A later scan can verify it without calling home.</p>
                 <pre className="mt-4 max-h-[600px] overflow-auto rounded-xl bg-ink p-4 font-mono text-[11px] text-white/80">{JSON.stringify(manifest || report?.manifest, null, 2)}</pre>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">

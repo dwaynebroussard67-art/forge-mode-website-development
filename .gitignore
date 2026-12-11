@@ -42,3 +42,12 @@ server/owner-credentials.txt
 
 # Disposable Chromium screenshots, traces and fixture results
 .customer-pilot/
+
+# Crash-safe store artifacts (server/db.mjs)
+server/data/*.bak
+server/data/*.tmp-*
+server/data/*.corrupt-*
+server/data/sentinel.json
+
+# Local dated backups from npm run backup:data
+backups/

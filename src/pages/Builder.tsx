@@ -794,7 +794,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
                 </Link>
               </p>
             )}
-            <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with an integrity ledger</p>
+            <p className="mlabel ember flex items-center gap-2"><FileCheck size={12} /> The build studio — now with an integrity manifest</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
               Template → your words → <span className="text-ember">site preview + manifest</span>
             </h1>
@@ -926,14 +926,14 @@ function BuilderProject({ projectId }: { projectId: string }) {
             {/* provenance + audit panel */}
             {manifest && audit && (
               <div className="fm-card border-ember/30 bg-ember/5 p-6">
-                <p className="mlabel ember flex items-center gap-2"><ShieldCheck size={13} /> Integrity ledger + Sentinel</p>
+                <p className="mlabel ember flex items-center gap-2"><ShieldCheck size={13} /> Integrity manifest + Sentinel</p>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-ember">{audit.score}</p><p className="font-mono text-[10px] uppercase">Score</p></div>
                   <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold">{manifest.sections.length}</p><p className="font-mono text-[10px] uppercase">Sections chained</p></div>
-                  <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-go">{audit.manifestValid ? "VALID" : "—"}</p><p className="font-mono text-[10px] uppercase">Ledger</p></div>
+                  <div className="rounded-xl bg-white p-3"><p className="font-display text-xl font-bold text-go">{audit.manifestValid ? "VALID" : "—"}</p><p className="font-mono text-[10px] uppercase">Manifest</p></div>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-muted">{audit.summary}</p>
-                <p className="mt-2 text-[10px] leading-relaxed text-muted">A valid ledger means the section checksums match this manifest; it does not authenticate an author or verify that site copy is true.</p>
+                <p className="mt-2 text-[10px] leading-relaxed text-muted">A valid manifest means the section checksums match this manifest; it does not authenticate an author or verify that site copy is true.</p>
                 <div className="mt-3 flex gap-2">
                   <Link to="/sentinel" className="btn-ghost w-full justify-center !py-2 !text-xs"><ShieldCheck size={12} /> Open Sentinel</Link>
                   <button onClick={()=>downloadText(`${manifest.siteId}-manifest.json`, JSON.stringify(manifest, null, 2))} className="btn-ghost w-full justify-center !py-2 !text-xs"><Download size={12} /> Manifest</button>
@@ -1029,7 +1029,7 @@ function BuilderProject({ projectId }: { projectId: string }) {
                 {!factsReviewed && <p className="text-center text-[11px] text-muted">Complete the fact-review acknowledgement to enable export, sharing, and checkout.</p>}
                 {hasPreviewEdits && <p className="text-center text-[11px] text-ember">The full-site ZIP uses saved content and does not include click-to-edit changes. The edited single-page export remains available after review.</p>}
                 <p className="text-center text-[11px] text-muted">
-                  {priceFor(pages)} build{featureAddOns > 0 ? ` + ${featureAddOns} in features you've equipped` : ""} · integrity ledger + Sentinel free scan included
+                  {priceFor(pages)} build{featureAddOns > 0 ? ` + ${featureAddOns} in features you've equipped` : ""} · integrity manifest + Sentinel free scan included
                 </p>
               </div>
             )}

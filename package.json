@@ -20,6 +20,9 @@
     "audit:pricing": "node scripts/audit-pricing.mjs",
     "audit:hiring": "node scripts/audit-hiring.mjs",
     "test:api-security": "node scripts/api-security.mjs",
+    "test:url-safety": "node scripts/test-url-safety.mjs",
+    "test:json-store": "node scripts/test-json-store.mjs",
+    "secret:scan": "node scripts/secret-scan.mjs",
     "test:api-notify": "node scripts/api-notify.mjs",
     "notify:test": "node scripts/notify-test.mjs",
     "test:api-stripe-webhook": "node scripts/api-stripe-webhook.mjs",
@@ -45,7 +48,10 @@
     "test:database": "node scripts/test-database-foundation.mjs",
     "db:generate": "node scripts/test-database-foundation.mjs --generate",
     "test:sentinel-monitor": "node scripts/test-sentinel-monitor.mjs",
-    "test:sentinel-billing": "node scripts/test-sentinel-billing.mjs"
+    "test:sentinel-billing": "node scripts/test-sentinel-billing.mjs",
+    "test:data-safety": "node scripts/test-data-safety.mjs",
+    "test:api-all": "npm run test:api-security && npm run test:api-payment && npm run test:api-stripe-webhook && npm run test:api-host && npm run test:api-proxy",
+    "backup:data": "node server/backup-data.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

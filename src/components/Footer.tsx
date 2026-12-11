@@ -15,7 +15,7 @@ export default function Footer() {
             <p className="font-serifit mt-5 max-w-sm text-lg italic text-white/70">
               “{SITE.slogan}”
             </p>
-            <p className="mlabel on-dark mt-8">{SITE.city} — available 24/7</p>
+            <p className="mlabel on-dark mt-8">{SITE.city} — email-only contact</p>
           </div>
 
           <div className="space-y-3 text-sm">

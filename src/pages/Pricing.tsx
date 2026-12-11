@@ -102,7 +102,7 @@ export default function Pricing() {
         <Reveal>
           <div id="one-time" className="fm-card scroll-mt-28 overflow-hidden">
             <div className="border-b border-line bg-paper-2/60 px-7 py-5">
-              <h3 className="font-display text-xl font-bold">One-time builds — now with an integrity ledger</h3>
+              <h3 className="font-display text-xl font-bold">One-time builds — now with an integrity manifest</h3>
               <p className="mt-1 text-sm text-muted">
                 <span className="font-bold text-ink">Starter special: 1 or 2 pages, one flat $149.</span>{" "}
                 Each export includes a non-cryptographic provenance manifest; a free manual Sentinel audit is available separately. Bigger site? The price scales with the pages.
@@ -137,7 +137,7 @@ export default function Pricing() {
             <div className="space-y-2.5 px-7 py-6">
               {ONETIME_PERKS.map((perk) => (
                 <p key={perk} className="flex items-start gap-2.5 text-sm text-ink/80">
-                  <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk} + integrity ledger
+                  <Check size={16} className="mt-0.5 shrink-0 text-go" /> {perk} + integrity manifest
                 </p>
               ))}
               <p className="flex items-start gap-2.5 text-sm text-ink/80"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" /> Free manual Sentinel audit available separately</p>
