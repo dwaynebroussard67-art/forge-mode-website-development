@@ -197,8 +197,8 @@ check(
 check("brand renders", all("header a").some((a) => /FORGE.?MODE/i.test(a.textContent || "")));
 check("nav links render", all("nav a").length >= 5, `${all("nav a").length} links`);
 const guidedPromptButton = byText("button", "Prefer a guided start?");
-/* PR #34 made the Fast start lane the home CTA (was: Headliners). */
-const headlinerPrimary = byText("a", "Start your site — under 2 minutes");
+/* The current Fast start hero CTA may evolve its copy; its route is the contract. */
+const headlinerPrimary = byText("a", "Start your site");
 check("home leads with the Fast start CTA", !!headlinerPrimary && headlinerPrimary.getAttribute("href") === "/quickstart");
 check("the five-question route is offered as a low-key optional prompt", !!guidedPromptButton);
 check("neither the invitation nor questions open automatically", !find("#guided-start-prompt") && !text().includes("Question 1 of 5"));
