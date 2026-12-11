@@ -47,7 +47,7 @@ Runs are serialized, so overlapping triggers never build the same target twice. 
 
 **Still manual, by design.** Outreach and calls, payouts and commission paid status, rep promotions, hiring decisions, and any sale are owner or rep actions. Automation does not perform them.
 
-A manual owner-triggered run is also available. `FM_TARGET_TTL_HOURS` controls how long a ready/downloaded target without an outcome remains active (default 24 hours). Expired items are marked `no_contact` for the owner; that is a capacity/status signal, not a rep-facing strike or automated discipline.
+A manual owner-triggered run is also available. `FM_TARGET_TTL_HOURS` controls how long a ready target without an outcome remains active (default 24 hours). A downloaded packet gets a separate window from its download time: `FM_DOWNLOAD_TTL_DAYS` defaults to 7 days so a rep can continue working a packet after the ready window. Expired items are marked `no_contact` for the owner; that is a capacity/status signal, not a rep-facing strike or automated discipline.
 
 A ready row initially gives the rep the business name and concept URL. Contact fields are supplied by the operator and are not verified. When the rep requests the contact packet, those fields may be returned with `verified: false`; this action does not verify the contact or prove that outreach occurred. Record actual outcomes accurately and honor opt-outs.
 
@@ -89,7 +89,8 @@ Forge Sentinel is not the prospect pipeline. The currently available Sentinel ex
 | `FM_PIPELINE_AUTO_BUILD` | `true` | Set `false` to build only on the nightly run and when the owner triggers one |
 | `FM_PIPELINE_AUTO_DELAY_SECONDS` | `30` | Wait after a rep queues targets before the automatic build |
 | `FM_PIPELINE_MAX_ATTEMPTS` | `3` | Failed builds before a target parks as `build_failed` (1–10) |
-| `FM_TARGET_TTL_HOURS` | `24` | Ready/downloaded target expiry window |
+| `FM_TARGET_TTL_HOURS` | `24` | Ready target expiry window |
+| `FM_DOWNLOAD_TTL_DAYS` | `7` | Downloaded packet expiry window measured from download; the rep can still record a sale during this window |
 | `FM_MODEL_URL` / `FM_MODEL_NAME` | unset | Optional local text-drafting model; not web research |
 
 Run the application locally with `npm start`. Relevant checks include `npm run smoke`, `npm run test:api-security`, `npm run test:api-stripe-webhook`, `npm run test:api-production`, and `npm run test:api-host`. Local tests do not configure DNS, Stripe Dashboard settings, production accounts, or a live deployment.

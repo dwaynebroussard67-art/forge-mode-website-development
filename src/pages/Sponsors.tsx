@@ -270,7 +270,7 @@ export default function Sponsors() {
         <div className="klo-wrap">
           <p className="klo-footer-head">
             <strong>{CAMPAIGN.title}</strong> — organized by{" "}
-            {CAMPAIGN.organizer}, sponsored by {CAMPAIGN.host}.
+            {CAMPAIGN.organizer} and {CAMPAIGN.coOrganizer}, sponsored by {CAMPAIGN.host}.
           </p>
           <div className="klo-disc">
             <p>

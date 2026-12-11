@@ -19,6 +19,7 @@ const links = [
   { to: "/about", label: "About" },
   { to: "/playbook", label: "Playbook" },
   { to: "/careers", label: "Hiring" },
+  { to: "/keep-the-lights-on", label: "Keep the Lights On" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and
@@ -89,7 +90,7 @@ export default function Nav() {
               to={l.to}
               className={({ isActive }) =>
                 cn(
-                  "font-display text-sm font-medium transition-colors hover:text-ember",
+                  "whitespace-nowrap font-display text-sm font-medium transition-colors hover:text-ember",
                   isActive && "text-ember"
                 )
               }

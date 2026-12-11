@@ -24,6 +24,29 @@ export const PIPELINE_TIME = () => {
   return { h, min };
 };
 export const TARGET_TTL_MS = () => Math.max(1, Number(process.env.FM_TARGET_TTL_HOURS) || 24) * 60 * 60 * 1000;
+/** Downloaded packets stay with the rep for a longer working window. */
+export const DOWNLOAD_TTL_MS = () => Math.max(1, Number(process.env.FM_DOWNLOAD_TTL_DAYS) || 7) * 24 * 60 * 60 * 1000;
+
+/** Expire only untouched ready/downloaded leads. A downloaded packet gets its
+ * own clock so the 24-hour ready window cannot hide a lead a rep is working. */
+export function rollStaleTargets(list, now, { readyTtlMs = TARGET_TTL_MS(), downloadTtlMs = DOWNLOAD_TTL_MS() } = {}) {
+  let rolled = 0;
+  for (const t of list) {
+    const isReady = t.status === "ready";
+    const isDownloaded = t.status === "downloaded";
+    if (!isReady && !isDownloaded) continue;
+    const timestamp = isDownloaded ? (t.downloadedAt || t.readyAt) : t.readyAt;
+    if (!timestamp) continue;
+    const age = now - new Date(timestamp).getTime();
+    const ttl = isDownloaded ? downloadTtlMs : readyTtlMs;
+    if (Number.isFinite(age) && age > ttl) {
+      t.status = "no_contact";
+      t.rolledAt = new Date(now).toISOString();
+      rolled++;
+    }
+  }
+  return rolled;
+}
 
 /* ── organize operator-supplied notes (step 1) ──────────────────────
  * The pipeline performs no external search. If a local model is
@@ -178,15 +201,9 @@ async function runPipelineNow({ trigger = "scheduled", build = buildTarget } = {
         if (requeueOrFail(t, maxAttempts, "build abandoned before it finished") === "gave-up") counts.gaveUp++;
       }
     }
-    // the soft mark — ready/downloaded with no outcome by the TTL rolls off.
-    // Private to the owner: the rep-facing queue simply stops showing it.
-    for (const t of list) {
-      if ((t.status === "ready" || t.status === "downloaded") && t.readyAt && now - new Date(t.readyAt).getTime() > ttl) {
-        t.status = "no_contact";
-        t.rolledAt = new Date(now).toISOString();
-        counts.rolled++;
-      }
-    }
+    // the soft mark — downloaded packets get a longer window than ready rows.
+    // Private to the owner: the rep-facing queue simply stops showing expired rows.
+    counts.rolled += rollStaleTargets(list, now, { readyTtlMs: ttl });
     // claim every queued target for this run
     for (const t of list) {
       if (t.status !== "queued") continue;

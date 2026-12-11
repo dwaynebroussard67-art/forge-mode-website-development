@@ -51,6 +51,7 @@ jobs:
       - run: npm run test:sentinel-monitor
       - run: npm run test:sentinel-billing
       - run: npm run test:research-bridge
+      - run: npm run test:pipeline
       - run: npm run test:pipeline-automation
       - run: npm run test:sales-bots
 

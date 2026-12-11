@@ -3,7 +3,7 @@
 **Route:** `/keep-the-lights-on`
 **Content source:** `src/data/keepTheLightsOn.ts`
 **Presented by:** Forge Mode Website Development Incorporated
-**Organized by:** Jodi Suire
+**Organized by:** Dwayne Broussard (lead organizer; holds the GoFundMe) and Jodi Suire (co-organizer)
 **Status:** Written and built. Not launched. The GoFundMe link is unset (`FUNDRAISER.url` in `src/data/keepTheLightsOn.ts`) until the launch gates in the checklist below are closed. The link was live from PR #33 and was unlinked on 2026-10-08 (red-team RT-06). Three videos are still missing.
 
 ---
@@ -51,9 +51,9 @@ These are enforced by `scripts/smoke.mjs`, not just by good intentions.
 
 | Rule | How it is enforced |
 |---|---|
-| Donation destination is explicit | `FUNDRAISER.url` currently points to the configured GoFundMe destination; the page only renders donation links when that URL is non-empty. Verify the destination is live and controlled by the organizer before promotion. |
+| Donation destination is explicit | `FUNDRAISER.url` is currently empty, so the page does not render donation links. When configured, verify the destination is live and controlled by the organizer before promotion. |
 | Preview state is derived | A draft banner renders only when `FUNDRAISER.url` is empty; `IS_PREVIEW` is derived from that value. |
-| Collection claims match the configured state | The footer distinguishes a configured GoFundMe destination from the no-fundraiser preview state. A configured link is not independent verification of organizer ownership or current fundraiser status. |
+| Collection claims match the configured state | The current page states that no fundraiser is connected. When a link is configured, the footer distinguishes a connected GoFundMe destination from the preview state; a configured link is not independent verification of organizer ownership or fundraiser status. |
 | Videos are never faked | An unrecorded slot renders a labelled placeholder, never a dead player. |
 | The policy claim is scoped and sourced | The only external factual claim is Louisiana's rule, linked to the Louisiana Department of Health, and explicitly described as Louisiana only — never a national ban. |
 | Every photograph is described | Every image has authored `alt` text; the closing frame is deliberately silent (`alt=""` + `aria-hidden`). |
@@ -71,8 +71,9 @@ These are enforced by `scripts/smoke.mjs`, not just by good intentions.
    and restores the preview state.
 3. **Record the three videos** and fill in `VOICES[].src`. The slots are
    founder-origin, founder-plan, and the organizer's close.
-4. **Confirm the organizer credit** — name spelling, and whether the
-   fundraiser is held under a personal GoFundMe.
+4. **Confirm the organizer credit** — Dwayne Broussard is listed as lead
+   organizer and Jodi Suire as co-organizer; verify the spelling and
+   fundraiser ownership before connecting or promoting a live link.
 5. **Decide the closing line.** It currently reads *"Make sure no kid has
    to go through this again."* Alternates that were on the table:
    - *"Somebody's kid is standing here right now."*
