@@ -174,8 +174,8 @@ body {
 }
 .kenburns { animation: kenburns 14s ease-in-out infinite alternate; }
 
-/* AI-build backdrop (AiBuildBackdrop): a website assembling itself on a
-   loop behind the hero — blocks pop in, checks land, progress fills. */
+/* Sparkle drift behind the chat-first hero (and the earlier build-loop
+   keyframes): gentle float/pop loops, all stilled for reduced motion. */
 @keyframes fmBuildBlock {
   0% { opacity: 0.12; transform: translateY(10px) scale(0.97); }
   14%, 86% { opacity: 1; transform: translateY(0) scale(1); }

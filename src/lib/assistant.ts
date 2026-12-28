@@ -26,13 +26,15 @@ export const ASSISTANT_WELCOME: AssistantTurn[] = [
   {
     role: "assistant",
     content:
-      "Welcome to Forge Mode — here's what makes us different from everybody else:\n\n• Built around your actual business — your name, services, hours and town, in a design that fits what you do.\n• Clear listed pricing for 1–10 page sites, with scope, price and timing confirmed per project before work begins.\n• You keep the exported files and choose your own hosting. No lock-in.\n• Real facts only, verified — and Sentinel's free manual audit can check a site and preview fixes.\n\nAsk me anything, or tap a question below.",
+      "Welcome to Forge Mode — here's what makes us different from everybody else:\n\n• Built around your actual business — your name, services, hours and town, in a design that fits what you do.\n• Clear listed pricing for 1–10 page sites, with scope, price and timing confirmed per project before work begins.\n• You keep the exported files and choose your own hosting. No lock-in.\n• Real facts only, verified — and Sentinel's free manual audit can check a site and preview fixes.\n\nAsk me anything — or tap one of the questions under the box.",
   },
 ];
 
-/* Tappable starter questions under the welcome. Each one is also a real
- * question the assistant (server rules or model) can answer; when the API
- * is unreachable the same answers are served locally — see cannedAnswerFor. */
+/* Tappable starter questions, shown OUTSIDE the chat box on the home page
+ * (under it, Claude/Arena-style) and inside the floating widget elsewhere.
+ * Each one is also a real question the assistant (server rules or model)
+ * can answer; when the API is unreachable the same answers are served
+ * locally — see cannedAnswerFor. */
 export const ASSISTANT_QUICK_PROMPTS = [
   "Why are you different from other web designers?",
   "What does a website cost?",
