@@ -10,7 +10,14 @@
  *   GET  /api/research/status              → what is wired, what is not
  *   GET  /api/research/feed[?refresh=1]    → candidate index
  *   GET  /api/research/intel/<slug>        → one forge-mode-intel/1 envelope
- *   POST /api/research/requests            → file a request for new research
+ *   POST /api/research/requests            → file research (single or batch)
+ *   GET  /api/research/requests            → my recorded requests
+ *   POST /api/research/publish {slug}      → record a packet handed to the build
+ *   GET  /api/research/publish             → my publish history
+ *
+ * Every call carries the rep session token when present and the sales
+ * key (x-fm-sales-key) when turned in — either one opens the console
+ * server-side (rep account, or server-verified FM-APP stamp).
  *
  * Every call resolves to a discriminated result rather than throwing, so
  * a screen can render "the factory is not connected yet" — which is
@@ -19,6 +26,38 @@
  */
 
 import { apiUrl } from "./store";
+
+export {
+  RESEARCH_CRITERIA,
+  BATCH_DEFAULTS,
+  RADIUS_OPTIONS,
+  buildArenaResearchPrompt,
+  buildArenaPublishPrompt,
+} from "./researchPrompts";
+export type { ResearchBatchSpec } from "./researchPrompts";
+
+/* The sales key is the FM-APP stamp the Jobs application minted. The
+ * intake page already keeps it in localStorage (`fm_intake_code`); the
+ * console also accepts one turned in directly (`fm_console_key`). The
+ * server verifies it against the stored application on every call — the
+ * browser copy is only ever a bearer claim, never proof by itself. */
+export function getSalesKey(): string {
+  try {
+    return (
+      sessionStorage.getItem("fm_console_key") ||
+      localStorage.getItem("fm_intake_code") ||
+      ""
+    );
+  } catch {
+    return "";
+  }
+}
+export function setSalesKey(code: string) {
+  try {
+    if (code) sessionStorage.setItem("fm_console_key", code);
+    else sessionStorage.removeItem("fm_console_key");
+  } catch {}
+}
 
 /* ── shapes (mirror server/research.mjs + the portal contract) ────── */
 
@@ -39,6 +78,7 @@ export interface ResearchFeed {
   generated: string | null;
   count: number;
   candidates: ResearchCandidate[];
+  source?: string;
 }
 
 export interface IntelEnvelope {
@@ -70,7 +110,12 @@ export interface IntelEnvelope {
 }
 
 export interface ResearchStatus {
+  /** A live portal base is configured on the server. */
   configured: boolean;
+  /** Where packets actually come from: "portal" | "bundled" | "none".
+   *  Bundled = the vendored `research-data/` snapshot in this repo. */
+  source?: string;
+  bundled?: { available: boolean; generated: string | null; count: number };
   base: string | null;
   tokenSet: boolean;
   cacheSeconds: number;
@@ -79,6 +124,33 @@ export interface ResearchStatus {
   candidatesCached: number;
   intelCached: number;
   requests: { configured: boolean; repo: string; tokenSet: boolean };
+}
+
+export interface ResearchRequestRow {
+  id: string;
+  business: string;
+  city?: string;
+  trade?: string;
+  notes?: string;
+  area?: string;
+  radiusMiles?: number;
+  count?: number;
+  requestedBy?: string;
+  via?: string;
+  requestedAt?: string;
+  filed?: boolean;
+  issue?: string | null;
+  issueNumber?: number | null;
+  failure?: string | null;
+}
+
+export interface ResearchPublishRow {
+  id: string;
+  slug: string;
+  name: string;
+  publishedBy?: string;
+  via?: string;
+  publishedAt?: string;
 }
 
 export type ResearchResult<T> =
@@ -101,6 +173,8 @@ export const RESEARCH_REASON_TEXT: Record<string, string> = {
     "The research portal's files do not match the agreed format, so they were not shown. The factory needs to be re-run.",
   "invalid-slug": "That candidate reference is not valid.",
   "business-required": "A business name is required.",
+  "area-required": "An area is required — tell research where to look.",
+  "candidate-not-found": "That business is not in the research pool, so it cannot be published.",
   "github-not-configured":
     "No GitHub token is set on the server, so the request was recorded but not filed where the factory can see it.",
   "github-unauthorized": "The GitHub token was rejected. It may have been revoked.",
@@ -121,6 +195,7 @@ export const explainResearchFailure = (reason: string, fallback?: string): strin
 
 async function call<T>(path: string, init?: RequestInit): Promise<ResearchResult<T>> {
   const token = localStorage.getItem("fm_token") || "";
+  const salesKey = getSalesKey();
   let r: Response;
   try {
     r = await fetch(apiUrl(path), {
@@ -128,6 +203,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<ResearchResult
       headers: {
         "content-type": "application/json",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(salesKey ? { "x-fm-sales-key": salesKey } : {}),
         ...(init?.headers || {}),
       },
       signal: init?.signal ?? AbortSignal.timeout(20000),
@@ -158,15 +234,42 @@ export const researchIntel = (slug: string, opts: { refresh?: boolean } = {}) =>
   );
 
 export const requestResearch = (input: {
-  business: string;
+  /** Single-business request. Omit for a batch (area/radius/count) request. */
+  business?: string;
   city?: string;
+  /** Batch: area the radius is measured from (city/state or ZIP). */
+  area?: string;
+  /** Batch: search radius in miles. */
+  radiusMiles?: number;
+  /** Batch: target number of accepted packets (usual ask: 10–15). */
+  count?: number;
   trade?: string;
   notes?: string;
 }) =>
-  call<{ number: number | null; url: string | null; label: string }>("/api/research/requests", {
+  call<{
+    number: number | null;
+    url: string | null;
+    label: string;
+    batch?: { area: string; radiusMiles: number; count: number };
+  }>("/api/research/requests", {
     method: "POST",
     body: JSON.stringify(input),
   });
+
+export const researchRequests = () =>
+  call<{ requests: ResearchRequestRow[] }>("/api/research/requests");
+
+/* Publish = hand a verified packet to the build (Arena prompt + Build
+ * Studio). The server records the handoff; the prompt itself is built
+ * client-side from the intel envelope (buildArenaPublishPrompt). */
+export const publishResearch = (slug: string) =>
+  call<{ publish: ResearchPublishRow }>("/api/research/publish", {
+    method: "POST",
+    body: JSON.stringify({ slug }),
+  });
+
+export const researchPublishes = () =>
+  call<{ publishes: ResearchPublishRow[] }>("/api/research/publish");
 
 /* ── mapping an envelope onto the Build Studio brief ────────────────
  * INTEGRATION_HANDOFF.md §1 asks for this mapping so a candidate can be

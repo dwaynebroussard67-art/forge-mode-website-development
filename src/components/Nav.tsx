@@ -28,7 +28,7 @@ function portalLinks(role: string | null): { to: string; label: string }[] {
   if (tier <= 0) return [];
   const out = [{ to: "/training", label: "Training" }];
   if (tier >= 2) {
-    out.push({ to: "/queue", label: "Queue" }, { to: "/build-request", label: "Build request" }, { to: "/commissions", label: "Commissions" });
+    out.push({ to: "/console", label: "Console" }, { to: "/queue", label: "Queue" }, { to: "/build-request", label: "Build request" }, { to: "/commissions", label: "Commissions" });
   }
   return out;
 }

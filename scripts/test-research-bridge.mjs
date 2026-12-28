@@ -267,16 +267,29 @@ const empty = await call("/api/research/requests", { method: "POST", headers: { 
 check("a request with no business name is refused", empty.body.ok === false && empty.body.reason === "business-required");
 check("and nothing was filed", portalHits.githubIssues === 0);
 
-/* ── 7. unconfigured server ───────────────────────────────────────── */
-section("7. Unconfigured — an empty list must never look like 'no candidates'");
+/* ── 7. no live portal — the bundled snapshot serves ──────────────── */
+section("7. No portal configured — bundled research-data/ snapshot serves instead");
 server.kill("SIGTERM"); await new Promise((r) => setTimeout(r, 400)); server.kill("SIGKILL");
 server = boot({ FM_RESEARCH_PORTAL_BASE: "" });
 await waitHealth();
 const t3 = (await call("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user: "rep", pass: PASS.rep }) })).body.token;
 const unconf = await call("/api/research/feed", { headers: { authorization: `Bearer ${t3}` } });
-check("unconfigured returns a named reason, not an empty list", unconf.body.ok === false && unconf.body.reason === "research-not-configured", `reason=${unconf.body.reason}`);
+check("bundled feed serves when no portal is configured", unconf.body.ok === true && unconf.body.source === "bundled", `source=${unconf.body.source} reason=${unconf.body.reason}`);
+check("bundled feed carries the vendored candidates", Array.isArray(unconf.body.candidates) && unconf.body.candidates.length >= 10, `count=${unconf.body.count}`);
+const bundledOne = await call("/api/research/intel/winmill-tires", { headers: { authorization: `Bearer ${t3}` } });
+check("bundled intel envelope serves", bundledOne.body.ok === true && bundledOne.body.intel?.schema === "forge-mode-intel/1", `reason=${bundledOne.body.reason}`);
 const unconfStatus = await call("/api/research/status", { headers: { authorization: `Bearer ${t3}` } });
-check("status says configured:false", unconfStatus.body.configured === false);
+check("status says configured:false (no live portal)", unconfStatus.body.configured === false);
+check("status names the bundled source", unconfStatus.body.source === "bundled" && unconfStatus.body.bundled?.available === true);
+
+/* With the snapshot explicitly disabled, the old named reason returns —
+ * an unconfigured console must never render a silent empty list. */
+server.kill("SIGTERM"); await new Promise((r) => setTimeout(r, 400)); server.kill("SIGKILL");
+server = boot({ FM_RESEARCH_PORTAL_BASE: "", FM_RESEARCH_BUNDLED: "false" });
+await waitHealth();
+const t3b = (await call("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user: "rep", pass: PASS.rep }) })).body.token;
+const noBundled = await call("/api/research/feed", { headers: { authorization: `Bearer ${t3b}` } });
+check("bundled disabled returns the named not-configured reason", noBundled.body.ok === false && noBundled.body.reason === "research-not-configured", `reason=${noBundled.body.reason}`);
 
 /* ── 8. unreachable portal ────────────────────────────────────────── */
 section("8. Unreachable portal");

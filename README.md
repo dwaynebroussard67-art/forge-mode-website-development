@@ -73,6 +73,7 @@ The offline content engine still works without a model; one-time live checkout a
 | Forge Mode DOM editor (click-to-edit anything in the preview, edits bake into export) | `Builder.tsx` + bridge in `renderSite.ts` |
 | Staff portal — pipeline, deals & pay, orders, codes | `src/pages/Admin.tsx` |
 | **Sales portal** — four-tier keys, 60-day training, rep queue, additions, commissions (see `docs/SALES_PIPELINE.md`) | `src/pages/Training.tsx`, `Queue.tsx`, `AddTarget.tsx`, `BuildRequest.tsx`, `Commissions.tsx` |
+| **Sales Console** — the one pipeline: Jobs sales key (`/careers` → `/intake`) opens `/console` (or a rep sign-in does); research pool briefs, batch research by area + radius + count against the fixed P1/P2/P3 criteria, and **Publish** handing verified packets to Arena AI / the Build Studio to start building. Bundled pool snapshot (48 packets) serves with no second deploy; a live portal via `FM_RESEARCH_PORTAL_BASE` overrides it. Full map: `docs/SALES_CONSOLE_PIPELINE.md`; proof: `npm run test:sales-console` | `src/pages/SalesConsole.tsx`, `src/lib/research.ts`, `src/lib/researchPrompts.ts`, `server/research.mjs`, `research-data/` |
 | Scheduled prospect pipeline — drafts from operator-supplied notes; no independent web research or contact verification | `server/pipeline.mjs`, `server/specSite.mjs` |
 | Training modules (60-day program, seeded from the playbook, D-editable) | `server/seed/trainingModules.mjs` |
 | Pay structure + custom minimum + addition catalog (single source of truth) | `src/config/pricing.json` |
