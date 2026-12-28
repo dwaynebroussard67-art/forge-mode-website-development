@@ -53,13 +53,54 @@ function timeoutSignal(ms: number): AbortSignal | undefined {
     : undefined;
 }
 
+/* Why did the last API call fail?
+ *
+ * Staff sign-in used to report one message for every failure — "Staff server
+ * is unavailable" — which reads like the server is down even when the real
+ * problem is that the static host answers /api/* with index.html (a build
+ * without VITE_FORGE_API), or a proxy/CORS block, or an HTTP error. That made
+ * a rep's "I can't get in" impossible to diagnose from the screen.
+ *
+ * These are deliberately coarse: enough to tell the owner which of the three
+ * situations it is, with no server internals and no token material. */
+export type ApiFailure = "offline" | "not-api" | "http" | null;
+let lastApiFailure: ApiFailure = null;
+let lastApiStatus = 0;
+
+/** What went wrong on the most recent API call, and the HTTP status if any. */
+export function apiFailure(): { kind: ApiFailure; status: number } {
+  return { kind: lastApiFailure, status: lastApiStatus };
+}
+
+function noteFailure(kind: ApiFailure, status = 0) {
+  lastApiFailure = kind;
+  lastApiStatus = status;
+}
+
+/* The health probe has to prove it reached the API, not just any 200.
+ * A static host serving the SPA fallback answers /api/health with
+ * index.html and status 200, which the old r.ok check read as "online" —
+ * every later call then died parsing HTML as JSON. */
 export async function serverUp(): Promise<boolean> {
   if (serverState !== null && Date.now() - serverCheckedAt < SERVER_TTL_MS) return serverState;
   try {
     const r = await fetch(apiUrl("/api/health"), { signal: timeoutSignal(1500) });
-    serverState = r.ok;
+    const type = r.headers.get("content-type") || "";
+    if (!r.ok) {
+      serverState = false;
+      noteFailure("http", r.status);
+    } else if (!/application\/json/i.test(type)) {
+      serverState = false;
+      noteFailure("not-api", r.status);
+    } else {
+      const body = (await r.json().catch(() => null)) as { ok?: boolean } | null;
+      serverState = body?.ok === true;
+      if (serverState) noteFailure(null, r.status);
+      else noteFailure(body ? "http" : "not-api", r.status);
+    }
   } catch {
     serverState = false;
+    noteFailure("offline");
   }
   serverCheckedAt = Date.now();
   return serverState;
@@ -107,9 +148,21 @@ async function api<T>(path: string, init?: RequestInit): Promise<T | null> {
       },
       signal: init?.signal ?? timeoutSignal(8000),
     });
-    if (r.status === 401) throw new Error("unauthorized");
+    if (r.status === 401) {
+      noteFailure("http", 401);
+      throw new Error("unauthorized");
+    }
+    if (!r.ok) noteFailure("http", r.status);
+    const type = r.headers.get("content-type") || "";
+    if (type && !/application\/json/i.test(type)) {
+      /* A web page where JSON belongs: the request reached the static site,
+       * not the API. */
+      noteFailure("not-api", r.status);
+      return null;
+    }
     return (await r.json()) as T;
   } catch {
+    if (lastApiFailure === null) noteFailure("offline");
     return null;
   }
 }
@@ -657,7 +710,27 @@ export async function login(
       error: remote.error,
     };
   }
-  return { ok: false, error: "Staff server is unavailable. Try again when the API is online." };
+  /* Nothing came back at all. Say which kind of "nothing": a rep can act on
+   * "this site isn't wired to the staff server" (tell the owner) but not on a
+   * message that blames the server for a build setting. */
+  const why = apiFailure();
+  if (why.kind === "not-api") {
+    return {
+      ok: false,
+      error:
+        "This site isn't connected to the staff server yet — the address answered with a web page instead of the API. It's not your key. Please tell the owner: /api answered HTML.",
+    };
+  }
+  if (why.kind === "http") {
+    return {
+      ok: false,
+      error: `The staff server is online but returned an error (${why.status}). Try again in a minute, and tell the owner if it keeps happening.`,
+    };
+  }
+  return {
+    ok: false,
+    error: "Can't reach the staff server from this device. Check your connection and try again — if it keeps happening, tell the owner: /api unreachable.",
+  };
 }
 
 export async function changePassword(

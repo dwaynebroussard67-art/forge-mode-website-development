@@ -50,6 +50,30 @@ The API stores application, order, portal, and **Sentinel monitoring** data in `
 
 Sentinel's scan scheduler runs inside that single API process and starts automatically (`FM_SENTINEL_ENABLED`, default on). Running two instances against one data directory would double-scan and can lose updates; if you ever need more than one instance, move Sentinel to a real database and a single leader-elected worker first. After installing, check `https://api.forgemodedevelopment.com/api/health` and confirm `sentinelMonitoring` and `sentinelScheduler` are both true; `sentinelBilling` is true only when Stripe subscription checkout is configured.
 
+## "Staff server is unavailable" — what it actually means
+
+A staff sign-in that returns that message never got JSON from the API. Since
+October 2026 there are three shapes, and the login screen now names which one:
+
+| Screen text | Meaning | Owner action |
+| --- | --- | --- |
+| "This site isn't connected to the staff server yet — the address answered with a web page instead of the API" | The frontend is calling its own origin and the static host's SPA fallback answered `/api/*` with `index.html` (200 + `text/html`). The build has no `VITE_FORGE_API`. | Set `VITE_FORGE_API` in the host's build environment and redeploy. |
+| "The staff server is online but returned an error (503)" | The API answered, but with a 5xx. | Check the API service (Render dashboard, `GET /api/health` on the API origin). |
+| "Can't reach the staff server from this device" | The request never completed: API host down, TLS/proxy problem, or CORS blocked for this origin. | Confirm `https://<api-host>/api/health` returns JSON; add the site origin to `FM_CORS_ORIGINS`. |
+
+Two client-side rules follow from this, and both are covered by
+`npm run test:staff-login`:
+
+- `/api/health` only counts as online when it returns `application/json` with
+  `ok: true`. A 200 that is a web page is not an API.
+- A 401 from the API means "wrong key", not "server down".
+
+**A rep's account does not come from the application.** Applying only mints an
+application code, which opens the training intake page. A staff login exists
+only after the owner creates the account under Admin → Team (12+ character
+temporary password, `mustChangePassword: true`), or via `npm run account:owner`
+for the owner account itself.
+
 ## Static-only behavior and access boundary
 
 **The website assistant answers typed questions without the API.** The chat posts to `/api/assistant/chat`, which only exists in `server/index.mjs`; the deployed static build has no `api/` or `functions/` directory, so the host answers that route with its own 404. Instead of falling back to "The assistant is unavailable right now", `src/lib/assistant.ts` (`localAnswerFor`) answers in the browser from the same price list the site charges from, `src/config/pricing.json` — a three-page question quotes the listed three-page price. The wording follows the server's rules engine (`answerWithRules` in `server/salesBots.mjs`): no delivery dates, no rankings, no promised capabilities. When an API origin is configured and reachable, the server (rules or model) answers first and the local engine is only the fallback.
