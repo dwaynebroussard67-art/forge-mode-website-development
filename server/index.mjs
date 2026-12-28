@@ -28,7 +28,7 @@ import {
 import { buildSpecSite } from "./specSite.mjs";
 import {
   getFeed, getIntel, fileResearchRequest, researchStatus, clearResearchCache,
-  researchConfigured, requestsConfigured,
+  researchConfigured, requestsConfigured, normalizeResearchBatch,
 } from "./research.mjs";
 import {
   ASSISTANT_DISCLOSURE, CONSENT_VERSION, assistantReply, captureAssistantLead, copilotDrafts,
@@ -2499,14 +2499,46 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
      * When the portal is not configured these answer with a named
      * reason ("research-not-configured") rather than an empty list, so
      * the console can say what is wrong instead of showing a rep a
-     * blank screen that looks like "no candidates exist".           */
+     * blank screen that looks like "no candidates exist".
+     *
+     * The Sales Console door (docs/SALES_CONSOLE_PIPELINE.md): a rep+
+     * staff session OR a verified sales key. The key is the FM-APP stamp
+     * the Jobs application minted — verified here against the stored
+     * application, never by shape alone, and never for a rejected
+     * applicant. Key callers get the pool, batch requests and publishes;
+     * staff-only surfaces (admin, queue internals, hiring decisions)
+     * stay account-gated elsewhere.                                     */
     if (p.startsWith("/api/research/")) {
-      const who = whoWithRole(req);
-      if (!who) return send(res, 401, { error: "auth" });
-      if (tierOf(who.role) < 2) return send(res, 403, { error: "rep-or-above" });
+      const researchCaller = () => {
+        const who = whoWithRole(req);
+        if (who && tierOf(who.role) >= 2) {
+          return { via: "account", id: who.user, user: who.user, name: who.user, role: who.role };
+        }
+        const key = normalizeAppCode(req.headers["x-fm-sales-key"] || "");
+        if (key && APP_CODE_RE.test(key)) {
+          const hit = findApplication(key);
+          if (hit && String(hit.status || "") !== "rejected") {
+            return { via: "sales-key", id: `key:${hit.code}`, name: hit.name || "", code: hit.code };
+          }
+        }
+        return who ? { denied: "rep-or-above" } : { denied: "auth" };
+      };
+      const caller = researchCaller();
+      if (caller.denied === "auth") return send(res, 401, { error: "auth" });
+      if (caller.denied) return send(res, 403, { error: caller.denied });
+      const displayName = caller.via === "account" ? caller.user : caller.name || "Sales-key rep";
+      /* Internal owner ids (a full sales key for key callers) never leave
+       * the server; list routes return only the public fields. */
+      const publicRow = (row) => {
+        const { requestedById, publishedById, ...rest } = row || {};
+        return rest;
+      };
 
       if (p === "/api/research/status" && req.method === "GET") {
-        return send(res, 200, researchStatus());
+        const st = researchStatus();
+        /* Key holders learn that research is live and where it comes
+         * from — not the portal's address or whether its token is set. */
+        return send(res, 200, caller.via === "sales-key" ? { ...st, base: null, tokenSet: false } : st);
       }
 
       if (p === "/api/research/feed" && req.method === "GET") {
@@ -2526,7 +2558,11 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       if (p === "/api/research/requests" && req.method === "POST") {
         if (enforceRateLimit(req, res, "research-request", 20, 15 * 60 * 1000)) return;
         const input = await body(req);
-        const result = await fileResearchRequest({ ...input, requested_by: input.requested_by || who.user });
+        const batch = normalizeResearchBatch(input);
+        const result = await fileResearchRequest({
+          ...input,
+          requested_by: input.requested_by || displayName,
+        });
         /* Recorded either way: a rep's request must not evaporate because
          * the server lacks a token. The console reads `filed` to know
          * whether the factory will actually see it. */
@@ -2534,11 +2570,14 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         const rows = Array.isArray(list) ? list : [];
         rows.unshift({
           id: uid(),
-          business: str(input.business, 120),
-          city: str(input.city, 80),
+          business: batch.business || str(input.business, 120),
+          city: batch.city || str(input.city, 80),
           trade: str(input.trade, 80),
           notes: String(input.notes ?? "").slice(0, 2000),
-          requestedBy: who.user,
+          ...(batch.isBatch ? { area: batch.area, radiusMiles: batch.radiusMiles, count: batch.count } : {}),
+          requestedBy: displayName,
+          requestedById: caller.id,
+          via: caller.via,
           requestedAt: new Date().toISOString(),
           filed: result.ok === true,
           issue: result.url || null,
@@ -2547,6 +2586,58 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
         });
         writeJson("research-requests.json", rows.slice(0, 500));
         return send(res, result.ok ? 200 : 502, result);
+      }
+
+      if (p === "/api/research/requests" && req.method === "GET") {
+        const list = readJson("research-requests.json", []);
+        const rows = (Array.isArray(list) ? list : [])
+          .filter((row) => row.requestedById === caller.id || (!row.requestedById && caller.via === "account" && row.requestedBy === caller.user))
+          .slice(0, 50)
+          .map(publicRow);
+        return send(res, 200, { ok: true, requests: rows });
+      }
+
+      /* ── publish — a packet leaves the console for the build ────────
+       * "Publish" in the console means: this verified packet is handed
+       * to Arena AI / the Build Studio to start building. The server
+       * records who published what and when (the browser still builds
+       * the paste-ready Arena prompt from the intel it fetched), and
+       * refuses slugs the feed does not contain — a publish record for
+       * an invented candidate would be a lie in the pipeline. */
+      if (p === "/api/research/publish" && req.method === "POST") {
+        if (enforceRateLimit(req, res, `research-publish:${caller.id}`, 30, 60 * 1000)) return;
+        const input = await body(req);
+        const slug = str(input.slug, 80).toLowerCase();
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(slug)) {
+          return send(res, 400, { ok: false, reason: "invalid-slug" });
+        }
+        const feedResult = await getFeed();
+        if (!feedResult.ok) return send(res, 502, { ok: false, reason: feedResult.reason || "research-unreachable" });
+        const candidate = (feedResult.candidates || []).find((c) => c.slug === slug);
+        if (!candidate) return send(res, 404, { ok: false, reason: "candidate-not-found" });
+        const list = readJson("research-publish.json", []);
+        const rows = Array.isArray(list) ? list : [];
+        const record = {
+          id: uid(),
+          slug,
+          name: candidate.name || slug,
+          publishedBy: displayName,
+          publishedById: caller.id,
+          via: caller.via,
+          publishedAt: new Date().toISOString(),
+        };
+        rows.unshift(record);
+        writeJson("research-publish.json", rows.slice(0, 500));
+        return send(res, 200, { ok: true, publish: publicRow(record) });
+      }
+
+      if (p === "/api/research/publish" && req.method === "GET") {
+        const list = readJson("research-publish.json", []);
+        const rows = (Array.isArray(list) ? list : [])
+          .filter((row) => row.publishedById === caller.id)
+          .slice(0, 100)
+          .map(publicRow);
+        return send(res, 200, { ok: true, publishes: rows });
       }
 
       return send(res, 404, { error: "not-found" });

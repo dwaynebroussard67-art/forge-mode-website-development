@@ -32,7 +32,19 @@
  *   FM_RESEARCH_PORTAL_BASE   e.g. https://research.forgemodedevelopment.com
  *   FM_RESEARCH_PORTAL_TOKEN  optional bearer token, if the portal is gated
  *   FM_RESEARCH_CACHE_MS      feed cache lifetime, default 300000 (5 min)
+ *   FM_RESEARCH_BUNDLED       "false" disables the vendored snapshot below
+ *
+ * Bundled snapshot: when no portal base is configured, the bridge serves
+ * `research-data/` in this repo (feed + intel vendored from the research
+ * factory, PR #47) through the same validation as a live portal. One site
+ * therefore carries its own evidence-backed pool with no second deploy,
+ * while a configured live portal always wins — and fails loud when down
+ * instead of silently serving the older snapshot.
  */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const FEED_SCHEMA = "forge-mode-feed/1";
 const INTEL_SCHEMA = "forge-mode-intel/1";
@@ -47,6 +59,35 @@ export const researchBase = () => String(process.env.FM_RESEARCH_PORTAL_BASE || 
 export const researchToken = () => String(process.env.FM_RESEARCH_PORTAL_TOKEN || "");
 export const cacheMs = () => Math.max(0, Number(process.env.FM_RESEARCH_CACHE_MS ?? 300000) || 0);
 export const researchConfigured = () => researchBase().length > 0;
+export const bundledEnabled = () => String(process.env.FM_RESEARCH_BUNDLED ?? "true").toLowerCase() !== "false";
+export const BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "research-data");
+
+/* Bundled reads are validated exactly like portal reads — vendoring a
+ * snapshot must never become a way to smuggle a malformed envelope past
+ * the boundary. A missing/unreadable snapshot is "not configured", the
+ * same named reason a missing portal base used to produce. */
+let bundledFeedCache = null;
+function readBundledJson(rel) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(BUNDLED_DIR, rel), "utf8"));
+  } catch {
+    return null;
+  }
+}
+export function bundledFeed() {
+  if (!bundledEnabled()) return null;
+  if (!bundledFeedCache) {
+    const data = readBundledJson("feed.json");
+    if (!data) return null;
+    bundledFeedCache = data;
+  }
+  return bundledFeedCache;
+}
+export function bundledIntel(slug) {
+  if (!bundledEnabled() || !SLUG_RE.test(String(slug || ""))) return null;
+  return readBundledJson(path.join("intel", `${slug}.json`));
+}
+export const bundledAvailable = () => bundledFeed() !== null;
 
 /* ── cache ───────────────────────────────────────────────────────────
  * ETag-aware. A 304 refreshes the age so a quiet portal does not
@@ -57,6 +98,7 @@ const cache = { feed: null, intel: new Map() };
 export function clearResearchCache() {
   cache.feed = null;
   cache.intel.clear();
+  bundledFeedCache = null;
 }
 
 function cacheFresh(entry, ttl) {
@@ -171,8 +213,40 @@ export function validateIntel(data, slug) {
 
 /* ── public reads ──────────────────────────────────────────────────── */
 
+/* The bundled snapshot, through the same contract check as a live feed.
+ * Returns a getFeed-shaped result, or the reason there is nothing to serve. */
+function bundledFeedResult() {
+  const data = bundledFeed();
+  if (!data) return { ok: false, reason: "research-not-configured" };
+  const problems = validateFeed(data);
+  if (problems.length) {
+    return { ok: false, reason: "research-contract-violation", problems: problems.slice(0, 20), generated: data.generated || null, source: "bundled" };
+  }
+  const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+  return {
+    ok: true,
+    source: "bundled",
+    schema: data.schema,
+    generated: data.generated || null,
+    count: candidates.length,
+    candidates,
+  };
+}
+
 export async function getFeed({ force = false } = {}) {
-  if (!researchConfigured()) return { ok: false, reason: "research-not-configured" };
+  if (!researchConfigured()) {
+    const bundled = bundledFeedResult();
+    if (!bundled.ok) return bundled;
+    /* Refreshing a snapshot means re-reading the vendored files; the TTL
+     * cache still applies so a console poll does not re-validate the
+     * whole feed on every open. */
+    const ttl = cacheMs();
+    if (!force && cacheFresh(cache.feed, ttl) && cache.feed.value.source === "bundled") {
+      return { ok: true, cached: true, ...cache.feed.value };
+    }
+    cache.feed = { etag: undefined, at: Date.now(), value: bundled };
+    return { ok: true, cached: false, ...bundled };
+  }
   const ttl = cacheMs();
   if (!force && cacheFresh(cache.feed, ttl)) {
     return { ok: true, cached: true, ...cache.feed.value };
@@ -195,14 +269,23 @@ export async function getFeed({ force = false } = {}) {
     return { ok: false, reason: "research-contract-violation", problems: problems.slice(0, 20), generated: res.json?.generated || null };
   }
 
-  const value = { schema: res.json.schema, generated: res.json.generated || null, count: candidates.length, candidates };
+  const value = { schema: res.json.schema, generated: res.json.generated || null, count: candidates.length, candidates, source: "portal" };
   cache.feed = { etag: res.etag, at: Date.now(), value };
   return { ok: true, cached: false, ...value };
 }
 
 export async function getIntel(slug, { force = false } = {}) {
-  if (!researchConfigured()) return { ok: false, reason: "research-not-configured" };
   if (!SLUG_RE.test(String(slug || ""))) return { ok: false, reason: "invalid-slug" };
+  if (!researchConfigured()) {
+    const data = bundledIntel(slug);
+    if (!data) return { ok: false, reason: bundledAvailable() ? "research-not-found" : "research-not-configured" };
+    const problems = validateIntel(data, slug);
+    if (problems.length) {
+      return { ok: false, reason: "research-contract-violation", problems: problems.slice(0, 20), source: "bundled" };
+    }
+    cache.intel.set(slug, { etag: undefined, at: Date.now(), value: data });
+    return { ok: true, cached: false, source: "bundled", intel: data };
+  }
 
   const ttl = cacheMs();
   const hit = cache.intel.get(slug);
@@ -221,7 +304,7 @@ export async function getIntel(slug, { force = false } = {}) {
   }
 
   cache.intel.set(slug, { etag: res.etag, at: Date.now(), value: res.json });
-  return { ok: true, cached: false, intel: res.json };
+  return { ok: true, cached: false, source: "portal", intel: res.json };
 }
 
 /* ── research requests → the factory's queue (socket 2) ──────────────
@@ -253,13 +336,57 @@ export const lastRequestResult = (key) => requestCache.get(key) || null;
 const ISSUE_LABEL = "research-queue";
 const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
-export async function fileResearchRequest(input = {}) {
-  const business = clean(input.business, 120);
-  const city = clean(input.city, 80);
-  const trade = clean(input.trade, 80);
-  const requestedBy = clean(input.requested_by, 60);
-  const notes = String(input.notes ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, 2000);
+/* ── batch requests: "this area, this radius, this many businesses" ────
+ * The console's Research tab asks for a *batch* — an area, a radius in
+ * miles, and a target count (10–15 is the usual ask; the server accepts
+ * 1–25) — instead of one named business. A batch request carries no
+ * `business`; one is synthesized as its label so every downstream record
+ * (issue title, local row, cache key) keeps working unchanged. The fixed
+ * parameters do not move for a batch: the factory still verifies
+ * privately owned + 5+ years + no strong web presence per business, and
+ * logs misses honestly instead of padding the count. */
+export const BATCH_DEFAULTS = { radiusMiles: 25, count: 15 };
+export const BATCH_LIMITS = { radiusMiles: [1, 200], count: [1, 25] };
 
+const clampInt = (v, [min, max], fallback) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+};
+
+export function normalizeResearchBatch(input = {}) {
+  const area = clean(input.area, 120) || clean(input.city, 120);
+  const hasBatch =
+    Boolean(clean(input.area, 120)) ||
+    input.radiusMiles != null || input.radius_miles != null || input.radius != null ||
+    input.count != null || input.targetCount != null || input.target_count != null;
+  const radiusMiles = clampInt(input.radiusMiles ?? input.radius_miles ?? input.radius, BATCH_LIMITS.radiusMiles, BATCH_DEFAULTS.radiusMiles);
+  const count = clampInt(input.count ?? input.targetCount ?? input.target_count, BATCH_LIMITS.count, BATCH_DEFAULTS.count);
+  let business = clean(input.business, 120);
+  if (!business && hasBatch && area) {
+    business = `${count} businesses within ${radiusMiles} mi of ${area}`.slice(0, 120);
+  }
+  return {
+    isBatch: hasBatch,
+    business,
+    city: area,
+    area,
+    radiusMiles,
+    count,
+    trade: clean(input.trade, 80),
+    requestedBy: clean(input.requested_by, 60),
+    notes: String(input.notes ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, 2000),
+  };
+}
+
+export async function fileResearchRequest(input = {}) {
+  const batch = normalizeResearchBatch(input);
+  const { business, city, trade, requestedBy, notes } = batch;
+
+  /* Area first for batches: "25 mi / 15 businesses" with nowhere to
+   * look is an area problem, not a missing-business problem. A plain
+   * empty request is not a batch and still reports business-required. */
+  if (batch.isBatch && !batch.area) return { ok: false, reason: "area-required", batch };
   if (!business) return { ok: false, reason: "business-required" };
 
   if (!requestsConfigured()) {
@@ -269,6 +396,7 @@ export async function fileResearchRequest(input = {}) {
       message:
         "The request was recorded but not filed, because no GitHub token is configured on this server. " +
         "Set GITHUB_TOKEN (repo scope) so reps can file requests without a GitHub account.",
+      ...(batch.isBatch ? { batch: { area: batch.area, radiusMiles: batch.radiusMiles, count: batch.count } } : {}),
     };
   }
 
@@ -279,6 +407,19 @@ export async function fileResearchRequest(input = {}) {
     `**Business:** ${business}`,
     `**City:** ${city || "(not given)"}`,
     `**Trade / category:** ${trade || "(not given)"}`,
+    ...(batch.isBatch
+      ? [
+          "",
+          "### Batch request (Sales Console → Research)",
+          `**Area:** ${batch.area}`,
+          `**Radius:** ${batch.radiusMiles} miles from the area`,
+          `**Target:** up to ${batch.count} accepted research packets`,
+          "",
+          "Find privately owned businesses inside this radius that pass all three fixed parameters. " +
+            "Produce one packet per accepted business and log every miss (unverified / rejected / duplicate) in the ledger — " +
+            "never pad the count, and never relax a parameter to reach the target. Fewer verified packets with honest misses is a correct run.",
+        ]
+      : []),
     "",
     "### Notes from the rep",
     notes || "_(none)_",
@@ -286,10 +427,16 @@ export async function fileResearchRequest(input = {}) {
     "### Definition of done",
     "- [ ] Three parameters verified: privately owned, 5+ years in business, no strong web presence",
     "- [ ] Evidence table cites a real source for every claim",
+    ...(batch.isBatch
+      ? [`- [ ] Up to ${batch.count} accepted packets delivered, or every shortfall explained by logged misses`]
+      : []),
     "- [ ] `feed.json` and `intel/<slug>.json` regenerate and pass `tools/check_integration.py`",
     "",
     `_Filed by the Forge Mode console on behalf of a rep. Label \`${ISSUE_LABEL}\` is the queue._`,
   ].join("\n");
+  const title = batch.isBatch
+    ? `Research request: ${batch.count} businesses within ${batch.radiusMiles} mi of ${batch.area}`
+    : `Research request: ${business}`;
 
   let r;
   try {
@@ -302,7 +449,7 @@ export async function fileResearchRequest(input = {}) {
         "user-agent": "forge-mode-website-development/research-bridge",
         "x-github-api-version": "2022-11-28",
       },
-      body: JSON.stringify({ title: `Research request: ${business}`, body, labels: [ISSUE_LABEL] }),
+      body: JSON.stringify({ title, body, labels: [ISSUE_LABEL] }),
       signal: AbortSignal.timeout(15000),
     });
   } catch (err) {
@@ -326,6 +473,7 @@ export async function fileResearchRequest(input = {}) {
     number: issue.number ?? null,
     url: typeof issue.html_url === "string" ? issue.html_url : null,
     label: ISSUE_LABEL,
+    ...(batch.isBatch ? { batch: { area: batch.area, radiusMiles: batch.radiusMiles, count: batch.count } } : {}),
   };
   requestCache.set(business.toLowerCase(), { ...result, at: new Date().toISOString() });
   return result;
@@ -333,8 +481,15 @@ export async function fileResearchRequest(input = {}) {
 
 /* ── reported state, for the console and /api/health ──────────────── */
 export function researchStatus() {
+  const bundled = bundledFeed();
   return {
+    /* `configured` keeps its original meaning — a live portal base is set.
+     * `source` says where packets actually come from right now. */
     configured: researchConfigured(),
+    source: researchConfigured() ? "portal" : bundled ? "bundled" : "none",
+    bundled: bundled
+      ? { available: true, generated: bundled.generated || null, count: Array.isArray(bundled.candidates) ? bundled.candidates.length : 0 }
+      : { available: false, generated: null, count: 0 },
     base: researchConfigured() ? researchBase() : null,
     tokenSet: Boolean(researchToken()),
     cacheSeconds: Math.round(cacheMs() / 1000),

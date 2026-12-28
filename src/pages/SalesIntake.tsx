@@ -321,6 +321,14 @@ export default function SalesIntake() {
               } as Record<string, string>)[state.hiringStatus] || "Contact Forge Mode for your application status."}</p>
               <p className="mt-2 text-xs text-muted">Training access is not a job offer or a staff account. Only the owner can approve or onboard an applicant. Reopen this private intake link to check for updates.</p>
             </section>
+            {/* sales key → console: same stamp, next door */}
+            <section className="fm-card flex flex-wrap items-center justify-between gap-4 p-6" aria-label="Sales console">
+              <div className="max-w-xl">
+                <h2 className="font-display text-xl font-bold flex items-center gap-2"><KeyRound size={16} className="text-ember" /> Your key also opens the Sales Console</h2>
+                <p className="mt-1 text-sm text-muted">This stamp is your sales key: turn it in at the console to work the research pool, file batch research (area + radius + how many), and publish packets to Arena AI to start building. Nothing new to memorize — it is the code you already have.</p>
+              </div>
+              <Link to="/console" className="btn-ember shrink-0">Open Sales Console <ArrowRight size={14} /></Link>
+            </section>
             {/* training header + bundle */}
             <div className="fm-card overflow-hidden">
               <div className="border-b border-line bg-paper-2/60 px-6 py-4 flex flex-wrap items-center justify-between gap-3">

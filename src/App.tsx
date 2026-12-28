@@ -25,6 +25,7 @@ const AddTarget = lazyWithRetry(() => import("./pages/AddTarget"));
 const BuildRequest = lazyWithRetry(() => import("./pages/BuildRequest"));
 const Commissions = lazyWithRetry(() => import("./pages/Commissions"));
 const Careers = lazyWithRetry(() => import("./pages/Careers"));
+const SalesConsole = lazyWithRetry(() => import("./pages/SalesConsole"));
 
 /* ── Resilient lazy loading ──────────────────────────────────────────
  * When a new deploy ships, old chunk hashes disappear from the server.
@@ -428,6 +429,8 @@ function Shell() {
             <Route path="/commissions" element={<Commissions />} />
             <Route path="/join" element={<SalesIntake />} />
             <Route path="/onboard" element={<SalesIntake />} />
+            <Route path="/console" element={<SalesConsole />} />
+            <Route path="/sales-console" element={<SalesConsole />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
