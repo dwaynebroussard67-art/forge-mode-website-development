@@ -192,8 +192,39 @@ const repLogin = await call("/api/login", json({ user: "rep", pass: PASS.rep }))
 const repFeed = await call("/api/research/feed", { headers: { authorization: `Bearer ${repLogin.body.token}` } });
 check("rep account opens the console without a key", repFeed.body.ok === true && repFeed.body.count >= 10);
 
-/* ── 6. Arena prompt builders ──────────────────────────────────────── */
-section("6. Arena prompts (research batch + publish/build)");
+/* ── 6. owner registers a legacy applicant ─────────────────────────── */
+section("6. Owner import — an old jobs-site key is put in the system");
+const LEGACY_KEY = "FM-APP-ZX81QK";
+const importAs = (token, obj) => call("/api/applications/import", json(obj, token ? { authorization: `Bearer ${token}` } : {}));
+const beforeImport = await call("/api/applications", { headers: { authorization: `Bearer ${ownerToken}` } });
+const countBefore = Array.isArray(beforeImport.body) ? beforeImport.body.length : -1;
+
+const anonImport = await importAs(null, { name: "Legacy Applicant", email: "legacy@example.com", legacyCode: LEGACY_KEY });
+check("anonymous import is refused", anonImport.status === 401, `status=${anonImport.status}`);
+const repLogin2 = await call("/api/login", json({ user: "rep", pass: PASS.rep }));
+const repImport = await importAs(repLogin2.body.token, { name: "Legacy Applicant", email: "legacy@example.com", legacyCode: LEGACY_KEY });
+check("non-owner import is refused (owner-only)", repImport.status === 403 && repImport.body.error === "owner-only", `status=${repImport.status}`);
+const demoImport = await importAs(ownerToken, { name: "Demo", email: "demo-import@example.com", legacyCode: "FM-APP-DEMO01" });
+check("the demo stamp cannot be imported", demoImport.status === 400 && demoImport.body.error === "invalid-code");
+
+const imported = await importAs(ownerToken, { name: "Legacy Applicant", email: "legacy@example.com", legacyCode: LEGACY_KEY });
+check("owner import registers her existing key", imported.body.ok === true && imported.body.imported === true && imported.body.code === LEGACY_KEY, JSON.stringify(imported.body).slice(0, 160));
+check("imported record starts approved (owner recognition)", imported.body.application?.status === "approved");
+const legacyFeed = await call("/api/research/feed", { headers: { "x-fm-sales-key": LEGACY_KEY } });
+check("her existing key now opens the console — no re-application", legacyFeed.body.ok === true && legacyFeed.body.count >= 10, `status=${legacyFeed.status}`);
+
+const reimported = await importAs(ownerToken, { name: "Legacy Applicant", email: "legacy@example.com", legacyCode: LEGACY_KEY });
+check("re-importing the same key is idempotent", reimported.body.ok === true && reimported.body.existing === true && reimported.body.code === LEGACY_KEY);
+const afterImport = await call("/api/applications", { headers: { authorization: `Bearer ${ownerToken}` } });
+check("no duplicate queue position was created", Array.isArray(afterImport.body) && countBefore > 0 && afterImport.body.length === countBefore + 1, `before=${countBefore} after=${afterImport.body?.length}`);
+
+const minted = await importAs(ownerToken, { name: "No Stamp Applicant", email: "nostamp@example.com" });
+check("import without a stamp mints a fresh server key", minted.body.ok === true && /^FM-APP-[A-F0-9]{32}$/.test(String(minted.body.code || "")));
+const mintedFeed = await call("/api/research/feed", { headers: { "x-fm-sales-key": minted.body.code } });
+check("the fresh key opens the console too", mintedFeed.body.ok === true);
+
+/* ── 7. Arena prompt builders ──────────────────────────────────────── */
+section("7. Arena prompts (research batch + publish/build)");
 try {
   const prompts = await import("../src/lib/researchPrompts.ts");
   const researchPrompt = prompts.buildArenaResearchPrompt({ area: "Abbeville, LA", radiusMiles: 25, count: 15, trade: "plumbing" });

@@ -97,6 +97,22 @@ await check("delivery dates are declined rather than invented", async () => {
   assert.match(r.reply, /can't give a delivery date/);
 });
 
+await check("the chat-first 'why are you different' answer leads with the differentiators", async () => {
+  const r = bots.answerWithRules("Why are you different from other web designers?", ctx);
+  assert.match(r.reply, /What makes Forge Mode different/);
+  assert.match(r.reply, /never invented facts/);
+  assert.match(r.reply, /no lock-in/);
+  assert.equal(bots.passesGuardrails(r.reply), true);
+});
+
+await check("the 'what happens after launch' answer covers files, hosting choice, and the manual audit", async () => {
+  const r = bots.answerWithRules("What happens after my site launches?", ctx);
+  assert.match(r.reply, /exported files are yours/);
+  assert.match(r.reply, /hosting is your choice/);
+  assert.match(r.reply, /manual-audit beta/);
+  assert.equal(bots.passesGuardrails(r.reply), true);
+});
+
 await check("guardrails block over-promises, impersonation, and unsupported claims", async () => {
   const bad = [
     "We guarantee a sale this month.",

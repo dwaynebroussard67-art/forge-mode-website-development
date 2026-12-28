@@ -590,6 +590,39 @@ export async function setApplicationStatus(
   return { ok: true };
 }
 
+/**
+ * Owner-only: register an applicant who applied through the old
+ * forge-mode-jobs site (browser-minted stamp, emailed to the owner,
+ * never recorded here) — or whose record was lost — so the key she
+ * already holds verifies at /intake and /console. Pass her existing
+ * stamp as `legacyCode` to make *that* key work; omit it and the server
+ * mints a fresh key the owner can hand her. She never has to apply again.
+ */
+export async function importApplication(input: {
+  name: string;
+  email: string;
+  phone?: string;
+  legacyCode?: string;
+  market?: string;
+  location?: string;
+  appliedAt?: string;
+}): Promise<{ ok: boolean; code?: string; existing?: boolean; error?: string }> {
+  if (!String(input.name || "").trim()) return { ok: false, error: "Name is required." };
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(String(input.email || "").trim())) return { ok: false, error: "A valid email is required." };
+  if (!(await serverUp())) return { ok: false, error: "The API isn't reachable, so she wasn't registered. Try again." };
+  const r = await api<{ ok: boolean; code?: string; existing?: boolean; error?: string }>(apiUrl("/api/applications/import"), {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (!r?.ok || !r.code) {
+    if (r?.error === "owner-only") return { ok: false, error: "Only the owner can register an applicant by hand." };
+    if (r?.error === "invalid-code") return { ok: false, error: "That key doesn't look like an FM-APP key. Check it letter-by-letter, or leave it blank to mint a fresh one." };
+    if (r?.error === "rate-limited") return { ok: false, error: "Too many registrations this hour. Wait a little and try again." };
+    return { ok: false, error: "The intake desk didn't register her. Try again." };
+  }
+  return { ok: true, code: r.code, existing: r.existing };
+}
+
 
 /* ── auth ─────────────────────────────────────────────────────────── */
 

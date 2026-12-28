@@ -128,7 +128,7 @@ export default function SalesConsole() {
       return true;
     }
     if (res?.ok && (res as any).valid === false) {
-      setKeyError("That key did not verify. Check you copied the whole FM-APP key from your application — or apply on the Jobs page to mint a new one.");
+      setKeyError("That key did not verify. Check you copied the whole FM-APP key from your application. Applied through the old forge-mode-jobs page? That key was issued away from this system — contact Forge Mode with your name and key and the owner can register your existing key for you; you should not need to apply again. Or mint a new key on the Jobs page.");
     } else {
       setKeyError("The console could not reach the Forge Mode API to verify your key. Check your connection and try again — your key was not rejected, it just was not checked.");
     }

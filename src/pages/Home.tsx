@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import IntakeQuiz from "../components/IntakeQuiz";
 import HeadlinerGrid from "../components/HeadlinerGrid";
+import { AssistantChatInline } from "../components/SalesAssistant";
+import AiBuildBackdrop from "../components/AiBuildBackdrop";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { industryList, templates } from "../data/templates";
@@ -96,19 +98,31 @@ export default function Home() {
     <div>
       {/* ── HERO ─ */}
       <section className="grain relative flex min-h-[92vh] items-end overflow-hidden bg-ink text-white">
-        <img src="/images/hero-forge.jpg" alt="" className="kenburns absolute inset-0 h-full w-full object-cover object-right opacity-80" />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/20" />
+        <img src="/images/hero-forge.jpg" alt="" className="kenburns absolute inset-0 h-full w-full object-cover object-right opacity-60" />
+        {/* background: an AI building a website, assembling itself on a loop */}
+        <AiBuildBackdrop />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/35" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/60" />
         <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-20 pt-40 md:px-8">
-          <MLabel dark>{SITE.city} — clear scope, useful handoff</MLabel>
-          <h1 className="font-display mt-6 max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl lg:text-8xl">
-            Your business deserves a website that looks like <Italic>you meant it.</Italic>
-          </h1>
-          <p className="mt-6 max-w-xl text-lg text-white/90">
-            Start with a site preview and downloadable files. We confirm scope, price, and delivery
-            timing for each project. Sentinel watches registered sites on your schedule, alerts you
-            when something breaks, and keeps the free manual audit for anything you paste in.
-          </p>
+          {/* Chat-first opening: the assistant is the first panel a visitor
+              meets — its welcome says why Forge Mode is different, with
+              tappable starter questions. Headline sits beside it. */}
+          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.85fr]">
+            <div>
+              <MLabel dark>{SITE.city} — clear scope, useful handoff</MLabel>
+              <h1 className="font-display mt-6 max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl">
+                Your business deserves a website that looks like <Italic>you meant it.</Italic>
+              </h1>
+              <p className="mt-6 max-w-xl text-lg text-white/90">
+                Start with a site preview and downloadable files. We confirm scope, price, and delivery
+                timing for each project. Sentinel keeps a free manual audit for anything you paste in —
+                and the assistant right here can explain the rest in plain words.
+              </p>
+            </div>
+            <div>
+              <AssistantChatInline />
+            </div>
+          </div>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <Link to="/quickstart" className="btn-ember">
               Start your site — under 2 minutes <ArrowRight size={16} />

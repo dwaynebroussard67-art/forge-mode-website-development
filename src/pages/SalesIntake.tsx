@@ -234,7 +234,7 @@ export default function SalesIntake() {
                   <p className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
                     <AlertCircle size={16} className="mt-0.5 shrink-0" />
                     <span>
-                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait a moment and try again. Need help? Email {SITE.email}.
+                      <strong>No stamp found for {state.code}.</strong> Check the code letter-by-letter (0 vs O). If you just applied, wait a moment and try again. Applied through the old forge-mode-jobs page? That stamp was issued away from this system — email {SITE.email} with your name and stamp and Forge Mode will register your existing key for you; you should not need to apply again. Or mint a new key on the Jobs page.
                     </span>
                   </p>
                 )}
@@ -300,7 +300,7 @@ export default function SalesIntake() {
 
               <div className="fm-card p-5">
                 <p className="font-display text-sm font-bold flex items-center gap-2"><Users size={14} className="text-ember" /> Need another key?</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">Each application gets exactly one stamp. If you lost yours, re-apply with the same email — a new private code is issued. We never reveal an earlier code just from an email address. You can also email us for help.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Each application gets exactly one stamp. If you lost yours, re-apply with the same email — a new private code is issued. We never reveal an earlier code just from an email address. If your stamp says “no stamp found,” you may have applied through the old forge-mode-jobs page: email us your name + stamp and we will register that existing key for you — no new application needed.</p>
                 <div className="mt-3 flex gap-2">
                   <a href={`mailto:${SITE.email}?subject=Lost%20intake%20key`} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Mail size={12} /> Email us</a>
                   <a href={SITE.contactHref} className="btn-ghost !py-2 !text-xs flex-1 justify-center"><Mail size={12} /> Email {SITE.email}</a>
