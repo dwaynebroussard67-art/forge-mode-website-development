@@ -1711,6 +1711,73 @@ const server = http.createServer({ maxHeaderSize: 16 * 1024, requestTimeout: 30_
       }).catch(() => {});
       return;
     }
+    /* ── owner-only: register an applicant who applied elsewhere ──────
+     * The old forge-mode-jobs site minted FM-APP stamps in the browser
+     * and emailed them to the owner — those applications were never
+     * recorded here, so the applicant's key verifies nowhere ("no stamp
+     * found") through no fault of hers. This endpoint is how the owner
+     * puts her in the system without making her apply again: pass her
+     * name/email and, if known, the exact legacy stamp she already
+     * holds, and that stamp becomes a real, verifiable record. Without
+     * a legacy stamp the server mints a fresh key and the owner hands
+     * her that instead. Owner-only on purpose: honoring a stamp the
+     * server did not mint is an owner decision, never a public one —
+     * the public form above still refuses caller-chosen codes. */
+    if (p === "/api/applications/import" && req.method === "POST") {
+      const who = whoWithRole(req);
+      if (!who) return send(res, 401, { ok: false, error: "auth" });
+      if (!isAdmin(who.role)) return send(res, 403, { ok: false, error: "owner-only" });
+      if (enforceRateLimit(req, res, "application-import", 20, 60 * 60 * 1000)) return;
+      const rec = await body(req);
+      const name = str(rec.name || rec["Full Name"] || rec.fullName, 120);
+      const email = str(rec.email || rec.Email, 200).toLowerCase();
+      if (!name) return send(res, 400, { ok: false, error: "name-required" });
+      if (!email || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return send(res, 400, { ok: false, error: "email-required" });
+      const legacy = normalizeAppCode(rec.legacyCode || rec.code || rec.stamp || "").slice(0, 48);
+      if (legacy && (!APP_CODE_RE.test(legacy) || legacy === "FM-APP-DEMO01")) {
+        return send(res, 400, { ok: false, error: "invalid-code" });
+      }
+      const wantedStatus = str(rec.status, 20).toLowerCase();
+      if (wantedStatus && !["pending", "approved", "onboarded"].includes(wantedStatus)) {
+        return send(res, 400, { ok: false, error: "invalid-status" });
+      }
+      const existing = readJson("applications.json", []);
+      const allExisting = Array.isArray(existing) ? existing : [];
+      const pubOf = (app) => ({ code: app.code, name: app.name, email: app.email, createdAt: app.createdAt, status: app.status });
+      /* Idempotent by stamp, then by email: re-registering someone who
+       * is already in the system returns the existing record instead of
+       * minting a second queue position for the same person. */
+      if (legacy) {
+        const hit = findApplication(legacy);
+        if (hit) return send(res, 200, { ok: true, imported: false, existing: true, code: hit.code, application: pubOf(hit) });
+      } else {
+        const emailHit = allExisting.find((a) => String(a.email || "").toLowerCase() === email);
+        if (emailHit) return send(res, 200, { ok: true, imported: false, existing: true, code: emailHit.code, application: pubOf(emailHit) });
+      }
+      const n = normalizeApplication({ ...rec, name, email, source: "jobs-site" }, allExisting);
+      if (n.error) return send(res, 400, { ok: false, error: n.error });
+      const app = n.app;
+      if (legacy) app.code = legacy;
+      /* The owner registering someone from a prior application IS the
+       * recognition decision — default approved (the old jobs model
+       * auto-approved on completion); the owner may pass a status. */
+      app.status = wantedStatus || "approved";
+      app.source = "owner-import";
+      app.notes = "Registered by the owner from a prior application.";
+      app.statusUpdatedAt = new Date().toISOString();
+      app.statusUpdatedBy = who.user;
+      /* Preserve her original queue position when the owner knows
+       * roughly when she applied (the date on her application email). */
+      const appliedAt = new Date(str(rec.appliedAt || rec.createdAt, 40));
+      if (!Number.isNaN(appliedAt.getTime()) && appliedAt.getTime() <= Date.now()) {
+        app.createdAt = appliedAt.toISOString();
+      }
+      const all = [...allExisting];
+      all.unshift(app);
+      if (all.length > 2000) all.splice(2000);
+      writeJson("applications.json", all);
+      return send(res, 200, { ok: true, imported: true, code: app.code, application: pubOf(app) });
+    }
     if ((p === "/api/applications/verify" || p === "/api/intake/verify") && (req.method === "GET" || req.method === "POST")) {
       if (enforceRateLimit(req, res, "application-verify", 20, 15 * 60 * 1000)) return;
       let code = "";

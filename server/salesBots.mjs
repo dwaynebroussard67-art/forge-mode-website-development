@@ -42,6 +42,7 @@ export function buildSystemPrompt({ pricing, membershipAvailable }) {
       ? "- The membership is available."
       : `- The ${money(pricing?.membershipPrice || 49)}/month membership is NOT available right now. Do not offer or sell it.`,
     "- Sentinel is a manual audit beta. Do not describe it as monitoring, 24/7, or automatic protection.",
+    "- What makes Forge Mode different (say this when asked why choose Forge Mode): builds start from the business's real, verified facts (name, services, hours, contact details — never invented); pricing is listed up front for 1–10 page sites with scope, price and timing confirmed per project before work begins; the customer keeps the exported files and chooses their own hosting, so there is no lock-in; Sentinel offers a free manual audit with fixes previewed for approval first.",
     "- Never ask for passwords, card numbers, or bank details.",
     "- If the visitor wants a person, tell them to leave their name, contact details and consent on this page. Never say that someone will call or email them.",
     "- Keep answers under 90 words, in plain text.",
@@ -83,6 +84,9 @@ export function answerWithRules(question, { pricing, membershipAvailable }) {
 
   /* Every topic the visitor raised gets an answer, in the order they are checked. */
   const parts = [];
+  if (has(/different|stand out|why forge|compare|better than|other (designers|companies|agencies)|unique/)) {
+    parts.push("What makes Forge Mode different: we build around your real business — verified name, services, hours and contact details, never invented facts. Pricing is listed up front for 1–10 page sites, and scope, price and timing are confirmed per project before work begins. You keep the exported files and choose your own hosting, so there is no lock-in. And Sentinel can audit a site for free and preview fixes before anything changes.");
+  }
   if (has(/membership|subscription|monthly|per month|\/month/)) {
     parts.push(membershipAvailable
       ? `The membership is listed at ${money(pricing?.membershipPrice || 49)}/month. The owner confirms the terms before you commit.`
@@ -96,6 +100,9 @@ export function answerWithRules(question, { pricing, membershipAvailable }) {
   }
   if (has(/host|domain/)) {
     parts.push("Hosting and domain registration are separate from the build unless a signed project scope says otherwise.");
+  }
+  if (has(/after (my site launches|launch|it launches)|once .*live|happens after|keep it updated|maintain/)) {
+    parts.push("After launch, the exported files are yours and hosting is your choice (hosting and domains are separate unless your project scope says otherwise). Sentinel is in manual-audit beta: paste a page or URL for the free nine-check audit, and any repair is previewed for your approval first. Nothing changes on your site without that approval.");
   }
   if (has(/template|design|look|theme|edit|style|builder|studio/)) {
     parts.push("Start from a template in the Templates library, or take the five-question quiz on the home page. Build Studio then lets you fill in your details and edit text and style before export.");

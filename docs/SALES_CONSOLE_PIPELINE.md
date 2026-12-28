@@ -40,6 +40,21 @@ A shape-only stamp (`FM-APP-Z9X8W7`) that was never recorded through
 still in circulation, it must POST to this API to mint a real key — see
 the flow comment above `POST /api/applications` in `server/index.mjs`.
 
+**Applicant already has a key that “signs in” nowhere?** She very likely
+applied through the old jobs page: her stamp was minted in her browser
+and emailed to the owner, but never recorded here, so verification says
+“no stamp found.” She does **not** need to apply again. The owner
+registers her by hand — Admin → Intake → “Register her in the system —
+no re-application needed”: name + email from her application email,
+plus her existing stamp if she still has it. That exact key then works
+at `/intake` and `/console` (`POST /api/applications/import`, owner-only;
+leave the stamp blank and a fresh key is minted to send her). Repeating
+the registration is safe — it returns the existing record instead of
+creating a second queue position. Note the key door is `/intake` /
+`/console`; the `/training` staff login is a username/password account
+the owner cuts separately, and a sales key intentionally does not open
+it.
+
 ### 2. Sales key — `/intake` (SalesIntake)
 
 The key verifies once and unlocks the training bundle. The unlocked page

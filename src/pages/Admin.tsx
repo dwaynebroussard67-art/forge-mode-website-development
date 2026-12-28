@@ -5,7 +5,7 @@ import {
   COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor,
 } from "../config/site";
 import {
-  addCode, apiUrl, changePassword, dealProblem, health, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
+  addCode, apiUrl, changePassword, dealProblem, health, importApplication, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
   login, logout, markOrderPaid, newDeal, refundOrder, newLead, notificationStatus, removeDeal, requiresPasswordChange, saveDeal, saveLead, sendNotificationTest, sessionName, sessionRole, sessionUser, setApplicationStatus, validateSession,
   type HealthStatus, type NotificationStatus,
 } from "../lib/store";
@@ -65,6 +65,14 @@ export default function Admin() {
   /* intake — hiring decisions are the owner's alone */
   const [intakeMsg, setIntakeMsg] = useState("");
   const [intakeBusy, setIntakeBusy] = useState<string | null>(null);
+  /* manual registration — applicants from the old jobs site whose stamp
+   * was never recorded here (see POST /api/applications/import) */
+  const [impName, setImpName] = useState("");
+  const [impEmail, setImpEmail] = useState("");
+  const [impPhone, setImpPhone] = useState("");
+  const [impKey, setImpKey] = useState("");
+  const [impAppliedAt, setImpAppliedAt] = useState("");
+  const [impBusy, setImpBusy] = useState(false);
   /* application mail — worldwide applicants arrive outside office hours */
   const [notify, setNotify] = useState<NotificationStatus | null>(null);
   const [notifyMsg, setNotifyMsg] = useState("");
@@ -141,6 +149,33 @@ export default function Admin() {
       await refresh();
     }
     setIntakeBusy(null);
+  }
+
+  /** Put an applicant in the system by hand — no re-application needed.
+   *  With her existing key pasted in, that exact key starts working at
+   *  /intake and /console; without one, a fresh key is minted below. */
+  async function registerManualApplicant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (impBusy) return;
+    setImpBusy(true);
+    setIntakeMsg("");
+    const outcome = await importApplication({
+      name: impName.trim(),
+      email: impEmail.trim(),
+      phone: impPhone.trim() || undefined,
+      legacyCode: impKey.trim() || undefined,
+      appliedAt: impAppliedAt || undefined,
+    });
+    setImpBusy(false);
+    if (!outcome.ok || !outcome.code) {
+      setIntakeMsg(outcome.error || "She wasn't registered. Try again.");
+      return;
+    }
+    setIntakeMsg(outcome.existing
+      ? `${impName.trim()} was already in the system — her working key is ${outcome.code}. Send her to /console or /intake?code=${outcome.code} and she is in; no need to redo anything.`
+      : `${impName.trim()} is registered — working key ${outcome.code}. Tell her to paste it at /console (or open /intake?code=${outcome.code}). ${impKey.trim() ? "Her existing key now works." : "This is a fresh key — send it to her privately."}`);
+    setImpName(""); setImpEmail(""); setImpPhone(""); setImpKey(""); setImpAppliedAt("");
+    await refresh();
   }
 
   /* Owner looked at real money in the Stripe Dashboard (or took cash on the
@@ -955,6 +990,38 @@ export default function Admin() {
               <p className="mt-3 text-xs leading-relaxed text-muted">
                 Applications arrive <strong className="text-ink">pending</strong>. Nothing in this system approves a person automatically — only the owner can move an application, and the API refuses that call from any other account.
               </p>
+              {/* ── manual registration: applicants whose key was never recorded here ── */}
+              <form className="fm-card mt-4 p-5" onSubmit={registerManualApplicant} aria-label="Register an applicant by hand">
+                <p className="mlabel ember">Key not found for someone who already applied?</p>
+                <h3 className="font-display mt-1 text-lg font-bold">Register her in the system — no re-application needed</h3>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">
+                  Applicants from the old <strong className="text-ink">forge-mode-jobs</strong> page got a stamp in their browser that this
+                  server never recorded, so their key “signs in” nowhere here. Take her name + email from her application email
+                  (it landed in your inbox with her stamp), paste that stamp below if she still has it, and that exact key starts
+                  working at <code className="font-mono">/intake</code> and <code className="font-mono">/console</code>. Leave the stamp
+                  blank and a fresh key is minted for you to send her. Owner-only — only you can do this.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-semibold">Full name *
+                    <input className="fm-input mt-1" value={impName} onChange={(e) => setImpName(e.target.value)} required maxLength={120} autoComplete="name" />
+                  </label>
+                  <label className="text-sm font-semibold">Email *
+                    <input className="fm-input mt-1" type="email" value={impEmail} onChange={(e) => setImpEmail(e.target.value)} required maxLength={200} autoComplete="email" />
+                  </label>
+                  <label className="text-sm font-semibold">Phone <span className="font-normal text-muted">(optional)</span>
+                    <input className="fm-input mt-1" value={impPhone} onChange={(e) => setImpPhone(e.target.value)} maxLength={40} autoComplete="tel" />
+                  </label>
+                  <label className="text-sm font-semibold">Her existing key <span className="font-normal text-muted">(optional — from her application email)</span>
+                    <input className="fm-input mt-1 font-mono uppercase" value={impKey} onChange={(e) => setImpKey(e.target.value)} placeholder="FM-APP-…" maxLength={48} autoComplete="off" spellCheck={false} />
+                  </label>
+                  <label className="text-sm font-semibold">Applied around <span className="font-normal text-muted">(optional — keeps her queue place)</span>
+                    <input className="fm-input mt-1" type="date" value={impAppliedAt} onChange={(e) => setImpAppliedAt(e.target.value)} max={new Date().toISOString().slice(0, 10)} />
+                  </label>
+                </div>
+                <button type="submit" disabled={impBusy} className="btn-ember mt-4 disabled:opacity-50">
+                  {impBusy ? "Registering…" : <><KeyRound size={14} /> Register her in the system</>}
+                </button>
+              </form>
               {/* ── application mail: worldwide applicants arrive at 3 a.m. ── */}
               <div className="fm-card mt-4 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
