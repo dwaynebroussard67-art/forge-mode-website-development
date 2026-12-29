@@ -59,6 +59,11 @@ if (process.env.NODE_ENV === "production" && (configuredSecret.length < 32 || co
 const SECRET = configuredSecret || DEFAULT_SECRET;
 for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "applications.json", ...SENTINEL_DATA_FILES])
   if (!fs.existsSync(dataFile(f))) writeJson(f, []);
+/* Demo seeds are opt-in only (FM_SEED_DEMO=1) for local demos and
+   tests. Fresh installs — including the owner's home-hosted copy —
+   start with an empty intake and queue; no fake people, no fake
+   businesses. (Owner request, 2026-12-29: take the demo stuff off.) */
+const SEED_DEMO = process.env.FM_SEED_DEMO === "1";
 {
   const storedApplications = readJson("applications.json", []);
   if (Array.isArray(storedApplications) && process.env.NODE_ENV === "production") {
@@ -68,7 +73,7 @@ for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "ap
         application.source === "seed")
     );
     if (withoutDemoStamp.length !== storedApplications.length) writeJson("applications.json", withoutDemoStamp);
-  } else if (Array.isArray(storedApplications) && storedApplications.length === 0 && process.env.FM_SKIP_DEMO_SEEDS !== "true") {
+  } else if (Array.isArray(storedApplications) && storedApplications.length === 0 && SEED_DEMO) {
     writeJson("applications.json", [
       {
         id: "demo-seed-1",
@@ -408,12 +413,12 @@ function findApplication(code) {
  * owner-account command or the owner issues a reset. */
 const LEGACY_BOOTSTRAP_USERS = new Set(["owner", "assistant", "trainee", "rep"]);
 
-/* ── demo queue seed — first boot only, for the `rep` account, built
- * through the real pipeline path (offline engine, deterministic) so
- * the queue demos instantly in every state the rep can see.       */
+/* ── demo queue seed — OPT-IN ONLY (FM_SEED_DEMO=1), for the `rep`
+ * account, built through the real pipeline path (offline engine,
+ * deterministic) so a demo queue shows every state a rep can see.  */
 void (async () => {
   try {
-    if (process.env.NODE_ENV === "production" || process.env.FM_SKIP_DEMO_SEEDS === "true") return;
+    if (!SEED_DEMO) return;
     const existing = readJson("targets.json", []);
     if (Array.isArray(existing) && existing.length > 0) return;
     if (!findUser("rep")) return;
