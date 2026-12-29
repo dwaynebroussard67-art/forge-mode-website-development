@@ -306,8 +306,8 @@ export default function Home() {
               <p className="mt-4 max-w-lg text-base leading-relaxed text-muted">
                 Beside customer sites, the bench is busy: a media engine, memory that follows you
                 between AIs, a browser that seats every AI at one table, a studio in a browser,
-                and a few wilder things still being built. The monthly tiers — Member, Partner,
-                and Founder Mode — are how customers stay plugged into all of it.
+                and a few wilder things still being built. The monthly tiers — Member, Builder,
+                Partner, and Founder Mode — are how customers stay plugged into all of it.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link to="/doing-now" className="btn-ember">

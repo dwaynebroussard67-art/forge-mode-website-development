@@ -2,7 +2,10 @@ import { ArrowRight, BadgeCheck, Check, ShieldCheck, Wrench, Zap, Activity } fro
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
-import { CUSTOM_MIN, MEMBERSHIP, ONETIME_PERKS, PAGE_PRICING, SENTINEL_PLANS, SITE } from "../config/site";
+import { CUSTOM_MIN, MEMBERSHIP, MONTHLY_TIERS, ONETIME_PERKS, PAGE_PRICING, SENTINEL_PLANS, SITE } from "../config/site";
+
+const tierPrice = (id: "member" | "builder" | "partner" | "founder") =>
+  MONTHLY_TIERS.find((t) => t.id === id)?.price ?? 0;
 import { health, type HealthStatus } from "../lib/store";
 
 export default function Pricing() {
@@ -241,8 +244,9 @@ export default function Pricing() {
           </p>
           <p className="mt-4">
             <span className="font-bold text-ink">Staying after launch?</span> The monthly tiers —
-            Member, Partner, and Founder Mode — bundle the Media Engine, Forge Load, Sentinel,
-            Memory Passport, and the rest of the workshop.{" "}
+            Member (${tierPrice("member")}/mo), Builder (${tierPrice("builder")}/mo), Partner ($
+            {tierPrice("partner")}/mo), and Founder Mode (${tierPrice("founder")}/mo) — bundle the
+            Media Engine, Forge Load, Sentinel, Memory Passport, and the rest of the workshop.{" "}
             <Link to="/doing-now" className="inline-flex items-center gap-1 font-display font-bold text-ember hover:underline">
               See what we&rsquo;re doing now <ArrowRight size={13} />
             </Link>

@@ -15,10 +15,11 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
-import { PAGE_PRICING, SENTINEL_PLANS, SITE } from "../config/site";
+import { MONTHLY_TIERS, PAGE_PRICING, SENTINEL_PLANS, SITE } from "../config/site";
 import {
   LIVE_NOW,
   TIER_NAMES,
+  TIER_ORDER,
   WORKBENCH,
   tierIncludes,
   tierLabel,
@@ -33,10 +34,10 @@ import { cn } from "../utils/cn";
  *     lands here and sees why staying on a monthly tier is worth it.
  *  2. A standing "we're dynamic, we're building more" poster, linked
  *     from the home page, Pricing, Pay, the footer, and the menu.
- * Prices for the three tiers are deliberately NOT printed: pricing.json
- * has no numbers for them, so the page sells what's included and
- * confirms the price by email before anything charges — the same
- * pattern the shop already uses everywhere else. */
+ * Tier prices ($49/$110/$175/$245, owner-set) come from pricing.json
+ * via MONTHLY_TIERS. Enrollment is still by email confirmation — no
+ * card is taken on this page — because recurring self-serve checkout
+ * is not enabled yet. */
 
 const TIERS: {
   id: TierId;
@@ -48,10 +49,18 @@ const TIERS: {
     id: "member",
     blurb: "Stay plugged into the shop after your build ships.",
     perks: [
-      "Forge Load, from the Member list",
       "Media Engine — the daily media pipeline",
-      "Builder editing help for supported text and styling",
+      "Forge Mode editing help for supported text and styling",
       "First word on everything new that lands on the bench",
+    ],
+  },
+  {
+    id: "builder",
+    blurb: "Member, plus Forge Load joins the kit.",
+    perks: [
+      "Everything in Member",
+      "Forge Load — the load-out bay we're kitting out",
+      "First looks at Forge Load pieces as they land",
     ],
   },
   {
@@ -76,6 +85,10 @@ const TIERS: {
     ],
   },
 ];
+
+function tierPrice(id: TierId): number {
+  return MONTHLY_TIERS.find((t) => t.id === id)?.price ?? 0;
+}
 
 function tierMailto(tier: TierId): string {
   const subject = encodeURIComponent(`I'd like the ${TIER_NAMES[tier]} tier`);
@@ -170,7 +183,7 @@ export default function DoingNow() {
 
       <Reveal className="-mt-4 mb-12 flex flex-wrap gap-2">
         {[
-          ["#tiers", "The three tiers"],
+          ["#tiers", "The four tiers"],
           ["#live", "Try what's up right now"],
           ["#bench", "In the workshop"],
           ["#compare", "Compare every tier"],
@@ -191,7 +204,7 @@ export default function DoingNow() {
           label="Monthly tiers"
           title={
             <>
-              Three ways to <Italic>stay with the forge.</Italic>
+              Four ways to <Italic>stay with the forge.</Italic>
             </>
           }
         >
@@ -201,7 +214,7 @@ export default function DoingNow() {
           </span>
         </SectionHead>
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {TIERS.map((tier, i) => (
             <Reveal key={tier.id} delay={i * 0.08}>
               <div
@@ -224,14 +237,22 @@ export default function DoingNow() {
                 <p className={cn("mt-2 text-sm", tier.featured ? "text-white/75" : "text-muted")}>
                   {tier.blurb}
                 </p>
+                <p className="mt-5">
+                  <span className="font-display text-5xl font-extrabold tracking-tight">
+                    ${tierPrice(tier.id)}
+                  </span>
+                  <span className={cn("text-base font-medium", tier.featured ? "text-white/60" : "text-muted")}>
+                    /month
+                  </span>
+                </p>
                 <p
                   className={cn(
-                    "mt-5 rounded-xl px-4 py-3 text-xs leading-relaxed",
+                    "mt-4 rounded-xl px-4 py-3 text-xs leading-relaxed",
                     tier.featured ? "bg-white/10 text-white/85" : "bg-ember/5 text-ink/80",
                   )}
                 >
-                  <strong>Price confirmed with you first.</strong> Email us about this tier and
-                  we&rsquo;ll confirm the exact monthly price and start date before anything is
+                  <strong>Added by email conversation.</strong> Email us about this tier and
+                  we&rsquo;ll confirm what&rsquo;s included and your start date before anything is
                   charged — no card is taken on this page.
                 </p>
                 <ul className="mt-6 flex-1 space-y-2.5">
@@ -258,14 +279,17 @@ export default function DoingNow() {
 
         <Reveal className="mt-5">
           <p className="rounded-[18px] border border-dashed border-ember/50 bg-ember/5 px-7 py-5 text-sm leading-relaxed text-ink/80">
-            <strong className="text-ink">Already on the shelf, priced today:</strong> one-time
-            builds from ${PAGE_PRICING[0].price}, and Sentinel monitoring from $
+            <strong className="text-ink">The prices above are the published monthly tier prices</strong>{" "}
+            — ${tierPrice("member")}/mo Member, ${tierPrice("builder")}/mo Builder, $
+            {tierPrice("partner")}/mo Partner, ${tierPrice("founder")}/mo Founder Mode. Tiers are
+            added by email conversation while recurring checkout is verified; nothing charges until
+            we&rsquo;ve confirmed scope and start date with you. Also on the shelf: one-time builds
+            from ${PAGE_PRICING[0].price}, and Sentinel as a standalone plan from $
             {SENTINEL_PLANS[0].price}/month with a 14-day trial — see{" "}
             <Link to="/pricing" className="font-display font-bold text-ember hover:underline">
               Pricing
             </Link>
-            . The tiers above are added by email conversation while recurring checkout is verified;
-            your exported site files stay yours either way.
+            . Your exported site files stay yours either way.
           </p>
         </Reveal>
       </div>
@@ -403,13 +427,14 @@ export default function DoingNow() {
         <Reveal>
           <div className="fm-card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="fm-table w-full min-w-[640px]">
+              <table className="fm-table w-full min-w-[760px]">
                 <thead>
                   <tr>
                     <th>Tool</th>
-                    <th className="!text-center">Member</th>
-                    <th className="!text-center">Partner</th>
-                    <th className="!text-center">Founder Mode</th>
+                    <th className="!text-center">Member<br />${tierPrice("member")}/mo</th>
+                    <th className="!text-center">Builder<br />${tierPrice("builder")}/mo</th>
+                    <th className="!text-center">Partner<br />${tierPrice("partner")}/mo</th>
+                    <th className="!text-center">Founder Mode<br />${tierPrice("founder")}/mo</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -427,7 +452,7 @@ export default function DoingNow() {
                           {p.statusLabel}
                         </span>
                       </td>
-                      {(["member", "partner", "founder"] as TierId[]).map((t) => (
+                      {TIER_ORDER.map((t) => (
                         <td key={t} className="text-center">
                           {tierIncludes(p.minTier, t) ? (
                             <Check size={16} className="mx-auto text-go" aria-label={`Included in ${TIER_NAMES[t]}`} />
@@ -579,8 +604,9 @@ export default function DoingNow() {
 
       <noscript>
         <p className="mt-8 text-center text-sm text-muted">
-          Email {SITE.email} for the tier list — Member (Forge Load, Media Engine), Partner (plus
-          Sentinel, Memory Passport, Forge Flight), and Founder Mode (everything on the bench).
+          Email {SITE.email} for the tier list — Member (Media Engine), Builder (plus Forge Load),
+          Partner (plus Sentinel, Memory Passport, Forge Flight), and Founder Mode (everything on
+          the bench).
         </p>
       </noscript>
     </div>

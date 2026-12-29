@@ -14,11 +14,12 @@
  *    site, the Memory Passport deployment named in its own DEPLOYED
  *    notes, or the public forge-zero GitHub repo. Anything else gets
  *    no link rather than a guessed one.
- *  - No tier prices live here. pricing.json has none for these tiers,
- *    so the page confirms price with the customer by email first —
- *    the same pattern the rest of the shop uses. */
+ *  - Tier prices ($49/$110/$175/$245) live in pricing.json (owner-set
+ *    2026-12-29) and are displayed from there. Enrollment still happens
+ *    by email confirmation — recurring self-serve checkout is not on,
+ *    so no card is ever taken on the page. */
 
-export type TierId = "member" | "partner" | "founder";
+export type TierId = "member" | "builder" | "partner" | "founder";
 export type WorkbenchStatus = "live" | "workshop" | "concept";
 
 export interface WorkbenchProduct {
@@ -39,10 +40,11 @@ export interface WorkbenchProduct {
   note?: string;
 }
 
-export const TIER_ORDER: TierId[] = ["member", "partner", "founder"];
+export const TIER_ORDER: TierId[] = ["member", "builder", "partner", "founder"];
 
 export const TIER_NAMES: Record<TierId, string> = {
   member: "Member",
+  builder: "Builder",
   partner: "Partner",
   founder: "Founder Mode",
 };
@@ -52,11 +54,9 @@ export function tierIncludes(minTier: TierId, tier: TierId): boolean {
 }
 
 export function tierLabel(minTier: TierId): string {
-  return minTier === "member"
-    ? "Member, Partner & Founder Mode"
-    : minTier === "partner"
-      ? "Partner & Founder Mode"
-      : "Founder Mode";
+  const names = TIER_ORDER.slice(TIER_ORDER.indexOf(minTier)).map((t) => TIER_NAMES[t]);
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
 }
 
 export const WORKBENCH: WorkbenchProduct[] = [
@@ -124,13 +124,13 @@ export const WORKBENCH: WorkbenchProduct[] = [
     name: "Forge Load",
     tagline: "The load-out bay, still being kitted out",
     blurb:
-      "Forge Load is on the Member tier list from day one. Its kit is still being assembled in the workshop — this card is the reservation sign on the door, and members hear about each piece as it lands.",
+      "Forge Load is on the Builder tier list from day one. Its kit is still being assembled in the workshop — this card is the reservation sign on the door, and Builder members hear about each piece as it lands.",
     points: [
-      "Included with Member, Partner, and Founder Mode tiers",
+      "Included with the Builder tier, Partner, and Founder Mode",
       "Still being built — we'll show real pieces here as they finish",
       "No promises past that: nothing on this card is sold as finished today",
     ],
-    minTier: "member",
+    minTier: "builder",
     status: "workshop",
     statusLabel: "In the workshop",
     image: "/images/hero-forge.jpg",

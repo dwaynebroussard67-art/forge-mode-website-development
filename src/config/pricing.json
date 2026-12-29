@@ -1,5 +1,5 @@
 {
-  "_note": "Single source of truth for customer pricing, feature orderability, solo and team rep commission rates. monthlyPlanBonus and its tier thresholds are retained for future planning only: no tiered monthly customer product is offered, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value. sentinelTiers lists the three published monitoring plans; server/sentinelMonitor.mjs enforces the site counts and scan intervals.",
+  "_note": "Single source of truth for customer pricing, feature orderability, solo and team rep commission rates. monthlyTiers lists the four owner-published monthly tier prices shown on /doing-now (Member/Builder/Partner/Founder Mode, set by the owner 2026-12-29); tiers are added by email confirmation, and they do not change rep pay: monthlyPlanBonus and its tier thresholds are retained for future planning only, and the API ignores client-supplied monthly tiers. The trainee concept preview has no assigned dollar value. sentinelTiers lists the three published monitoring plans; server/sentinelMonitor.mjs enforces the site counts and scan intervals.",
   "customBuildMinimum": 500,
   "commissionRate": 0.25,
   "teamCommissionRate": 0.45,
@@ -21,6 +21,12 @@
     "10": 749
   },
   "membershipPrice": 49,
+  "monthlyTiers": {
+    "member": 49,
+    "builder": 110,
+    "partner": 175,
+    "founder": 245
+  },
   "featureAddonPrice": 150,
   "featureCustomFloor": 500,
   "featurePrices": {

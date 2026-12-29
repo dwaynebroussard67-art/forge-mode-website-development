@@ -1,7 +1,10 @@
 import { ArrowRight, BadgeCheck, CreditCard, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Italic, Reveal, SectionHead } from "../components/ui";
-import { SITE, MANUAL_PAY, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
+import { SITE, MANUAL_PAY, MONTHLY_TIERS, STRIPE_PAY_LINK, cashAppUrl } from "../config/site";
+
+const tierPrice = (id: "member" | "builder" | "partner" | "founder") =>
+  MONTHLY_TIERS.find((t) => t.id === id)?.price ?? 0;
 
 const steps = [
   {
@@ -140,9 +143,11 @@ export default function Pay() {
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/80">
             Your exported site stays yours no matter what. Staying on a monthly tier just keeps you
-            on the bench: Member gets the Media Engine and Forge Load, Partner adds Sentinel
-            watching your site all month plus Memory Passport and Forge Flight, and Founder Mode
-            opens the whole workshop — including the builds still being finished.
+            on the bench: Member (${tierPrice("member")}/mo) starts with the Media Engine, Builder
+            (${tierPrice("builder")}/mo) adds Forge Load, Partner (${tierPrice("partner")}/mo) adds
+            Sentinel watching your site all month plus Memory Passport and Forge Flight, and
+            Founder Mode (${tierPrice("founder")}/mo) opens the whole workshop — including the
+            builds still being finished.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link to="/doing-now" className="btn-ember">
