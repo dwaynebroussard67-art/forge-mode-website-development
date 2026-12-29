@@ -167,6 +167,23 @@ body {
   animation: marquee 28s linear infinite;
 }
 
+/* Gemini-style flow rows: big preview boxes traveling across the hero,
+   one row left, one row right, looping seamlessly (tracks render the
+   card set twice and translate exactly half their width). */
+@keyframes fmFlowLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes fmFlowRight {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.fm-flow-left { animation: fmFlowLeft 55s linear infinite; }
+.fm-flow-right { animation: fmFlowRight 65s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fm-flow-left, .fm-flow-right { animation: none; }
+}
+
 /* ken burns for photos */
 @keyframes kenburns {
   0% { transform: scale(1) translateY(0); }
@@ -174,8 +191,8 @@ body {
 }
 .kenburns { animation: kenburns 14s ease-in-out infinite alternate; }
 
-/* AI-build backdrop (AiBuildBackdrop): a website assembling itself on a
-   loop behind the hero — blocks pop in, checks land, progress fills. */
+/* Sparkle drift behind the chat-first hero (and the earlier build-loop
+   keyframes): gentle float/pop loops, all stilled for reduced motion. */
 @keyframes fmBuildBlock {
   0% { opacity: 0.12; transform: translateY(10px) scale(0.97); }
   14%, 86% { opacity: 1; transform: translateY(0) scale(1); }

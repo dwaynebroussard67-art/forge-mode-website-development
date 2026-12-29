@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import IntakeQuiz from "../components/IntakeQuiz";
 import HeadlinerGrid from "../components/HeadlinerGrid";
 import { AssistantChatInline } from "../components/SalesAssistant";
-import AiBuildBackdrop from "../components/AiBuildBackdrop";
 import { MLabel, Reveal, SectionHead, Italic } from "../components/ui";
 import { SITE, priceFor } from "../config/site";
 import { industryList, templates } from "../data/templates";
@@ -13,6 +12,59 @@ const marquee = [
   "Project-specific timing", "Build manifest", "Manual site audit", "Exportable site files", "You choose hosting",
   "Local repair preview",
 ];
+
+/* Gemini-style flow rows behind the opening: two rows of oversized site
+   previews traveling across the whole hero — one left, one right.
+   Real templates from the catalog, framed alternately as a browser
+   window and a phone, so the boxes read as website / web app / mobile.
+   Pure decoration (aria-hidden); Sparkle's chat sits in front. */
+function flowRow(start: number, step: number) {
+  return Array.from({ length: 6 }, (_, i) => templates[(start + i * step) % templates.length]);
+}
+const flowRowA = flowRow(0, 9);
+const flowRowB = flowRow(4, 11);
+
+function FlowCard({ t, phone = false }: { t: (typeof templates)[number]; phone?: boolean }) {
+  if (phone) {
+    return (
+      <div className="mr-5 w-[168px] shrink-0 rotate-[2deg] overflow-hidden rounded-[26px] border-[5px] border-white/25 bg-black shadow-2xl md:w-[188px]">
+        <div className="relative h-[248px] md:h-[268px]">
+          <img src={t.image} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
+          <span className="absolute left-1/2 top-2 h-4 w-14 -translate-x-1/2 rounded-full bg-black/70" aria-hidden="true" />
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10">
+            <span className="block font-display text-sm font-bold leading-tight text-white">{t.name}</span>
+            <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.18em] text-ember">{t.industry} · Mobile</span>
+          </span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mr-5 w-[292px] shrink-0 -rotate-[1.5deg] overflow-hidden rounded-2xl border border-white/20 bg-ink-3 shadow-2xl md:w-[340px]">
+      <div className="flex items-center gap-1.5 bg-black/50 px-3 py-2">
+        <span className="h-2 w-2 rounded-full bg-[#ff5f57]" />
+        <span className="h-2 w-2 rounded-full bg-[#febc2e]" />
+        <span className="h-2 w-2 rounded-full bg-[#28c840]" />
+        <span className="ml-2 truncate font-mono text-[9px] uppercase tracking-widest text-white/60">
+          {t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.forge-mode.site
+        </span>
+      </div>
+      <div className="relative h-36 overflow-hidden md:h-[168px]">
+        <img src={t.image} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
+        <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest text-white backdrop-blur">
+          {t.industry}
+        </span>
+      </div>
+      <div className="flex items-center justify-between px-4 py-3">
+        <div>
+          <p className="font-display text-base font-bold leading-tight text-white">{t.name}</p>
+          <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-white/55">{t.mood} · Website</p>
+        </div>
+        <span className="h-2 w-2 shrink-0 rounded-full bg-ember" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
 
 const pains = [
   {
@@ -97,33 +149,59 @@ export default function Home() {
   return (
     <div>
       {/* ── HERO ─ */}
-      <section className="grain relative flex min-h-[92vh] items-end overflow-hidden bg-ink text-white">
-        <img src="/images/hero-forge.jpg" alt="" className="kenburns absolute inset-0 h-full w-full object-cover object-right opacity-60" />
-        {/* background: an AI building a website, assembling itself on a loop */}
-        <AiBuildBackdrop />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/35" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/60" />
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-20 pt-40 md:px-8">
-          {/* Chat-first opening: the assistant is the first panel a visitor
-              meets — its welcome says why Forge Mode is different, with
-              tappable starter questions. Headline sits beside it. */}
-          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.85fr]">
-            <div>
-              <MLabel dark>{SITE.city} — clear scope, useful handoff</MLabel>
-              <h1 className="font-display mt-6 max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl">
-                Your business deserves a website that looks like <Italic>you meant it.</Italic>
-              </h1>
-              <p className="mt-6 max-w-xl text-lg text-white/90">
-                Start with a site preview and downloadable files. We confirm scope, price, and delivery
-                timing for each project. Sentinel keeps a free manual audit for anything you paste in —
-                and the assistant right here can explain the rest in plain words.
-              </p>
-            </div>
-            <div>
-              <AssistantChatInline />
+      <section className="grain relative flex min-h-svh items-center overflow-hidden bg-ink text-white">
+        {/* Gemini-style opening: two rows of big site-preview boxes flowing
+            across the whole screen behind Sparkle's chat — top row traveling
+            left, bottom row traveling right. The chat box stays the first
+            thing you read; the boxes are the moving backdrop. */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,77,18,0.14),transparent_55%)]" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute left-0 top-[4.5rem] w-full opacity-70 [-webkit-mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)] [mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)] md:top-20">
+            <div className="fm-flow-left flex w-max items-start">
+              {[...flowRowA, ...flowRowA].map((t, i) => (
+                <FlowCard key={`a-${i}`} t={t} phone={i % 3 === 1} />
+              ))}
             </div>
           </div>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
+          <div className="absolute bottom-4 left-0 w-full opacity-70 [-webkit-mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)] [mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)] md:bottom-8">
+            <div className="fm-flow-right flex w-max items-start">
+              {[...flowRowB, ...flowRowB].map((t, i) => (
+                <FlowCard key={`b-${i}`} t={t} phone={i % 3 === 2} />
+              ))}
+            </div>
+          </div>
+          {/* Scrims keep the center readable while the boxes cover the screen */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(13,13,16,0.85)_0%,rgba(13,13,16,0.6)_42%,rgba(13,13,16,0.28)_68%,rgba(13,13,16,0.6)_100%)]" />
+          <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-ink/85 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-ink via-ink/50 to-transparent" />
+        </div>
+        {[
+          ["8%", "18%", "0s"], ["18%", "72%", "1.6s"], ["84%", "24%", "0.9s"],
+          ["92%", "64%", "2.3s"], ["70%", "10%", "1.2s"], ["28%", "88%", "2.8s"],
+        ].map(([left, top, delay], i) => (
+          <span key={i} className="fm-build-float absolute text-ember/50" style={{ left, top, animationDelay: delay }} aria-hidden="true">
+            <Sparkles size={i % 2 ? 16 : 22} />
+          </span>
+        ))}
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/40" aria-hidden="true" />
+
+        <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-20 pt-36 text-center md:px-8">
+          <MLabel dark>{SITE.city} — clear scope, useful handoff</MLabel>
+          <h1 className="font-display mx-auto mt-6 max-w-3xl text-5xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">
+            Your business deserves a website that looks like <Italic>you meant it.</Italic>
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-lg text-white/85">
+            <Sparkles size={16} className="mr-1 inline-block align-[-2px] text-ember" aria-hidden="true" />
+            <strong className="text-white">Sparkle is waiting to answer any question</strong> — ask below, or tap one of the questions under the box.
+          </p>
+
+          {/* The chat box: the first thing on the page, dead center. The
+              starter questions render OUTSIDE the box, underneath it. */}
+          <div className="mx-auto mt-8 max-w-3xl text-left">
+            <AssistantChatInline />
+          </div>
+
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <Link to="/quickstart" className="btn-ember">
               Start your site — under 2 minutes <ArrowRight size={16} />
             </Link>
@@ -145,7 +223,7 @@ export default function Home() {
           >
             <Sparkles size={13} className="text-ember" /> Prefer a guided start? See the optional 5-question path.
           </button>
-          <div className="mt-14 grid max-w-3xl grid-cols-4 gap-6 border-t border-white/15 pt-6">
+          <div className="mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-6 border-t border-white/15 pt-6 sm:grid-cols-4">
             {[
               ["Per brief", "delivery timing"],
               ["1–10", "page options"],

@@ -481,23 +481,29 @@ await waitFor(".fm-card");
 }
 
 process.stdout.write("\nnavigation by clicking\n");
+/* The top bar is intentionally short (owner feedback: it was jumbled):
+   five core links in the bar, the rest reachable via logo, the
+   Start-a-build button, the mobile menu, and the footer. */
 for (const [route, label] of [
-  ["/", "Home"],
-  ["/quickstart", "Fast start"],
   ["/templates", "Templates"],
-  ["/headliners", "Headliners"],
   ["/sentinel", "Sentinel"],
   ["/pricing", "Pricing"],
   ["/about", "About"],
   ["/careers", "Hiring"],
 ]) {
-  await goto(route === "/" ? "/templates" : "/");
+  await goto("/templates");
   const link = all(`nav a[href="${route}"]`)[0];
   check(`${label} link exists in nav`, !!link);
   if (!link) continue;
   await click(link);
   check(`clicking ${label} changes the URL`, window.location.pathname === route, window.location.pathname);
   check(`clicking ${label} keeps the page visible`, !!find("#main")?.textContent?.trim() && hiddenRevealCount() === 0);
+}
+await goto("/");
+check("logo links home", !!all('header a[href="/"]')[0]);
+check("Start a build button exists", !!all('a[href="/quickstart"]')[0]);
+for (const route of ["/headliners", "/gallery", "/playbook", "/pay"]) {
+  check(`${route} reachable in footer`, !!all(`footer a[href="${route}"]`)[0]);
 }
 
 process.stdout.write("\nbuild studio\n");

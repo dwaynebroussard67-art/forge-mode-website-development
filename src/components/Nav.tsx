@@ -1,24 +1,26 @@
-import { Menu, X, Mail } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { SITE } from "../config/site";
 import { tierOf } from "../lib/portal";
 import { cn } from "../utils/cn";
 
+/* The bar stays short enough to fit on one line: five words a visitor
+   needs. Everything else is one tap away in the menu (and the footer) —
+   reachable, but not crowding the top of the screen. */
 const links = [
-  { to: "/", label: "Home" },
-  { to: "/quickstart", label: "Fast start" },
   { to: "/templates", label: "Templates" },
+  { to: "/pricing", label: "Pricing" },
+  { to: "/sentinel", label: "Sentinel" },
+  { to: "/careers", label: "Hiring" },
+  { to: "/about", label: "About" },
+];
+
+const moreLinks = [
   { to: "/headliners", label: "Headliners" },
   { to: "/gallery", label: "Gallery" },
-  { to: "/sentinel", label: "Sentinel" },
-  { to: "/pricing", label: "Pricing" },
-  // Pay and Playbook were dropped from the nav without being listed in PR #34.
-  // Restored; remove them here if that removal was intended.
-  { to: "/pay", label: "Pay" },
-  { to: "/about", label: "About" },
   { to: "/playbook", label: "Playbook" },
-  { to: "/careers", label: "Hiring" },
+  { to: "/pay", label: "Pay" },
 ];
 
 /* Portal links by tier (dossier §7) — trainees see training, reps and
@@ -119,9 +121,6 @@ export default function Nav() {
               ))}
             </span>
           )}
-          <a href={SITE.contactHref} title={`Email ${SITE.email}`} className={cn("flex items-center gap-2 font-mono text-xs tracking-wider", dark ? "text-white/70 hover:text-ember" : "text-muted hover:text-ember")}>
-            <Mail size={14} /> Email us
-          </a>
           <Link to="/admin" className={cn("font-mono text-[11px] uppercase tracking-widest", dark ? "text-white/80 hover:text-ember" : "text-muted hover:text-ember")}>
             Staff
           </Link>
@@ -146,6 +145,13 @@ export default function Nav() {
               {l.label}
             </NavLink>
           ))}
+          <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line/40 pt-3">
+            {moreLinks.map((l) => (
+              <NavLink key={l.to} to={l.to} className="font-mono text-[11px] uppercase tracking-widest text-muted hover:text-ember">
+                {l.label}
+              </NavLink>
+            ))}
+          </div>
           {portal.length > 0 && (
             <div className="flex flex-wrap gap-2 border-t border-line/40 pt-3">
               {portal.map((l) => (
