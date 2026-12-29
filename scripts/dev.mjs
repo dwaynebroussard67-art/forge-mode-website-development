@@ -7,6 +7,7 @@
  * but running both is what the README describes.
  */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
@@ -14,11 +15,22 @@ import process from "node:process";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const isWin = process.platform === "win32";
-const npm = isWin ? "npm.cmd" : "npm";
+
+/* Launch Vite through Node directly instead of `npm run dev`: spawning
+   npm.cmd from Node >= 20.12 on Windows throws `spawn EINVAL` (the
+   .cmd/.bat security restrictions), which killed `npm start` outright
+   on Windows machines. Same server, same port, no shell involved. */
+const viteBin = path.join(ROOT, "node_modules", "vite", "bin", "vite.js");
+if (!existsSync(viteBin)) {
+  process.stderr.write(
+    "[site] Vite not found — run `npm install` first, then `npm start` again.\n"
+  );
+  process.exit(1);
+}
 
 const jobs = [
-  { name: "api", color: "\x1b[38;5;208m", cmd: process.execPath, args: ["server/index.mjs"] },
-  { name: "site", color: "\x1b[38;5;39m", cmd: npm, args: ["run", "dev"] },
+  { name: "api", color: "\x1b[38;5;208m", cmd: process.execPath, args: [path.join(ROOT, "server", "index.mjs")] },
+  { name: "site", color: "\x1b[38;5;39m", cmd: process.execPath, args: [viteBin] },
 ];
 
 const children = [];
