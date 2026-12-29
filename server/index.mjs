@@ -93,6 +93,8 @@ for (const f of ["orders.json", "leads.json", "deals.json", "sentinel.json", "ap
  *   customBuildMinimum 500 · commissionRate 0.25.
  *   The $50 tier 3/4 bonus values are retained for future planning only;
  *   no tiered monthly product is offered and new client-supplied tiers are ignored.
+ *   monthlyTiers (below) mirrors the owner-published /doing-now tier prices for
+ *   display consistency only — no server-side tier enrollment or pay rule reads them.
  * The server re-runs the math on every deal it stores so a tampered
  * client can't book a below-floor custom job or pay itself a bigger cut. */
 const PRICING = (() => {
@@ -102,6 +104,7 @@ const PRICING = (() => {
     additionPagePrice: 75, additionFeaturePrice: 150,
     pagePricing: { "1": 149, "2": 149, "3": 249, "4": 329, "5": 399, "6": 469, "7": 539, "8": 609, "9": 679, "10": 749 },
     membershipPrice: 49, featureAddonPrice: 150, featureCustomFloor: 500,
+    monthlyTiers: { member: 49, builder: 110, partner: 175, founder: 245 },
     featurePrices: {
       "social-share": 0, "seo-basics": 0, "mobile": 0,
       map: 0, testimonials: 0, gallery: 0, faq: 0,

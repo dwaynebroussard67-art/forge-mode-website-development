@@ -76,10 +76,26 @@ for (const [id, expectedSites] of Object.entries(expectedTiers)) {
   previousPrice = tier.price;
 }
 
+/* Monthly tiers (owner-published 2026-12-29, shown on /doing-now) are
+ * display prices added by email confirmation — no server checkout reads
+ * them — but they still live here so the page, the server fallback, and
+ * any future enrollment can never drift apart. Member must stay aligned
+ * with the long-standing membershipPrice, and prices must climb with the
+ * tier ladder. */
+const monthlyTiers = pricing.monthlyTiers || {};
+let previousTierPrice = 0;
+for (const id of ["member", "builder", "partner", "founder"]) {
+  const price = monthlyTiers[id];
+  if (!Number.isInteger(price) || price <= 0) { errors.push(`Monthly tier ${id} needs a positive integer price`); continue; }
+  if (price <= previousTierPrice) errors.push(`Monthly tiers must increase with capability (${id})`);
+  previousTierPrice = price;
+}
+if (monthlyTiers.member !== pricing.membershipPrice) errors.push("Member monthly tier must match membershipPrice");
+
 if (errors.length) {
   console.error("Pricing audit failed:");
   for (const error of errors) console.error(`  - ${error}`);
   process.exitCode = 1;
 } else {
-  console.log(`Pricing audit passed: ${Object.keys(pricing.pagePricing).length} page prices, $${pricing.membershipPrice}/mo, ${Object.keys(configured).length} orderable features, ${Object.keys(sentinelTiers).length} Sentinel plans.`);
+  console.log(`Pricing audit passed: ${Object.keys(pricing.pagePricing).length} page prices, $${pricing.membershipPrice}/mo, ${Object.keys(configured).length} orderable features, ${Object.keys(sentinelTiers).length} Sentinel plans, ${Object.keys(monthlyTiers).length} monthly tiers.`);
 }

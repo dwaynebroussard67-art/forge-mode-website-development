@@ -5,18 +5,21 @@ import { SITE } from "../config/site";
 import { tierOf } from "../lib/portal";
 import { cn } from "../utils/cn";
 
-/* The bar stays short enough to fit on one line: five words a visitor
-   needs. Everything else is one tap away in the menu (and the footer) —
-   reachable, but not crowding the top of the screen. */
+/* The bar stays short enough to fit on one line: six words a visitor
+   needs, including "Doing now" — the monthly-tier bench page. Everything
+   else is one tap away in the menu (and the footer) — reachable, but not
+   crowding the top of the screen. */
 const links = [
   { to: "/templates", label: "Templates" },
   { to: "/pricing", label: "Pricing" },
   { to: "/sentinel", label: "Sentinel" },
+  { to: "/doing-now", label: "Doing now" },
   { to: "/careers", label: "Hiring" },
   { to: "/about", label: "About" },
 ];
 
 const moreLinks = [
+  { to: "/doing-now", label: "See what we're doing now" },
   { to: "/headliners", label: "Headliners" },
   { to: "/gallery", label: "Gallery" },
   { to: "/playbook", label: "Playbook" },

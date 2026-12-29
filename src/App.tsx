@@ -15,6 +15,7 @@ const QuickStart = lazyWithRetry(() => import("./pages/QuickStart"));
 const Portal = lazyWithRetry(() => import("./pages/Portal"));
 const Pricing = lazyWithRetry(() => import("./pages/Pricing"));
 const Pay = lazyWithRetry(() => import("./pages/Pay"));
+const DoingNow = lazyWithRetry(() => import("./pages/DoingNow"));
 const Templates = lazyWithRetry(() => import("./pages/Templates"));
 const Sentinel = lazyWithRetry(() => import("./pages/Sentinel"));
 const SalesIntake = lazyWithRetry(() => import("./pages/SalesIntake"));
@@ -380,6 +381,10 @@ function Shell() {
             <Route path="/sentinel" element={<Sentinel />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/pay" element={<Pay />} />
+            {/* "See what we're doing now" — the monthly-tier reference page.
+                /tiers is the same page under the name buyers use for it. */}
+            <Route path="/doing-now" element={<DoingNow />} />
+            <Route path="/tiers" element={<DoingNow />} />
             <Route path="/portal" element={<Portal />} />
             <Route path="/account" element={<Portal />} />
             <Route path="/order" element={<Portal />} />

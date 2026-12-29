@@ -67,6 +67,26 @@ export const MEMBERSHIP = {
   ],
 };
 
+/* ── Monthly tiers — the "stay with the forge" ladder ─────────────────
+ * Owner-published prices (2026-12-29) for the four tiers shown on
+ * /doing-now. They live in pricing.json beside membershipPrice (Member
+ * matches it by design — the audit enforces the alignment). These are
+ * published display prices: a tier is added by email conversation and
+ * confirmed before anything charges, because recurring self-serve
+ * checkout is not enabled yet. No server pay/enrollment rule reads
+ * these numbers; the retained commission monthlyPlanBonus stays inert. */
+export const MONTHLY_TIERS: {
+  id: "member" | "builder" | "partner" | "founder";
+  name: string;
+  price: number;
+  cadence: string;
+}[] = [
+  { id: "member", name: "Member", price: Number(pricing.monthlyTiers?.member ?? pricing.membershipPrice), cadence: "/month" },
+  { id: "builder", name: "Builder", price: Number(pricing.monthlyTiers?.builder ?? 110), cadence: "/month" },
+  { id: "partner", name: "Partner", price: Number(pricing.monthlyTiers?.partner ?? 175), cadence: "/month" },
+  { id: "founder", name: "Founder Mode", price: Number(pricing.monthlyTiers?.founder ?? 245), cadence: "/month" },
+];
+
 /* ── Sentinel monitoring plans ───────────────────────────────────────
  * Prices live in pricing.json so the API and the page cannot drift. The
  * capabilities below mirror the enforced tiers in server/sentinelMonitor.mjs:
