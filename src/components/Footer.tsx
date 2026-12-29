@@ -22,6 +22,7 @@ export default function Footer() {
             <p className="mlabel on-dark mb-4">Explore</p>
             {[
               ["/templates", "Template gallery"],
+              ["/headliners", "Headliners"],
               ["/builder", "Build your site"],
               ["/sentinel", "Forge Sentinel"],
               ["/pricing", "Pricing"],
@@ -32,6 +33,7 @@ export default function Footer() {
               ["/sponsors", "Open letter to the candy industry"],
     ["/gallery", "Picture library — every photo, unnamed"],
               ["/playbook", "Staff playbook"],
+              ["/pay", "Pay"],
               ["/admin", "Staff portal"],
             ].map(([to, label]) => (
               <Link key={to} to={to} className="group flex items-center gap-1 text-white/75 hover:text-ember transition-colors">
