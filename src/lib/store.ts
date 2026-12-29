@@ -753,3 +753,32 @@ export function logout(): void {
   localStorage.removeItem("fm_role");
   localStorage.removeItem("fm_force_password_change");
 }
+
+/** Copy text to the clipboard with a manual fallback. The async
+ * Clipboard API silently rejects in some contexts (non-secure origins,
+ * unfocused documents); an owner copying one-time credentials must
+ * never be left with a dead button. Returns true when a copy landed. */
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    throw new Error("clipboard unavailable");
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}

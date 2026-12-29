@@ -1,6 +1,6 @@
 import { Check, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { listApplications } from "../../lib/store";
+import { copyTextToClipboard, listApplications } from "../../lib/store";
 import {
   createAccount, listTeam, setRepW9, setRole, tierOf,
   type CreateAccountInput, type PortalUser, type Role,
@@ -43,6 +43,7 @@ export default function TeamTab() {
   const [sourceApp, setSourceApp] = useState<ApplicationRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState("");
+  const [copiedFor, setCopiedFor] = useState("");
   const [credentials, setCredentials] = useState<{ user: string; pass: string } | null>(null);
 
   async function refresh() {
@@ -256,14 +257,17 @@ export default function TeamTab() {
           </div>
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               const text = `Forge Mode portal — your account.\n\nSign in: ${window.location.origin}/training\nUsername: ${credentials.user}\nTemporary password: ${credentials.pass}\n\nChoose a private password at first sign-in. Follow the training portal steps for your next actions.`;
-              void navigator.clipboard?.writeText(text);
+              if (await copyTextToClipboard(text)) setCopiedFor(`${credentials.user}:${credentials.pass}`);
             }}
             className="btn-ember mt-4 !py-2.5 !text-xs"
           >
-            Copy handoff message
+            {copiedFor === `${credentials.user}:${credentials.pass}` ? "Copied ✓ — paste it to them privately" : "Copy handoff message"}
           </button>
+          <p className="mt-2 text-xs text-muted">
+            Button not working? Click-drag across the username and password above and press Ctrl+C to copy them by hand.
+          </p>
         </section>
       )}
 

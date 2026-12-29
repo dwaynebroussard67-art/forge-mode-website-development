@@ -5,7 +5,7 @@ import {
   COMMISSION_RATE, commissionFor, CUSTOM_MIN, CUSTOM_MIN_COMMISSION, PAGE_PRICING, priceFor,
 } from "../config/site";
 import {
-  addCode, apiUrl, changePassword, dealProblem, health, importApplication, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
+  addCode, apiUrl, changePassword, copyTextToClipboard, dealProblem, health, importApplication, listApplications, listCodes, listDeals, listLeads, listOrders, listStaff,
   login, logout, markOrderPaid, newDeal, refundOrder, newLead, notificationStatus, removeDeal, requiresPasswordChange, saveDeal, saveLead, sendNotificationTest, sessionName, sessionRole, sessionUser, setApplicationStatus, validateSession,
   type HealthStatus, type NotificationStatus,
 } from "../lib/store";
@@ -103,6 +103,7 @@ export default function Admin() {
   const [resetUser, setResetUser] = useState("");
   const [resetMsg, setResetMsg] = useState("");
   const [resetCredentials, setResetCredentials] = useState<{ user: string; pass: string } | null>(null);
+  const [resetCopiedFor, setResetCopiedFor] = useState("");
 
   async function refresh() {
     setLeads(await listLeads());
@@ -1273,10 +1274,13 @@ FM_NOTIFY_TO=your-address@gmail.com`}</pre>
                     <p className="mt-1 break-all font-mono text-sm"><strong>Password:</strong> {resetCredentials.pass}</p>
                     <button
                       type="button"
-                      onClick={() => void navigator.clipboard?.writeText(`Username: ${resetCredentials.user}\nTemporary password: ${resetCredentials.pass}\nSign in to ${window.location.origin}/training and choose a private password immediately.`)}
+                      onClick={async () => {
+                        const text = `Username: ${resetCredentials.user}\nTemporary password: ${resetCredentials.pass}\nSign in to ${window.location.origin}/training and choose a private password immediately.`;
+                        if (await copyTextToClipboard(text)) setResetCopiedFor(`${resetCredentials.user}:${resetCredentials.pass}`);
+                      }}
                       className="btn-ghost mt-3 w-full justify-center !py-2 !text-xs"
                     >
-                      Copy reset details
+                      {resetCopiedFor === `${resetCredentials.user}:${resetCredentials.pass}` ? "Copied ✓" : "Copy reset details"}
                     </button>
                   </div>
                 )}
