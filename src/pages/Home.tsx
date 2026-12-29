@@ -99,15 +99,13 @@ export default function Home() {
       {/* ── HERO ─ */}
       <section className="grain relative flex min-h-[92vh] items-end overflow-hidden bg-ink text-white">
         <img src="/images/hero-forge.jpg" alt="" className="kenburns absolute inset-0 h-full w-full object-cover object-right opacity-60" />
-        {/* background: an AI building a website, assembling itself on a loop */}
-        <AiBuildBackdrop />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/35" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/60" />
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-20 pt-40 md:px-8">
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 pt-32 md:px-8">
           {/* Chat-first opening: the assistant is the first panel a visitor
               meets — its welcome says why Forge Mode is different, with
               tappable starter questions. Headline sits beside it. */}
-          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.85fr]">
+          <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_0.85fr]">
             <div>
               <MLabel dark>{SITE.city} — clear scope, useful handoff</MLabel>
               <h1 className="font-display mt-6 max-w-4xl text-5xl font-extrabold leading-[1.02] tracking-tight md:text-7xl">
@@ -118,6 +116,15 @@ export default function Home() {
                 timing for each project. Sentinel keeps a free manual audit for anything you paste in —
                 and the assistant right here can explain the rest in plain words.
               </p>
+              {/* The AI-build animation used to sit behind the hero, where the
+                  chat panel covered all but a sliver of it. It now has its own
+                  space under the headline: visible, small, and out of the way. */}
+              <div className="mt-8 hidden max-w-sm sm:block">
+                <AiBuildBackdrop />
+                <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.18em] text-white/40">
+                  Live build preview — an AI assembling a site, on a loop
+                </p>
+              </div>
             </div>
             <div>
               <AssistantChatInline />

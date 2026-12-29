@@ -42,10 +42,31 @@ export const readJson = (n, fb) => {
     return fb;
   }
 };
+/* Writes land in a sibling temp file, are flushed, then renamed over the
+ * table. rename(2) is atomic on one filesystem, so a reader either sees the
+ * previous complete document or the new complete one — never a truncated
+ * one. A plain writeFileSync truncates first and fills second, and a reader
+ * in that window gets a JSON parse error; that is what broke the hiring
+ * regression in CI (run 52279949603) and would equally blank a table for a
+ * web request. See scripts/test-db-atomic-write.mjs. */
 export const writeJson = (n, v) => {
   const file = dataFile(n);
-  fs.writeFileSync(file, JSON.stringify(v, null, 2), { mode: 0o600 });
-  try { fs.chmodSync(file, 0o600); } catch {}
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  const json = JSON.stringify(v, null, 2);
+  const fd = fs.openSync(tmp, "w", 0o600);
+  try {
+    fs.writeFileSync(fd, json);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  try { fs.chmodSync(tmp, 0o600); } catch {}
+  try {
+    fs.renameSync(tmp, file);
+  } catch (error) {
+    try { fs.unlinkSync(tmp); } catch {}
+    throw error;
+  }
 };
 
 /* Short uppercase id with a prefix, e.g. T-4F7Q2X. */

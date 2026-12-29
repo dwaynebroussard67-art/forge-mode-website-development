@@ -23,23 +23,29 @@ function CheckBadge({ delay }: { delay: number }) {
 
 export default function AiBuildBackdrop() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      {/* floating ember sparkles */}
-      {[
-        ["12%", "22%", "0s"], ["30%", "68%", "1.4s"], ["58%", "18%", "2.2s"],
-        ["76%", "78%", "0.8s"], ["88%", "30%", "1.9s"], ["44%", "82%", "2.8s"],
-      ].map(([left, top, delay], i) => (
-        <span
-          key={i}
-          className="fm-build-float absolute text-ember/70"
-          style={{ left, top, animationDelay: delay }}
-        >
-          <Sparkles size={i % 2 ? 14 : 20} />
-        </span>
-      ))}
+    <div
+      className="pointer-events-none relative w-full select-none"
+      aria-hidden="true"
+      data-testid="ai-build-backdrop"
+    >
+      {/* floating ember sparkles, tucked behind the window's edges */}
+      <div className="absolute -inset-6 overflow-hidden">
+        {[
+          ["4%", "10%", "0s"], ["92%", "22%", "1.4s"], ["8%", "86%", "2.2s"],
+          ["96%", "74%", "0.8s"], ["50%", "2%", "1.9s"],
+        ].map(([left, top, delay], i) => (
+          <span
+            key={i}
+            className="fm-build-float absolute text-ember/70"
+            style={{ left, top, animationDelay: delay }}
+          >
+            <Sparkles size={i % 2 ? 14 : 20} />
+          </span>
+        ))}
+      </div>
 
-      {/* the browser window being built */}
-      <div className="absolute right-[3%] top-1/2 w-[min(46rem,94vw)] -translate-y-1/2 opacity-80 md:right-[5%]">
+      {/* the browser window being built — in flow, so nothing can cover it */}
+      <div className="relative w-full">
         <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/[0.05] shadow-2xl backdrop-blur-[2px]">
           {/* browser chrome */}
           <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2.5">
@@ -56,9 +62,9 @@ export default function AiBuildBackdrop() {
             </span>
           </div>
 
-          <div className="grid grid-cols-[1.25fr_1fr] gap-4 p-4 sm:p-5">
+          <div className="grid grid-cols-[1.25fr_1fr] gap-3 p-3.5 sm:p-4">
             {/* website wireframe assembling itself */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="fm-build-block flex items-center justify-between rounded-lg bg-white/10 px-3 py-2" style={block(0)}>
                 <span className="h-2 w-16 rounded bg-white/50" />
                 <span className="flex gap-1.5">
@@ -79,7 +85,7 @@ export default function AiBuildBackdrop() {
               <div className="grid grid-cols-3 gap-2.5">
                 {[1.5, 2.1, 2.7].map((d, i) => (
                   <div key={i} className="fm-build-block rounded-lg bg-white/[0.07] p-2.5" style={block(d)}>
-                    <span className="block h-8 rounded bg-white/20" />
+                    <span className="block h-6 rounded bg-white/20" />
                     <span className="mt-2 block h-2 w-4/5 rounded bg-white/40" />
                     <span className="mt-1 block h-2 w-3/5 rounded bg-white/25" />
                     <span className="mt-2 flex"><CheckBadge delay={d + 0.45} /></span>
@@ -103,7 +109,7 @@ export default function AiBuildBackdrop() {
           </div>
 
           {/* build progress */}
-          <div className="border-t border-white/10 px-4 py-3">
+          <div className="border-t border-white/10 px-3.5 py-2.5">
             <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
               <div className="fm-build-progress h-full rounded-full bg-ember" />
             </div>

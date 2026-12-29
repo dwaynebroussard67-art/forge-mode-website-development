@@ -1,8 +1,9 @@
 import { Bot, Loader2, Send, Sparkles, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
+import { SITE } from "../config/site";
 import {
-  ASSISTANT_QUICK_PROMPTS, ASSISTANT_WELCOME, CONSENT_TEXT, askAssistant, cannedAnswerFor, submitAssistantLead,
+  ASSISTANT_QUICK_PROMPTS, ASSISTANT_WELCOME, CONSENT_TEXT, askAssistant, localAnswerFor, submitAssistantLead,
   type AssistantTurn,
 } from "../lib/assistant";
 import { cn } from "../utils/cn";
@@ -50,18 +51,22 @@ function AssistantPanel({ inline = false, sourcePage, onClose }: { inline?: bool
       if (r.handoff) setLeadMode(true);
       return;
     }
-    /* API unreachable (e.g. static-only deploy): the starter questions
-     * still get their real answers locally instead of a dead end. */
-    const canned = cannedAnswerFor(text);
-    if (canned) {
-      setMessages([...next, { role: "assistant", content: canned }]);
+    /* API unreachable (the deployed site is the static build and has no
+     * /api/assistant/chat): answer the typed question here, from the same
+     * price list the site charges from. Only a question this engine cannot
+     * state at all falls through to the handoff line. */
+    const local = localAnswerFor(text);
+    if (local) {
+      setMessages([...next, { role: "assistant", content: local.reply }]);
+      if (local.handoff) setLeadMode(true);
       return;
     }
     setMessages([
       ...next,
       {
         role: "assistant",
-        content: "The assistant is unavailable right now. You can leave your details below and a person will review them, or use the contact page.",
+        content:
+          `I can't answer that one from this page. Leave your details below and a person will review them, or email ${SITE.email} — that reaches the owner directly.`,
       },
     ]);
     setLeadMode(true);
@@ -86,7 +91,8 @@ function AssistantPanel({ inline = false, sourcePage, onClose }: { inline?: bool
     });
     setLeadBusy(false);
     if (r.ok) setLeadDone(true);
-    else setLeadError(r.error === "contact-required" ? "Add a valid email or a phone number." : "Could not send right now. Please try the contact page.");
+    else if (r.error === "contact-required") setLeadError("Add a valid email or a phone number.");
+    else setLeadError(`Sending from this page isn't connected right now. Email ${SITE.email} and it reaches the owner directly.`);
   }
 
   return (
