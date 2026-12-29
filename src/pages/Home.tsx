@@ -289,6 +289,69 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── SEE WHAT WE'RE DOING NOW — the bench poster ──
+          A standing pointer to /doing-now (monthly tiers + workshop).
+          Pictures are the tools' own project art; the page labels each
+          one live / in-development / concept honestly. */}
+      <section className="border-b border-line bg-paper">
+        <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-24">
+          <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
+            <Reveal>
+              <p className="mlabel ember flex items-center gap-2">
+                <Sparkles size={13} /> More than a website shop
+              </p>
+              <h2 className="font-display mt-4 text-4xl font-extrabold tracking-tight md:text-5xl">
+                See what we&rsquo;re <Italic>doing now.</Italic>
+              </h2>
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted">
+                Beside customer sites, the bench is busy: a media engine, memory that follows you
+                between AIs, a browser that seats every AI at one table, a studio in a browser,
+                and a few wilder things still being built. The monthly tiers — Member, Partner,
+                and Founder Mode — are how customers stay plugged into all of it.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link to="/doing-now" className="btn-ember">
+                  See what we&rsquo;re doing now <ArrowRight size={16} />
+                </Link>
+                <Link to="/doing-now" className="btn-ghost">
+                  Compare the tiers
+                </Link>
+              </div>
+              <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-muted">
+                Live tools you can try today · workshop pieces labeled honestly
+              </p>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  ["/images/workbench/april-concept.jpg", "April — holographic AI presence, concept preview"],
+                  ["/images/workbench/soundz-console.jpg", "Forge Soundz — browser recording studio"],
+                  ["/images/workbench/memory-passport.jpg", "Memory Passport — own your AI memory"],
+                  ["/images/workbench/mythos-hero.webp", "Claude Mythos — neuro-symbolic workbench"],
+                ].map(([src, label]) => (
+                  <Link
+                    key={src}
+                    to="/doing-now"
+                    className="group relative block h-36 overflow-hidden rounded-[16px] border border-line md:h-44"
+                  >
+                    <img
+                      src={src}
+                      alt={label}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2.5 pt-8 font-mono text-[9px] uppercase tracking-widest text-white">
+                      {label}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
       {/* ── PAINS ── */}
       <section className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-32">
         <SectionHead

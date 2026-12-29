@@ -128,6 +128,36 @@ export default function Pay() {
         </Reveal>
       )}
 
+      {/* ── End of the purchase flow: why people stay ──
+          This is the moment a buyer has just paid for a one-time build.
+          The tier page lives at /doing-now (also /tiers); pricing is
+          confirmed by email, never charged sight-unseen from here. */}
+      <Reveal className="mt-8">
+        <div className="grain relative overflow-hidden rounded-[18px] bg-ink px-7 py-9 text-center text-white">
+          <p className="mlabel on-dark justify-center">You bought the site — here&rsquo;s the rest of the story</p>
+          <h2 className="font-display mx-auto mt-3 max-w-xl text-3xl font-extrabold tracking-tight md:text-4xl">
+            Why folks <span className="font-serifit font-semibold italic text-ember">stay with us</span> after launch
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/80">
+            Your exported site stays yours no matter what. Staying on a monthly tier just keeps you
+            on the bench: Member gets the Media Engine and Forge Load, Partner adds Sentinel
+            watching your site all month plus Memory Passport and Forge Flight, and Founder Mode
+            opens the whole workshop — including the builds still being finished.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link to="/doing-now" className="btn-ember">
+              See what we&rsquo;re doing now <ArrowRight size={16} />
+            </Link>
+            <Link to="/pricing" className="btn-ghost on-dark">
+              See today&rsquo;s pricing first
+            </Link>
+          </div>
+          <p className="mt-5 font-mono text-[10px] uppercase tracking-widest text-white/55">
+            Tier price confirmed with you by email before anything charges
+          </p>
+        </div>
+      </Reveal>
+
       <Reveal className="mt-8">
         <p className="text-center text-xs leading-relaxed text-muted">
           Online card payments, when available, are processed by Stripe; manual payments are confirmed

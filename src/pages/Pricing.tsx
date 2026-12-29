@@ -239,6 +239,14 @@ export default function Pricing() {
             start tonight” is our slogan, not a 24-hour turnaround guarantee. Sentinel monitoring is
             available on a 14-day trial, and the free manual audit never goes away.
           </p>
+          <p className="mt-4">
+            <span className="font-bold text-ink">Staying after launch?</span> The monthly tiers —
+            Member, Partner, and Founder Mode — bundle the Media Engine, Forge Load, Sentinel,
+            Memory Passport, and the rest of the workshop.{" "}
+            <Link to="/doing-now" className="inline-flex items-center gap-1 font-display font-bold text-ember hover:underline">
+              See what we&rsquo;re doing now <ArrowRight size={13} />
+            </Link>
+          </p>
         </div>
       </Reveal>
     </div>
