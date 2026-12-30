@@ -104,6 +104,7 @@ function statusPill(p: WorkbenchProduct) {
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest",
         p.status === "live" && "border-go/40 bg-go/10 text-go",
+        p.status === "built" && "border-ink bg-ink text-white",
         p.status === "workshop" && "border-ember/40 bg-ember/10 text-ember",
         p.status === "concept" && "border-ink/30 bg-ink text-white",
       )}
@@ -358,17 +359,19 @@ export default function DoingNow() {
       {/* ── THE WORKSHOP ────────────────────────────────────────────── */}
       <div id="bench" className="mt-20 scroll-mt-28">
         <SectionHead
-          label="The bench"
+          label="The rest of the bench"
           title={
             <>
-              In the workshop, <Italic>in the open.</Italic>
+              Built, building, <Italic>and labeled honestly.</Italic>
             </>
           }
         >
           <span className="block">
-            Everything else we&rsquo;re building — labeled by how finished it actually is. Founder
-            Mode includes the whole bench; Partner and Member tiers include the pieces named above.
-            Tap any card for the close-up.
+            Everything else on the bench — finished systems and half-built ones alike, each labeled
+            by what the code actually supports: <strong>Built</strong> means complete code in the
+            shop, <strong>In development</strong> means real work still underway. Founder Mode
+            includes the whole bench; lower tiers include the pieces named above. Tap any card for
+            the close-up.
           </span>
         </SectionHead>
 
@@ -468,10 +471,11 @@ export default function DoingNow() {
             </div>
             <p className="border-t border-line bg-paper-2/60 px-7 py-4 text-xs leading-relaxed text-muted">
               Status words mean what they say: <strong className="text-ink">live</strong> runs today
-              somewhere you can open it, <strong className="text-ink">in the workshop</strong> is
-              real code still being finished, and <strong className="text-ink">concept preview</strong>{" "}
-              is artwork for where a build is headed. We&rsquo;d rather lose a sale to an honest label
-              than win one to a fake screenshot.
+              somewhere you can open it, <strong className="text-ink">built</strong> is complete
+              code in the shop (entry points, tests or verify scripts — Twin Labs&rsquo; 491-test
+              suite was run green while this page was rewritten), and{" "}
+              <strong className="text-ink">in development</strong> is real code still being
+              finished. We&rsquo;d rather lose a sale to an honest label than win one to a fake screenshot.
             </p>
           </div>
         </Reveal>
@@ -587,6 +591,16 @@ export default function DoingNow() {
               )}
               <div className="mt-6 flex flex-wrap gap-3">
                 <PlayButton p={open} />
+                {open.visitLink && (
+                  <a
+                    href={open.visitLink.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-ghost justify-center !py-2.5 !text-xs"
+                  >
+                    <ExternalLink size={13} /> {open.visitLink.label}
+                  </a>
+                )}
                 <a
                   href={`mailto:${SITE.email}?subject=${encodeURIComponent(`Tell me more about ${open.name}`)}`}
                   className="btn-ghost justify-center !py-2.5 !text-xs"
