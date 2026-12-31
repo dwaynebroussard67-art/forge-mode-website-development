@@ -88,7 +88,7 @@ try {
       await page.getByRole('checkbox', { name: /I reviewed the current page/ }).check();
       await page.getByRole('button', { name: /Order this build/ }).click();
       await page.getByRole('button', { name: /Submit order request/ }).waitFor({ timeout: 12000 });
-      assert.equal(await page.getByText(/Please do not send payment/).count(), 0);
+      assert.equal(await page.getByText(/Card checkout is offline/).count(), 0);
       results.push({ fixture: 'healthy-order-desk', passed: true, checks: ['normal checkout action remains available'] });
     } catch (error) {
       failures.push({ fixture: 'healthy-order-desk', error: error.stack || String(error) });
@@ -171,11 +171,18 @@ try {
       assert.deepEqual(errors, [], 'Browser runtime exceptions');
       await page.screenshot({ path: path.join(artifacts, `${fixture.id}-after.png`), fullPage: true });
       await order.click();
-      await page.getByText(/Please do not send payment/).waitFor();
-      assert.equal(await page.getByRole('link', { name: /Cash App|PayPal|Pay .* securely/i }).count(), 0, 'Do not offer untracked payments while the API is unavailable');
+      await page.getByText(/Card checkout is offline/).waitFor();
+      // Offline guardrail, revised with the owner (2026-12-29, "I still can't
+      // get paid"): the Builder dead-ended on frontend-only deployments, so
+      // it now routes buyers to the existing manual-payment path on /pay.
+      // What must still never happen offline: a pretend secure-checkout
+      // button, direct payment links in the modal, or unlocked files
+      // (asserted above via the disabled download).
+      assert.equal(await page.getByRole('link', { name: /Cash App|PayPal|Pay .* securely/i }).count(), 0, 'Do not offer direct payment links in the Builder while the API is unavailable');
       assert.equal(await page.getByRole('button', { name: /Submit order request|Continue to secure checkout/ }).count(), 0);
+      assert.ok(await page.getByRole('link', { name: /Manual payment options/ }).isVisible(), 'Offline checkout routes to manual payment options');
       await page.screenshot({ path: path.join(artifacts, `${fixture.id}-offline-checkout.png`), animations: 'disabled' });
-      results.push({ fixture: fixture.id, passed: true, pages: 5, basePriceBefore: beforePrice, basePriceAfter: await order.innerText(), checks: ['real preview', 'feature toggle', 'stable pages and price', 'page navigation', 'payment gate', 'offline payment blocked', 'no horizontal overflow', 'no runtime exceptions'] });
+      results.push({ fixture: fixture.id, passed: true, pages: 5, basePriceBefore: beforePrice, basePriceAfter: await order.innerText(), checks: ['real preview', 'feature toggle', 'stable pages and price', 'page navigation', 'payment gate', 'offline card checkout blocked, manual options routed', 'no horizontal overflow', 'no runtime exceptions'] });
     } catch (error) {
       failures.push({ fixture: fixture.id, error: error.stack });
       await page.screenshot({ path: path.join(artifacts, `${fixture.id}-failure.png`), fullPage: true }).catch(() => {});

@@ -1183,8 +1183,33 @@ function BuilderProject({ projectId }: { projectId: string }) {
             </div>
 
             {apiDown && (
+              /* Order desk unreachable = this deployment has no card-checkout
+               * backend connected (e.g. frontend-only hosting). Card checkout
+               * must NOT pretend to work, and files must NOT unlock — but the
+               * buyer also must not hit a dead end: route them to the manual
+               * payment options that already exist on /pay (Cash App + email
+               * screenshot, confirmed by the owner by hand before any files
+               * unlock), or to email the order request directly. */
               <div role="status" className="mt-5 rounded-xl border border-ember/30 bg-ember/5 p-5 text-sm leading-relaxed">
-                The order desk is unavailable or still being checked. Please do not send payment; an order and file access cannot be confirmed here right now. Contact <a className="underline" href={`mailto:${SITE.email}`}>{SITE.email}</a> for help.
+                <p>
+                  <strong>Card checkout is offline on this deployment.</strong> The order desk
+                  (payment server) isn&rsquo;t connected here, so secure card checkout can&rsquo;t
+                  start from this screen and your files stay locked until payment is confirmed.
+                  You can still move forward today:
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Link to="/pay" className="btn-ember !py-2.5 !text-xs">
+                    Manual payment options <ArrowRight size={13} />
+                  </Link>
+                  <a href={`mailto:${SITE.email}?subject=${encodeURIComponent("Order request — please confirm next steps")}`} className="btn-ghost !py-2.5 !text-xs">
+                    Email your order request
+                  </a>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-muted">
+                  Manual payments are confirmed by hand: send the exact total with your name in
+                  the payment note, email the screenshot to {SITE.email}, and we confirm scope
+                  and payment before any files unlock. Questions? {SITE.email}.
+                </p>
               </div>
             )}
             <div className="mt-6 grid grid-cols-2 gap-3">
