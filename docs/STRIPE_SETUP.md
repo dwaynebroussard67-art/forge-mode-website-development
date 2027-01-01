@@ -7,8 +7,10 @@
 > an order; the API Payment Link fallback requires manual reconciliation and is
 > not automatically marked paid by the existing webhook. Verify the API host,
 > durable order storage, Stripe account, webhook and a test-mode purchase before
-> enabling production payments. The Builder on this branch blocks direct
-> payment fallback when its order desk is unavailable; that change is not live
+> enabling production payments. When the order desk is unavailable (e.g. a
+> frontend-only Vercel deployment), the Builder blocks card checkout and file
+> unlock, and routes buyers to the manual payment options on /pay instead of
+> dead-ending them (owner-directed fix, 2026-12-29). That change is not live
 > until deployed.
 
 Path A describes the intended full checkout. The remaining paths are historical

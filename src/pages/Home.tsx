@@ -324,7 +324,7 @@ export default function Home() {
             <Reveal delay={0.1}>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  ["/images/workbench/april-concept.jpg", "April — holographic AI presence, concept preview"],
+                  ["/images/workbench/april-concept.jpg", "April — holographic AI presence (three Android apps)"],
                   ["/images/workbench/soundz-console.jpg", "Forge Soundz — browser recording studio"],
                   ["/images/workbench/memory-passport.jpg", "Memory Passport — own your AI memory"],
                   ["/images/workbench/mythos-hero.webp", "Claude Mythos — neuro-symbolic workbench"],
